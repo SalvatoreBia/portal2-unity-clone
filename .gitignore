@@ -26,7 +26,7 @@ UserSettings/
 *.VC.VC.opendb
 
 .idea/
-.vs/
+.vscode/
 
 *.stacktrace
 
@@ -43,3 +43,4 @@ Packages/packages-lock.json
 Build/
 
 Collab/
+

@@ -1,0 +1,54 @@
+using UnityEngine;
+
+public class MouseLook : MonoBehaviour
+{
+    public enum RotAxis
+    {
+        MouseXandY = 0,
+        MouseX = 1,
+        MouseY = 2
+    }
+
+    public RotAxis axes = RotAxis.MouseXandY;
+    public float sensHor = 9.0f;
+    public float sensVer = 9.0f;
+    public float minVert = -45;
+    public float maxVert = 45;
+    private float _rotX = 0;
+
+    void Start()
+    {
+        Rigidbody body = GetComponent<Rigidbody>();
+        if (body != null)
+            body.freezeRotation = true; // this avoid physics interaction
+                                        // you can only use the mouse to move it
+    }
+
+    void Update()
+    {
+        if (axes == RotAxis.MouseX)
+        {
+            transform.Rotate(0, Input.GetAxis("Mouse X") * sensHor, 0);
+        }
+        else if (axes == RotAxis.MouseY)
+        {
+            _rotX -= Input.GetAxis("Mouse Y") * sensVer;
+            _rotX = Mathf.Clamp(_rotX, minVert, maxVert);
+
+            float rotY = transform.localEulerAngles.y;
+
+            transform.localEulerAngles = new Vector3(_rotX, rotY, 0);
+        }
+        else
+        {
+            _rotX -= Input.GetAxis("Mouse Y") * sensVer;
+            _rotX = Mathf.Clamp(_rotX, minVert, maxVert);
+
+            float delta = Input.GetAxis("Mouse X") * sensHor;
+            float rotY = transform.localEulerAngles.y + delta;
+
+            transform.localEulerAngles = new Vector3(_rotX, rotY, 0);
+        }
+        
+    }
+}
