@@ -648,13 +648,12 @@ GameObject:
   - component: {fileID: 1425841687}
   - component: {fileID: 1425841686}
   - component: {fileID: 1425841685}
-  - component: {fileID: 1425841689}
   - component: {fileID: 1425841690}
-  - component: {fileID: 1425841691}
   - component: {fileID: 1425841692}
   - component: {fileID: 1425841693}
   - component: {fileID: 1425841694}
   - component: {fileID: 1425841695}
+  - component: {fileID: 1425841696}
   m_Layer: 0
   m_Name: Player
   m_TagString: Untagged
@@ -757,31 +756,6 @@ Transform:
   - {fileID: 1328935295}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!143 &1425841689
-CharacterController:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1425841684}
-  m_Material: {fileID: 0}
-  m_IncludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_ExcludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_LayerOverridePriority: 0
-  m_ProvidesContacts: 0
-  m_Enabled: 1
-  serializedVersion: 3
-  m_Height: 2
-  m_Radius: 0.5
-  m_SlopeLimit: 45
-  m_StepOffset: 0.3
-  m_SkinWidth: 0.08
-  m_MinMoveDistance: 0.001
-  m_Center: {x: 0, y: 0, z: 0}
 --- !u!114 &1425841690
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -799,20 +773,6 @@ MonoBehaviour:
   sensVer: 9
   minVert: -45
   maxVert: 45
---- !u!114 &1425841691
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1425841684}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 93d286581679eb6439988b0475409fcb, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: '::'
-  speed: 4
-  gravity: -9.8
 --- !u!114 &1425841692
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -891,6 +851,20 @@ Rigidbody:
   m_Interpolate: 0
   m_Constraints: 0
   m_CollisionDetection: 0
+--- !u!114 &1425841696
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1425841684}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 93d286581679eb6439988b0475409fcb, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::FPSInput
+  speed: 6
+  gravity: -9.8
 --- !u!1 &1517079596
 GameObject:
   m_ObjectHideFlags: 0

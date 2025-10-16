@@ -50,8 +50,6 @@ public class PortalTeleport : MonoBehaviour
         Quaternion delta = dst * Quaternion.Inverse(src);
 
         float radius = 0.5f;
-        var cc = GetComponent<CharacterController>();
-        if (cc) radius = cc.radius;
 
         Vector3 newPosition = to.transform.position + to.transform.forward * (radius + 0.2f);
         Quaternion newRotation = delta * transform.rotation;
@@ -61,18 +59,8 @@ public class PortalTeleport : MonoBehaviour
         eulerRotation.z = 0;
         newRotation = Quaternion.Euler(eulerRotation);
 
-        if (cc && cc.enabled)
-        {
-            cc.enabled = false;
-            transform.SetPositionAndRotation(newPosition, newRotation);
-            Physics.SyncTransforms();
-            cc.enabled = true;
-        }
-        else
-        {
-            transform.SetPositionAndRotation(newPosition, newRotation);
-            Physics.SyncTransforms();
-        }
+        transform.SetPositionAndRotation(newPosition, newRotation);
+        Physics.SyncTransforms();
 
         var rb = GetComponent<Rigidbody>();
         if (rb)
