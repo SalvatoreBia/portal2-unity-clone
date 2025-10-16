@@ -81,6 +81,12 @@ public class PortalShooting : MonoBehaviour
         }
     }
 
+    public GameObject GetPortal(string which)
+    {
+        return which == "blue" ? _bluePortal : 
+            (which == "orange") ? _orangePortal : null;
+    }
+
     void OnGUI()
     {
         int size = 32;

@@ -29,9 +29,9 @@ public class PortalLogic : MonoBehaviour
         float horizontalAngle = Vector3.SignedAngle(Vector3.forward, toPlayerLocal, Vector3.up);
 
         Camera otherCamera = _otherPortal.GetComponentInChildren<Camera>();
-        
+
         otherCamera.farClipPlane = Mathf.Max(otherCamera.farClipPlane, 1000f);
-        
+
         otherCamera.transform.localRotation = Quaternion.Euler(0f, horizontalAngle, 0f);
 
         Vector3 otherCameraLocalMovement = new Vector3(-toPlayerLocal.x, -toPlayerLocal.y, -toPlayerLocal.z);
@@ -41,6 +41,36 @@ public class PortalLogic : MonoBehaviour
         SetupObliqueClipPlane(otherCamera);
     }
 
+    void OnTriggerStay(Collider other)
+    {
+        if (!_isActive) return;
+        EnableWallCollision(other, false);
+    }
+
+    void OnTriggerExit(Collider other)
+    {
+        if (!_isActive) return;
+        EnableWallCollision(other, true);
+    }
+
+    // this method can enable / disable the collider of the 
+    // portable surface where the portal is currently placed
+    private void EnableWallCollision(Collider other, bool enable)
+    {
+        GameObject parentSurface = this.gameObject.transform.parent.gameObject;
+        Collider parentCollider = parentSurface.GetComponent<Collider>();
+        parentCollider.enabled = enable;
+    }
+
+    void TeleportPlayer()
+    {
+        Vector3 gPortal = transform.TransformDirection(new Vector3(0f, 0f, -1f));
+        Vector3 gOther = _otherPortal.transform.TransformDirection(new Vector3(0f, 0f, 1f));
+        float angle = Vector3.Angle(gPortal, gOther);
+        
+        
+    }
+    
     void SetupObliqueClipPlane(Camera cam)
     {
         if (_originalProjection == default(Matrix4x4))
@@ -52,7 +82,7 @@ public class PortalLogic : MonoBehaviour
         Matrix4x4 obliqueProjection = _originalProjection;
 
         Vector3 portalPos = _otherPortal.transform.position;
-        Vector3 portalNormal = _otherPortal.transform.forward; // Changed: removed the negative sign
+        Vector3 portalNormal = _otherPortal.transform.forward;
 
         Vector4 cameraSpaceClipPlane = CameraSpacePlane(cam, portalPos, portalNormal, 1.0f);
         
