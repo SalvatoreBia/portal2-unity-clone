@@ -1,13 +1,14 @@
 using Unity.VisualScripting;
 using UnityEngine;
 
-
 [RequireComponent(typeof(PortalShooting))]
 public class PortalTeleport : MonoBehaviour
 {
     private PortalShooting _shooting;
     private GameObject _bluePortal;
     private GameObject _orangePortal;
+    private float _teleportCooldown = 0.2f;
+    private float _nextTeleportTime = 0f;
 
     void Start()
     {
@@ -18,32 +19,74 @@ public class PortalTeleport : MonoBehaviour
 
     void OnTriggerEnter(Collider other)
     {
+        if (Time.time < _nextTeleportTime) return;
         if (!other.CompareTag("PortalSurface")) return;
 
-        GameObject portal = other.transform.root.gameObject;
+        Transform portalTransform = GetParentWithTag(other.transform, "BluePortalTag")
+                        ?? GetParentWithTag(other.transform, "OrangePortalTag");
+
+        if (portalTransform == null) return;
+
+        GameObject portal = portalTransform.gameObject;
 
         _bluePortal = _shooting.GetPortal("blue");
         _orangePortal = _shooting.GetPortal("orange");
         if (portal.CompareTag("BluePortalTag"))
         {
             Teleport(_bluePortal, _orangePortal);
+            _nextTeleportTime = Time.time + _teleportCooldown;
         }
         else if (portal.CompareTag("OrangePortalTag"))
         {
             Teleport(_orangePortal, _bluePortal);
+            _nextTeleportTime = Time.time + _teleportCooldown;
         }
     }
 
-    
     void Teleport(GameObject from, GameObject to)
     {
-        Vector3 gFrom = from.transform.TransformDirection(new Vector3(0f, 0f, -1f));
-        Vector3 gTo = to.transform.TransformDirection(new Vector3(0f, 0f, 1f));
-        float angle = Vector3.Angle(gFrom, gTo);
+        Quaternion src = Quaternion.LookRotation(-from.transform.forward, from.transform.up);
+        Quaternion dst = Quaternion.LookRotation(to.transform.forward, to.transform.up);
+        Quaternion delta = dst * Quaternion.Inverse(src);
 
-        Vector3 newPosition = to.transform.TransformPoint(new Vector3(0f, 0f, 1.5f));
+        float radius = 0.5f;
+        var cc = GetComponent<CharacterController>();
+        if (cc) radius = cc.radius;
 
-        transform.position = newPosition;
-        transform.Rotate(0f, angle, 0f);
+        Vector3 newPosition = to.transform.position + to.transform.forward * (radius + 0.2f);
+        Quaternion newRotation = delta * transform.rotation;
+
+        if (cc && cc.enabled)
+        {
+            cc.enabled = false;
+            transform.SetPositionAndRotation(newPosition, newRotation);
+            Physics.SyncTransforms();
+            cc.enabled = true;
+        }
+        else
+        {
+            transform.SetPositionAndRotation(newPosition, newRotation);
+            Physics.SyncTransforms();
+        }
+
+        var rb = GetComponent<Rigidbody>();
+        if (rb)
+        {
+            rb.linearVelocity = delta * rb.linearVelocity;
+            rb.angularVelocity = delta * rb.angularVelocity;
+        }
+    }
+
+    private Transform GetParentWithTag(Transform child, string tag)
+    {
+        Transform parent = child.parent;
+
+        while (parent != null)
+        {
+            if (parent.CompareTag(tag)) return parent;
+            parent = parent.parent;
+        }
+
+        return null;
     }
 }

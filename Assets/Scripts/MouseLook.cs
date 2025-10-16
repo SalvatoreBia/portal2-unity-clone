@@ -12,8 +12,8 @@ public class MouseLook : MonoBehaviour
     public RotAxis axes = RotAxis.MouseXandY;
     public float sensHor = 9.0f;
     public float sensVer = 9.0f;
-    public float minVert = -45;
-    public float maxVert = 45;
+    public float minVert = -80;
+    public float maxVert = 80;
     private float _rotX = 0;
 
     void Start()
