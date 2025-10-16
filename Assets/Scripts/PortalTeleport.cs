@@ -56,6 +56,11 @@ public class PortalTeleport : MonoBehaviour
         Vector3 newPosition = to.transform.position + to.transform.forward * (radius + 0.2f);
         Quaternion newRotation = delta * transform.rotation;
 
+        Vector3 eulerRotation = newRotation.eulerAngles;
+        eulerRotation.x = 0;
+        eulerRotation.z = 0;
+        newRotation = Quaternion.Euler(eulerRotation);
+
         if (cc && cc.enabled)
         {
             cc.enabled = false;
