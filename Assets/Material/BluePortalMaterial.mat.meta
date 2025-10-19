@@ -1,5 +1,9 @@
 fileFormatVersion: 2
+<<<<<<<< HEAD:Assets/Material/BluePortalMaterial.mat.meta
 guid: 033666b58458f45c38620e7bb865e4e2
+========
+guid: abfec69ebbe43468b96aaefeb9358efc
+>>>>>>>> df2056643bc246d164728eab0f252eff193b2159:Assets/PortalMaskMaterial.mat.meta
 NativeFormatImporter:
   externalObjects: {}
   mainObjectFileID: 0

@@ -1,5 +1,9 @@
 fileFormatVersion: 2
+<<<<<<<< HEAD:Assets/Material/OrangePortalMaterial.mat.meta
 guid: 5dd0171cc90e24049a5f263d12f4f347
+========
+guid: 58c4349e42f3941d899197551d0375b4
+>>>>>>>> df2056643bc246d164728eab0f252eff193b2159:Assets/PortalViewMaterial.mat.meta
 NativeFormatImporter:
   externalObjects: {}
   mainObjectFileID: 0
