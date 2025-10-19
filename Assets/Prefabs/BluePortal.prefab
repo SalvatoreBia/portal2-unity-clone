@@ -154,7 +154,7 @@ MonoBehaviour:
   m_StopNaN: 0
   m_Dithering: 0
   m_ClearDepth: 1
-  m_AllowXRRendering: 1
+  m_AllowXRRendering: 0
   m_AllowHDROutput: 1
   m_UseScreenCoordOverride: 0
   m_ScreenSizeOverride: {x: 0, y: 0, z: 0, w: 0}
@@ -236,7 +236,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: af8be85b188c2ea2a92136b5c81e5e37, type: 2}
+  - {fileID: 2100000, guid: 969320683c8e04660b222d24abb9957a, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -328,6 +328,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 0b765f5b4f2ea3b0b9bc82d777e63d02, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PortalLogic
+  portalMaterial: {fileID: 2100000, guid: 4fb8b825635894285ac70946ccdf53e4, type: 2}
 --- !u!65 &2668984387565386029
 BoxCollider:
   m_ObjectHideFlags: 0
