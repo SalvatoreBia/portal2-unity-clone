@@ -67,7 +67,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: 1c28b466105103d7cb9ea7013b9be53e, type: 2}
+  - {fileID: 2100000, guid: 5dd0171cc90e24049a5f263d12f4f347, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -191,6 +191,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 0b765f5b4f2ea3b0b9bc82d777e63d02, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PortalLogic
+  portalMaterial: {fileID: 2100000, guid: 033666b58458f45c38620e7bb865e4e2, type: 2}
 --- !u!65 &5851650051351848092
 BoxCollider:
   m_ObjectHideFlags: 0

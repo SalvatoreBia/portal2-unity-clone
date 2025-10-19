@@ -9,6 +9,35 @@ public class PortalLogic : MonoBehaviour
     private bool _isActive;
     private GameObject _otherPortal;
     private Matrix4x4 _originalProjection;
+    [SerializeField] private Material portalMaterial;
+    private RenderTexture renderTexture;
+
+    void Awake()
+    {
+        _camera = GetComponentInChildren<Camera>();
+
+        // Get the material from the Renderer component on this same GameObject.
+        // portalMaterial = GetComponentInChildren<Renderer>().material;
+
+        if (_camera == null)
+        {
+            Debug.LogError("PortalController: The 'portalViewCamera' is not assigned!", this);
+            this.enabled = false;
+            return;
+        }
+
+        // Create a new RenderTexture with the screen's dimensions.
+        // The third argument (24) is the depth buffer bits.
+        renderTexture = new RenderTexture(Screen.width, Screen.height, 24);
+
+        // Assign the RenderTexture to the camera that will be rendering the portal's view.
+        _camera.targetTexture = renderTexture;
+
+        // Assign the new RenderTexture to the '_MainTex' property of our portal shader.
+        portalMaterial.SetTexture("_MainTex", renderTexture);
+        portalMaterial.SetInt("displayMask", 1);
+
+    }
 
     void Start()
     {
@@ -19,28 +48,45 @@ public class PortalLogic : MonoBehaviour
 
     void Update()
     {
-        if (_player == null) return;
-        if (!_isActive) return;
+        if (_player == null || _otherPortal == null || !_isActive)
+        {
+            return;
+        }
 
-        // calculate the angle between the player (in this portal local coordinates)
-        // and the forward direction of the this portal
-        Vector3 toPlayerLocal = transform.InverseTransformPoint(_player.transform.position);
-        toPlayerLocal.y = 0f;
-        float horizontalAngle = Vector3.SignedAngle(Vector3.forward, toPlayerLocal, Vector3.up);
-
+        // Get the camera from the other portal.
         Camera otherCamera = _otherPortal.GetComponentInChildren<Camera>();
+        if (otherCamera == null) return;
 
-        otherCamera.farClipPlane = Mathf.Max(otherCamera.farClipPlane, 1000f);
+        // Get necessary transforms
+        Transform mainCamTransform = Camera.main.transform;
+        Transform entryPortalTransform = this.transform;
+        Transform exitPortalTransform = _otherPortal.transform;
 
-        otherCamera.transform.localRotation = Quaternion.Euler(0f, horizontalAngle, 0f);
+        // This matrix flips the camera 180 degrees around the portal's local Y (up) axis.
+        // This is what makes it look like you're looking "through" to the other side.
+        Matrix4x4 flipMatrix = Matrix4x4.Rotate(Quaternion.Euler(0, 180, 0));
 
-        Vector3 otherCameraLocalMovement = new Vector3(-toPlayerLocal.x, -toPlayerLocal.y, -toPlayerLocal.z);
-        Vector3 otherCameraMovement = _otherPortal.transform.TransformPoint(otherCameraLocalMovement);
-        otherCamera.transform.position = otherCameraMovement;
+        // Calculate the portal camera's world matrix.
+        // Reading from right to left:
+        // 1. Start with the main camera's world position/rotation.
+        // 2. Convert it to be relative to the entry portal (world -> local).
+        // 3. Apply the 180-degree flip.
+        // 4. Convert that flipped transform to be relative to the exit portal (local -> world).
+        Matrix4x4 portalCamMatrix =
+            exitPortalTransform.localToWorldMatrix *
+            flipMatrix *
+            entryPortalTransform.worldToLocalMatrix *
+            mainCamTransform.localToWorldMatrix;
 
+        // Apply the calculated matrix to the portal camera.
+        otherCamera.transform.SetPositionAndRotation(
+            portalCamMatrix.GetColumn(3), // Position is the 4th column (index 3) of the matrix
+            portalCamMatrix.rotation      // Rotation can be extracted directly
+        );
+
+        // After positioning the camera, set up the clipping plane.
         SetupObliqueClipPlane(otherCamera);
     }
-
     void OnTriggerStay(Collider other)
     {
         if (!_isActive) return;
@@ -67,8 +113,6 @@ public class PortalLogic : MonoBehaviour
         Vector3 gPortal = transform.TransformDirection(new Vector3(0f, 0f, -1f));
         Vector3 gOther = _otherPortal.transform.TransformDirection(new Vector3(0f, 0f, 1f));
         float angle = Vector3.Angle(gPortal, gOther);
-        
-        
     }
     
     void SetupObliqueClipPlane(Camera cam)
