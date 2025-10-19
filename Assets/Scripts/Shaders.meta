@@ -1,9 +1,5 @@
 fileFormatVersion: 2
-<<<<<<<< HEAD:Assets/Scripts/Shaders.meta
 guid: f6733e0ec0e1a4eb0945f00964417df2
-========
-guid: 76f4519997982437cb946c412f92e766
->>>>>>>> df2056643bc246d164728eab0f252eff193b2159:ExternalProject/Assets/Materials.meta
 folderAsset: yes
 DefaultImporter:
   externalObjects: {}

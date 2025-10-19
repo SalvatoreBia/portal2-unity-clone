@@ -8,7 +8,7 @@ Material:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_Name: OrangePortalMaterial
-  m_Shader: {fileID: 4800000, guid: 0c69bb268b5b04406b2402db67719797, type: 3}
+  m_Shader: {fileID: 4800000, guid: ecf7c7eb347754fa4ba8767a051a7546, type: 3}
   m_Parent: {fileID: 0}
   m_ModifiedSerializedProperties: 0
   m_ValidKeywords: []
