@@ -2,12 +2,15 @@ using UnityEngine;
 
 public class PortalShooting : MonoBehaviour
 {
-    [SerializeField] private GameObject _bluePrefab;
-    [SerializeField] private GameObject _orangePrefab;
+    [SerializeField] private GameObject _portalPrefab;
 
     [Header("Placement")]
     [SerializeField] private float surfaceOffset = 0.02f;
     [SerializeField] private LayerMask hitMask = ~0;
+
+    [SerializeField] private Material _blueMaterial;
+    [SerializeField] private Material _orangeMaterial;
+    
 
     private Camera _camera;
     private GameObject _bluePortal;
@@ -24,11 +27,13 @@ public class PortalShooting : MonoBehaviour
         // 0 is for left mouse button, 1 is for right
         if (Input.GetMouseButtonDown(0))
         {
-            TryPlace(ref _bluePortal, _bluePrefab);
+            TryPlace(ref _bluePortal, _portalPrefab);
+            _bluePortal.GetComponent<PortalLogic>().AssignColor(_blueMaterial);
         }
         else if (Input.GetMouseButtonDown(1))
         {
-            TryPlace(ref _orangePortal, _orangePrefab);
+            TryPlace(ref _orangePortal, _portalPrefab);
+            _orangePortal.GetComponent<PortalLogic>().AssignColor(_orangeMaterial);
         }
 
         // if both portal are placed, enable portal mechanics
@@ -37,6 +42,12 @@ public class PortalShooting : MonoBehaviour
         {
             PortalLogic bl = _bluePortal.GetComponent<PortalLogic>();
             PortalLogic ol = _orangePortal.GetComponent<PortalLogic>();
+
+            bl.SetOtherPortal(_orangePortal, ol.GetSurfaceMaterial());
+            ol.SetOtherPortal(_bluePortal, bl.GetSurfaceMaterial());
+
+            //PortalTeleport pt = GetComponent<PortalTeleport>();
+            //pt.SetPortals(_bluePortal, _orangePortal);
 
             bl.EnablePortal(true);
             ol.EnablePortal(true);

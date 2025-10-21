@@ -5,42 +5,30 @@ using UnityEngine;
 public class PortalTeleport : MonoBehaviour
 {
     private PortalShooting _shooting;
-    private GameObject _bluePortal;
-    private GameObject _orangePortal;
     private float _teleportCooldown = 0.2f;
     private float _nextTeleportTime = 0f;
-
-    void Start()
-    {
-        _shooting = GetComponent<PortalShooting>();
-        _bluePortal = _shooting.GetPortal("blue");
-        _orangePortal = _shooting.GetPortal("orange");
-    }
 
     void OnTriggerEnter(Collider other)
     {
         if (Time.time < _nextTeleportTime) return;
         if (!other.CompareTag("PortalSurface")) return;
 
-        Transform portalTransform = GetParentWithTag(other.transform, "BluePortalTag")
-                        ?? GetParentWithTag(other.transform, "OrangePortalTag");
+        GameObject from = other.transform.parent.parent.GameObject();
 
-        if (portalTransform == null) return;
-
-        GameObject portal = portalTransform.gameObject;
-
-        _bluePortal = _shooting.GetPortal("blue");
-        _orangePortal = _shooting.GetPortal("orange");
-        if (portal.CompareTag("BluePortalTag"))
+        if (from == null)
         {
-            Teleport(_bluePortal, _orangePortal);
-            _nextTeleportTime = Time.time + _teleportCooldown;
+            Debug.Log("from is null");
+            return;
         }
-        else if (portal.CompareTag("OrangePortalTag"))
+        GameObject to = from.GetComponent<PortalLogic>().GetOtherPortal();
+
+        if (to == null)
         {
-            Teleport(_orangePortal, _bluePortal);
-            _nextTeleportTime = Time.time + _teleportCooldown;
+            Debug.Log("to is null");
+            return;
         }
+        Teleport(from, to);
+        _nextTeleportTime = Time.time + _teleportCooldown;
     }
 
     void Teleport(GameObject from, GameObject to)

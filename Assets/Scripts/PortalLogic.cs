@@ -6,18 +6,66 @@ public class PortalLogic : MonoBehaviour
 {
     private Camera _camera;
     private GameObject _player;
+    [SerializeField] private GameObject _frame;
+    [SerializeField] private GameObject _surface;
     private bool _isActive;
     private GameObject _otherPortal;
     private Matrix4x4 _originalProjection;
-    [SerializeField] private Material portalMaterial;
+    private Material _otherPortalMaterial;
     private RenderTexture renderTexture;
+
+    public void SetOtherPortal(GameObject p, Material m)
+    {
+        _otherPortal = p;
+        _otherPortalMaterial = m;
+        if (renderTexture != null)
+        {
+            _otherPortalMaterial.SetTexture("_MainTex", renderTexture);
+            _otherPortalMaterial.SetInt("displayMask", 1);
+        }
+    }
+
+    public GameObject GetOtherPortal()
+    {
+        return _otherPortal;
+    }
+
+    public void AssignColor(Material m)
+    {
+        var renderer = _frame.GetComponent<Renderer>();
+        if (renderer == null)
+        {
+            Debug.LogWarning("Portal frame has no Renderer!", this);
+            return;
+        }
+        renderer.material = m;
+    }
+
+    public Material GetSurfaceMaterial()
+    {
+        if (_surface == null)
+        {
+            Debug.LogWarning("Portal surface is not assigned!", this);
+            return null;
+        }
+
+        var renderer = _surface.GetComponent<Renderer>();
+        if (renderer == null)
+        {
+            Debug.LogWarning("Portal surface has no Renderer component!", this);
+            return null;
+        }
+
+        return renderer.material;
+    }
 
     void Awake()
     {
+
         _camera = GetComponentInChildren<Camera>();
 
         // Get the material from the Renderer component on this same GameObject.
-        // portalMaterial = GetComponentInChildren<Renderer>().material;
+        // _otherPortalMaterial = GetComponentInChildren<Renderer>().material;
 
         if (_camera == null)
         {
@@ -34,15 +82,18 @@ public class PortalLogic : MonoBehaviour
         _camera.targetTexture = renderTexture;
 
         // Assign the new RenderTexture to the '_MainTex' property of our portal shader.
-        portalMaterial.SetTexture("_MainTex", renderTexture);
-        portalMaterial.SetInt("displayMask", 1);
+        if (_otherPortalMaterial != null)
+        {
+            //_otherPortalMaterial.SetTexture("_MainTex", renderTexture);
+            //_otherPortalMaterial.SetInt("displayMask", 1);
+        }
 
     }
 
     void Start()
     {
         _camera = GetComponentInChildren<Camera>();
-        _otherPortal = null;
+        //_otherPortal = null;
         EnablePortal(false);
     }
 
@@ -108,12 +159,13 @@ public class PortalLogic : MonoBehaviour
         parentCollider.enabled = enable;
     }
 
-    void TeleportPlayer()
+    /* void TeleportPlayer()
     {
+        Debug.Log("HERE");
         Vector3 gPortal = transform.TransformDirection(new Vector3(0f, 0f, -1f));
         Vector3 gOther = _otherPortal.transform.TransformDirection(new Vector3(0f, 0f, 1f));
         float angle = Vector3.Angle(gPortal, gOther);
-    }
+    } */
     
     void SetupObliqueClipPlane(Camera cam)
     {
@@ -179,12 +231,6 @@ public class PortalLogic : MonoBehaviour
     public void EnablePortal(bool b)
     {
         _isActive = b;
-        if (b)
-        {
-            _otherPortal = GameObject.FindWithTag(
-                CompareTag("BluePortalTag") ? "OrangePortalTag" : "BluePortalTag"
-            );
-        }
     }
 
     public void SetPlayer(GameObject obj)
