@@ -785,12 +785,13 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 416b83c1ba04c9f47b3287a4e122c711, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PortalShooting
-  _bluePrefab: {fileID: 8987598917091189853, guid: 8bd268a64026f9ec395bf33244ea646c, type: 3}
-  _orangePrefab: {fileID: 2921874784399163555, guid: 0642d5d79a7b3e78880e83f8d174313d, type: 3}
+  _portalPrefab: {fileID: 8987598917091189853, guid: 77c0826de13614ff2b91d7d4ab47e1b6, type: 3}
   surfaceOffset: 0.01
   hitMask:
     serializedVersion: 2
     m_Bits: 4294967295
+  _blueMaterial: {fileID: 2100000, guid: a724ea0681490757e83b4d5606f97289, type: 2}
+  _orangeMaterial: {fileID: 2100000, guid: 30832ca5391312da99fce69f184ef99e, type: 2}
 --- !u!135 &1425841693
 SphereCollider:
   m_ObjectHideFlags: 0
