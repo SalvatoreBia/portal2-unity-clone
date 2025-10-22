@@ -1,3 +1,4 @@
+using System;
 using UnityEngine;
 
 public class PortalShooting : MonoBehaviour
@@ -28,12 +29,26 @@ public class PortalShooting : MonoBehaviour
         if (Input.GetMouseButtonDown(0))
         {
             TryPlace(ref _bluePortal, _portalPrefab);
-            _bluePortal.GetComponent<PortalLogic>().AssignColor(_blueMaterial);
+            try
+            {
+                _bluePortal.GetComponent<PortalLogic>().AssignColor(_blueMaterial);
+            }
+            catch (Exception)
+            {
+                
+            }
         }
         else if (Input.GetMouseButtonDown(1))
         {
             TryPlace(ref _orangePortal, _portalPrefab);
-            _orangePortal.GetComponent<PortalLogic>().AssignColor(_orangeMaterial);
+            try
+            {
+                _orangePortal.GetComponent<PortalLogic>().AssignColor(_orangeMaterial);
+            }
+            catch (Exception)
+            {
+                
+            }
         }
 
         // if both portal are placed, enable portal mechanics
@@ -89,6 +104,8 @@ public class PortalShooting : MonoBehaviour
             logic.SetPlayer(this.gameObject);
 
             portalRef.transform.SetParent(hit.transform, true);
+
+            logic.AdjustTriggerSize();
         }
     }
 

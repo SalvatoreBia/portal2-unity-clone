@@ -5,14 +5,21 @@ using UnityEngine.UIElements;
 public class PortalLogic : MonoBehaviour
 {
     private Camera _camera;
+
     private GameObject _player;
+
     [SerializeField] private GameObject _frame;
     [SerializeField] private GameObject _surface;
+
     private bool _isActive;
     private GameObject _otherPortal;
+
     private Matrix4x4 _originalProjection;
     private Material _otherPortalMaterial;
     private RenderTexture renderTexture;
+
+    private float triggerScaleFactorX = 1f;
+    private float triggerScaleFactorY = 1.5f;
 
     public void SetOtherPortal(GameObject p, Material m)
     {
@@ -142,6 +149,7 @@ public class PortalLogic : MonoBehaviour
     {
         if (!_isActive) return;
         EnableWallCollision(other, false);
+
     }
 
     void OnTriggerExit(Collider other)
@@ -158,14 +166,6 @@ public class PortalLogic : MonoBehaviour
         Collider parentCollider = parentSurface.GetComponent<Collider>();
         parentCollider.enabled = enable;
     }
-
-    /* void TeleportPlayer()
-    {
-        Debug.Log("HERE");
-        Vector3 gPortal = transform.TransformDirection(new Vector3(0f, 0f, -1f));
-        Vector3 gOther = _otherPortal.transform.TransformDirection(new Vector3(0f, 0f, 1f));
-        float angle = Vector3.Angle(gPortal, gOther);
-    } */
     
     void SetupObliqueClipPlane(Camera cam)
     {
@@ -233,8 +233,33 @@ public class PortalLogic : MonoBehaviour
         _isActive = b;
     }
 
+    public bool IsActive()
+    {
+        return _isActive;
+    }
+
     public void SetPlayer(GameObject obj)
     {
         _player = obj;
     }
+
+    public void AdjustTriggerSize()
+    {
+        BoxCollider trigger = GetComponent<BoxCollider>();
+
+        Vector3 newCenter = new Vector3(0f, 0f, trigger.center.z);
+
+        float dot = Vector3.Dot(transform.forward, Vector3.up);
+
+        Vector3 oldSize = trigger.size;
+        trigger.size = new Vector3(
+            oldSize.x - (triggerScaleFactorX * dot),
+            oldSize.y - (triggerScaleFactorY * dot),
+            oldSize.z
+        );
+
+        trigger.center = newCenter;
+    }
+
+
 }

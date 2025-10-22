@@ -181,6 +181,7 @@ GameObject:
   - component: {fileID: 2911237392015811936}
   - component: {fileID: 3897491246656148363}
   - component: {fileID: 663916887246139925}
+  - component: {fileID: 1275504129847687980}
   m_Layer: 0
   m_Name: Quad
   m_TagString: PortalSurface
@@ -280,6 +281,19 @@ BoxCollider:
   serializedVersion: 3
   m_Size: {x: 0.99999994, y: 0.99999994, z: 6.1232336e-17}
   m_Center: {x: 0, y: 0, z: 0}
+--- !u!114 &1275504129847687980
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6490130688628022483}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ba9a9f39e0669d3389b4a9c536c95bb9, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PortalTeleport
+  _sphereCollider: {fileID: 0}
 --- !u!1 &8987598917091189853
 GameObject:
   m_ObjectHideFlags: 0

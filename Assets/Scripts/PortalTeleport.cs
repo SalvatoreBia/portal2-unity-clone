@@ -1,73 +1,87 @@
-using Unity.VisualScripting;
 using UnityEngine;
+using Unity.VisualScripting;
 
-[RequireComponent(typeof(PortalShooting))]
 public class PortalTeleport : MonoBehaviour
 {
-    private PortalShooting _shooting;
     private float _teleportCooldown = 0.2f;
     private float _nextTeleportTime = 0f;
 
+    private PortalLogic _portalLogic;
+    private GameObject _parentPortal;
+
+    void Start()
+    {
+        _parentPortal = transform.root.gameObject; 
+        _portalLogic = GetComponentInParent<PortalLogic>();
+        
+        if (_portalLogic == null)
+        {
+            Debug.LogError("PortalTeleport: Cannot find PortalLogic component in parents!", this);
+            enabled = false;
+        }
+    }
+
     void OnTriggerEnter(Collider other)
     {
+        if (other is not SphereCollider) 
+        {
+            return;
+        }
         if (Time.time < _nextTeleportTime) return;
-        if (!other.CompareTag("PortalSurface")) return;
 
-        GameObject from = other.transform.parent.parent.GameObject();
+        if (!_portalLogic.IsActive()) return; 
 
-        if (from == null)
+        GameObject objectToTeleport = other.gameObject;
+
+        if (objectToTeleport.GetComponent<Rigidbody>() == null) return;
+
+        GameObject otherPortal = _portalLogic.GetOtherPortal();
+
+        if (otherPortal == null)
         {
-            Debug.Log("from is null");
+            Debug.LogWarning("Portal is not linked to another portal.", this);
             return;
         }
-        GameObject to = from.GetComponent<PortalLogic>().GetOtherPortal();
 
-        if (to == null)
-        {
-            Debug.Log("to is null");
-            return;
-        }
-        Teleport(from, to);
+        Teleport(objectToTeleport, otherPortal);
+
         _nextTeleportTime = Time.time + _teleportCooldown;
     }
 
-    void Teleport(GameObject from, GameObject to)
+    private void Teleport(GameObject objectToTeleport, GameObject toPortal)
     {
-        Quaternion src = Quaternion.LookRotation(-from.transform.forward, from.transform.up);
-        Quaternion dst = Quaternion.LookRotation(to.transform.forward, to.transform.up);
+        
+        GameObject fromPortal = _portalLogic.gameObject; 
+        
+        Rigidbody rb = objectToTeleport.GetComponent<Rigidbody>();
+        if (rb == null) return; 
+        
+        Quaternion src = Quaternion.LookRotation(-fromPortal.transform.forward, fromPortal.transform.up);
+        Quaternion dst = Quaternion.LookRotation(toPortal.transform.forward, toPortal.transform.up);
         Quaternion delta = dst * Quaternion.Inverse(src);
 
-        float radius = 0.5f;
-
-        Vector3 newPosition = to.transform.position + to.transform.forward * (radius + 0.2f);
-        Quaternion newRotation = delta * transform.rotation;
-
+        Vector3 localPosition = fromPortal.transform.InverseTransformPoint(objectToTeleport.transform.position);
+        
+        const float epsilon = 0.5f; 
+        localPosition = new Vector3(
+            -localPosition.x, 
+            localPosition.y,  
+            -localPosition.z + epsilon 
+        );
+        
+        Vector3 newPosition = toPortal.transform.TransformPoint(localPosition);
+        
+        Quaternion newRotation = delta * objectToTeleport.transform.rotation;
+        
         Vector3 eulerRotation = newRotation.eulerAngles;
         eulerRotation.x = 0;
         eulerRotation.z = 0;
         newRotation = Quaternion.Euler(eulerRotation);
-
-        transform.SetPositionAndRotation(newPosition, newRotation);
+        
+        objectToTeleport.transform.SetPositionAndRotation(newPosition, newRotation);
         Physics.SyncTransforms();
-
-        var rb = GetComponent<Rigidbody>();
-        if (rb)
-        {
-            rb.linearVelocity = delta * rb.linearVelocity;
-            rb.angularVelocity = delta * rb.angularVelocity;
-        }
-    }
-
-    private Transform GetParentWithTag(Transform child, string tag)
-    {
-        Transform parent = child.parent;
-
-        while (parent != null)
-        {
-            if (parent.CompareTag(tag)) return parent;
-            parent = parent.parent;
-        }
-
-        return null;
+        
+        rb.linearVelocity = delta * rb.linearVelocity;
+        rb.angularVelocity = delta * rb.angularVelocity;
     }
 }
