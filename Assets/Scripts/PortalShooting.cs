@@ -6,8 +6,10 @@ public class PortalShooting : MonoBehaviour
     [SerializeField] private GameObject _portalPrefab;
 
     [Header("Placement")]
-    [SerializeField] private float surfaceOffset = 0.02f;
+    [SerializeField] private float surfaceOffset = 0.1f;
     [SerializeField] private LayerMask hitMask = ~0;
+    [SerializeField] private float portalHeight = 3.0f;
+    [SerializeField] private float portalDepth = 0.2f;
 
     [SerializeField] private Material _blueMaterial;
     [SerializeField] private Material _orangeMaterial;
@@ -94,6 +96,9 @@ public class PortalShooting : MonoBehaviour
 
             Vector3 position = hit.point + hit.normal * surfaceOffset;
 
+            // Adjust position if portal would clip through floor/ceiling
+            position = AdjustPortalPosition(position, rotation, hit.transform, forward, up);
+
             if (portalRef != null)
             {
                 Destroy(portalRef);
@@ -107,6 +112,55 @@ public class PortalShooting : MonoBehaviour
 
             logic.AdjustTriggerSize();
         }
+    }
+
+    // Adjusts portal position to prevent clipping through floor/ceiling
+    private Vector3 AdjustPortalPosition(Vector3 originalPosition, Quaternion rotation, Transform wallTransform, Vector3 forward, Vector3 up)
+    {
+        Vector3 adjustedPosition = originalPosition;
+        
+        // Get the portal's local up and right vectors
+        Vector3 portalUp = rotation * Vector3.up;
+        Vector3 portalRight = rotation * Vector3.right;
+        
+        float halfHeight = portalHeight * 0.5f;
+        float halfDepth = portalDepth * 0.5f;
+        
+        // Check if we're placing on a vertical wall (not floor/ceiling)
+        bool isVerticalWall = Mathf.Abs(Vector3.Dot(forward, Vector3.up)) < 0.5f;
+        
+        if (isVerticalWall)
+        {
+            // Cast rays from the top and bottom of the portal to check for ground/ceiling
+            Vector3 topPoint = originalPosition + portalUp * halfHeight;
+            Vector3 bottomPoint = originalPosition - portalUp * halfHeight;
+            
+            // Check bottom - make sure we're not clipping through the floor
+            if (Physics.Raycast(bottomPoint, Vector3.down, out RaycastHit bottomHit, halfHeight + 0.5f, hitMask))
+            {
+                float distanceFromFloor = bottomHit.distance;
+                if (distanceFromFloor < halfDepth)
+                {
+                    // Move portal up to avoid floor clipping
+                    float moveUp = halfHeight - distanceFromFloor + halfDepth;
+                    adjustedPosition += portalUp * moveUp;
+                }
+            }
+            
+            // Check top - make sure we're not clipping through the ceiling
+            if (Physics.Raycast(topPoint, Vector3.up, out RaycastHit topHit, halfHeight + 0.5f, hitMask))
+            {
+                float distanceFromCeiling = topHit.distance;
+                if (distanceFromCeiling < halfDepth)
+                {
+                    // Move portal down to avoid ceiling clipping
+                    float moveDown = halfHeight - distanceFromCeiling + halfDepth;
+                    adjustedPosition -= portalUp * moveDown;
+                }
+            }
+        }
+        
+        return adjustedPosition;
     }
 
     public GameObject GetPortal(string which)
