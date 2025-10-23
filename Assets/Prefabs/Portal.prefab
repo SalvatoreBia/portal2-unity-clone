@@ -293,7 +293,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: ba9a9f39e0669d3389b4a9c536c95bb9, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PortalTeleport
-  _sphereCollider: {fileID: 0}
 --- !u!1 &8987598917091189853
 GameObject:
   m_ObjectHideFlags: 0

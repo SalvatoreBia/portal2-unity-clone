@@ -62,7 +62,7 @@ public class PortalTeleport : MonoBehaviour
 
         Vector3 localPosition = fromPortal.transform.InverseTransformPoint(objectToTeleport.transform.position);
         
-        const float epsilon = 0.5f; 
+        const float epsilon = 0.4f; 
         localPosition = new Vector3(
             -localPosition.x, 
             localPosition.y,  

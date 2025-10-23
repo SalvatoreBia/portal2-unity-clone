@@ -784,8 +784,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 416b83c1ba04c9f47b3287a4e122c711, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PortalShooting
-  _portalPrefab: {fileID: 8987598917091189853, guid: 77c0826de13614ff2b91d7d4ab47e1b6, type: 3}
-  surfaceOffset: 0.01
+  _portalPrefab: {fileID: 8987598917091189853, guid: 92d56e7b8a5445c99aeff871c6d143b9, type: 3}
+  surfaceOffset: 0.05
   hitMask:
     serializedVersion: 2
     m_Bits: 4294967295

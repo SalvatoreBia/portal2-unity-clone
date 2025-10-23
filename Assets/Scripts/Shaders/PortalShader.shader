@@ -30,9 +30,8 @@ Shader "Custom/Portal"
 
             sampler2D _MainTex;
             float4 _InactiveColour;
-            int displayMask; // set to 1 to display texture, otherwise will draw test colour
+            int displayMask;
             
-
             v2f vert (appdata v)
             {
                 v2f o;
@@ -43,12 +42,25 @@ Shader "Custom/Portal"
 
             fixed4 frag (v2f i) : SV_Target
             {
-                float2 uv = i.screenPos.xy / i.screenPos.w;
-                fixed4 portalCol = tex2D(_MainTex, uv);
-                return portalCol * displayMask + _InactiveColour * (1-displayMask);
+                float4 sp = i.screenPos;
+
+                #if UNITY_UV_STARTS_AT_TOP
+                    sp.y = 1 - sp.y;
+                #endif
+
+                if (sp.w < 0)
+                {
+                    sp.w = -sp.w;
+                    sp.x = 1.0 - sp.x;
+                }
+
+                fixed4 portalCol = tex2Dproj(_MainTex, UNITY_PROJ_COORD(sp));
+
+                return portalCol * displayMask + _InactiveColour * (1 - displayMask);
             }
+
             ENDCG
         }
     }
-    Fallback "Standard" // for shadows
+    Fallback "Standard"
 }
