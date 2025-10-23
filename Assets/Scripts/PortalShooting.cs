@@ -115,6 +115,8 @@ public class PortalShooting : MonoBehaviour
     }
 
     // Adjusts portal position to prevent clipping through floor/ceiling
+    // Formula: H = HC + ((HP/2) - DP)
+    // where H = new portal center height, HC = cursor hit height, HP = portal height, DP = distance from floor
     private Vector3 AdjustPortalPosition(Vector3 originalPosition, Quaternion rotation, Transform wallTransform, Vector3 forward, Vector3 up)
     {
         Vector3 adjustedPosition = originalPosition;
@@ -131,26 +133,37 @@ public class PortalShooting : MonoBehaviour
         
         if (isVerticalWall)
         {
-            // Cast rays from the top and bottom of the portal to check for ground/ceiling
-            Vector3 topPoint = originalPosition + portalUp * halfHeight;
-            Vector3 bottomPoint = originalPosition - portalUp * halfHeight;
+            // Cast a ray downward from the cursor hit point to find the floor
+            Vector3 rayStart = originalPosition + forward * 0.1f; // Start slightly away from wall
             
-            // Check bottom - make sure we're not clipping through the floor
-            if (Physics.Raycast(bottomPoint, Vector3.down, out RaycastHit bottomHit, halfHeight + 0.5f, hitMask))
+            if (Physics.Raycast(rayStart, Vector3.down, out RaycastHit floorHit, 100f, hitMask))
             {
-                float distanceFromFloor = bottomHit.distance;
-                if (distanceFromFloor < halfDepth)
+                // DP = Distance from cursor to the floor
+                float DP = Vector3.Distance(originalPosition, floorHit.point);
+                
+                // HC = Height of cursor (y coordinate of hit point)
+                float HC = originalPosition.y;
+                
+                // HP = Portal height
+                float HP = portalHeight;
+                
+                // Check if there's enough space below the cursor for half the portal
+                if (DP < halfHeight + halfDepth)
                 {
-                    // Move portal up to avoid floor clipping
-                    float moveUp = halfHeight - distanceFromFloor + halfDepth;
-                    adjustedPosition += portalUp * moveUp;
+                    // Apply formula: H = HC + ((HP/2) - DP)
+                    // This moves the portal center up so the bottom doesn't clip through the floor
+                    float newHeight = HC + (halfHeight - DP) + halfDepth;
+                    float heightDifference = newHeight - HC;
+                    
+                    adjustedPosition += portalUp * heightDifference;
                 }
             }
             
-            // Check top - make sure we're not clipping through the ceiling
-            if (Physics.Raycast(topPoint, Vector3.up, out RaycastHit topHit, halfHeight + 0.5f, hitMask))
+            // Also check for ceiling clipping
+            Vector3 topPoint = adjustedPosition + portalUp * halfHeight;
+            if (Physics.Raycast(topPoint, Vector3.up, out RaycastHit ceilingHit, halfHeight + 0.5f, hitMask))
             {
-                float distanceFromCeiling = topHit.distance;
+                float distanceFromCeiling = ceilingHit.distance;
                 if (distanceFromCeiling < halfDepth)
                 {
                     // Move portal down to avoid ceiling clipping
