@@ -192,8 +192,8 @@ public class PortalLogic : MonoBehaviour
         Vector3 offsetPos = pos + normal * 0.07f;
         Matrix4x4 m = cam.worldToCameraMatrix;
         Vector3 cpos = m.MultiplyPoint(offsetPos);
-        Vector3 point = m.inverse.MultiplyPoint(new Vector3(0.0f, 0.0f, 0.0f));
-        cpos -= new Vector3(0.0f, point.y, 0.0f);
+        // Vector3 point = m.inverse.MultiplyPoint(new Vector3(0.0f, 0.0f, 0.0f));
+        // cpos -= new Vector3(0.0f, point.y, 0.0f);
         Vector3 cnormal = m.MultiplyVector(normal).normalized * sideSign;
         return new Vector4(cnormal.x, cnormal.y, cnormal.z, -Vector3.Dot(cpos, cnormal));
     }
