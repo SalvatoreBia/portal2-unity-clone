@@ -8,6 +8,7 @@ TagManager:
   - BluePortalTag
   - OrangePortalTag
   - PortalSurface
+  - Draggable
   layers:
   - Default
   - TransparentFX
