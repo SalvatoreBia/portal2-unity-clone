@@ -3,7 +3,7 @@ using Unity.VisualScripting;
 
 public class PortalTeleport : MonoBehaviour
 {
-    private float _teleportCooldown = 0.2f;
+    private float _teleportCooldown = 0.0002f;
     private float _nextTeleportTime = 0f;
 
     private PortalLogic _portalLogic;
