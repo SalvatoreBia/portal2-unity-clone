@@ -16,16 +16,22 @@ public class MouseLook : MonoBehaviour
     public float maxVert = 80;
     private float _rotX = 0;
 
+    private bool _dead;
+
     void Start()
     {
         Rigidbody body = GetComponent<Rigidbody>();
         if (body != null)
             body.freezeRotation = true; // this avoid physics interaction
                                         // you can only use the mouse to move it
+
+        _dead = false;
     }
 
     void Update()
     {
+        if (_dead) return;
+        
         if (axes == RotAxis.MouseX)
         {
             transform.Rotate(0, Input.GetAxis("Mouse X") * sensHor, 0);
@@ -49,6 +55,16 @@ public class MouseLook : MonoBehaviour
 
             transform.localEulerAngles = new Vector3(_rotX, rotY, 0);
         }
-        
+
+    }
+
+    public void Stop()
+    {
+        _dead = true;
+    }
+    
+    public void Resume()
+    {
+        _dead = false;
     }
 }

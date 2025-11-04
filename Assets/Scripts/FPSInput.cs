@@ -36,6 +36,8 @@ public class FPSInput : MonoBehaviour
     private bool _jumpHeld;
     private bool _isGrounded;
 
+    private bool _dead;
+
     /// <summary>
     /// Called on object initialization. Caches the Rigidbody and prevents automatic rotation.
     /// </summary>
@@ -43,6 +45,8 @@ public class FPSInput : MonoBehaviour
     {
         _rb = GetComponent<Rigidbody>();
         _rb.freezeRotation = true;
+
+        _dead = false;
     }
 
     /// <summary>
@@ -51,6 +55,13 @@ public class FPSInput : MonoBehaviour
     /// </summary>
     void Update()
     {
+
+        if (_dead)
+        {
+            if (Input.GetKeyDown(KeyCode.E)) Resume();
+            return;
+        }
+
         // --- Movement input ---
         _inputX = Input.GetAxisRaw("Horizontal");
         _inputZ = Input.GetAxisRaw("Vertical");
@@ -81,6 +92,8 @@ public class FPSInput : MonoBehaviour
     /// </summary>
     void FixedUpdate()
     {
+        if (_dead) return;
+
         // --- Ground check (raycast from center downward) ---
         _isGrounded = Physics.Raycast(transform.position, Vector3.down, groundCheckDistance);
 
@@ -163,5 +176,48 @@ public class FPSInput : MonoBehaviour
             Vector3 toTarget = (holdArea.position - heldObj.transform.position);
             heldObjRb.AddForce(toTarget * pickupForce, ForceMode.Acceleration);
         }
+    }
+
+    public void Stop()
+    {
+        // drop whichever object we are holding
+        DropObject();
+        _dead = true;
+
+        Vector3 newLocalCamPos = new Vector3(
+            playerCamera.transform.localPosition.x,
+            -0.6f,
+            playerCamera.transform.localPosition.z
+        );
+
+        playerCamera.transform.localPosition = newLocalCamPos;
+
+        MouseLook[] mls = GetComponentsInChildren<MouseLook>();
+        foreach (MouseLook comp in mls)
+        {
+            comp.Stop();
+        }
+    }
+
+    void Resume()
+    {
+        Vector3 newLocalCamPos = new Vector3(
+            playerCamera.transform.localPosition.x,
+            0.6f,
+            playerCamera.transform.localPosition.z
+        );
+
+        playerCamera.transform.localPosition = newLocalCamPos;
+
+        _dead = false;
+        
+        MouseLook[] mls = GetComponentsInChildren<MouseLook>();
+        foreach (MouseLook comp in mls)
+        {
+            comp.Resume();
+        }
+
+        Vector3 playerPos = new Vector3(0.0f, 1.1f, 0.0f);
+        transform.position = playerPos;
     }
 }
