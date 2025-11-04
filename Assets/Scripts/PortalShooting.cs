@@ -11,7 +11,17 @@ public class PortalShooting : MonoBehaviour
 
     [SerializeField] private Material _blueMaterial;
     [SerializeField] private Material _orangeMaterial;
-    
+
+
+    // VISIBLE RAYCAST
+    [Header("Debug")]
+    [Tooltip("Mostra il raycast di piazzamento nella Scene View")]
+    public bool visualizzaRaycast = true;
+    [Tooltip("Durata in secondi per la linea in Scene View")]
+    public float durataDebugScene = 1.0f;
+    // END
+
+
     private float portalHeight;
     private float portalWidth;
     private float portalDepth;
@@ -80,7 +90,7 @@ public class PortalShooting : MonoBehaviour
         Vector3 point = new Vector3(_camera.pixelWidth * 0.5f, _camera.pixelHeight * 0.5f, 0);
         Ray ray = _camera.ScreenPointToRay(point);
 
-        if (Physics.Raycast(ray, out RaycastHit hit, Mathf.Infinity, hitMask, QueryTriggerInteraction.Ignore))
+        if (LanciaRaycastVisivo(ray.origin, ray.direction, out RaycastHit hit, Mathf.Infinity, hitMask, QueryTriggerInteraction.Ignore))
         {
             // it must be a GameObject with the tag "PortableSurface"
             if (!hit.transform.CompareTag("PortableSurface")) return;
@@ -182,4 +192,53 @@ public class PortalShooting : MonoBehaviour
         float posY = _camera.pixelHeight / 2f - size / 2f;
         GUI.Label(new Rect(posX, posY, size, size), "+");
     }
+
+
+
+    // VISIBLE RAYCAST
+    /// <summary>
+    /// Metodo Wrapper: Esegue un Physics.Raycast e (se richiesto) disegna il
+    /// raggio di debug corrispondente nella Scene View.
+    /// </summary>
+    public bool LanciaRaycastVisivo(Vector3 origine, Vector3 direzione, out RaycastHit infoColpo, float distanza, LayerMask maschera, QueryTriggerInteraction queryTriggerInteraction)
+    {
+        // 1. Esegui il Raycast fisico
+        bool haColpito = Physics.Raycast(origine, direzione, out infoColpo, distanza, maschera, queryTriggerInteraction);
+
+        // 2. Gestisci la visualizzazione (solo se l'interruttore è attivo)
+        if (visualizzaRaycast)
+        {
+            Color coloreDebug;
+            float distanzaDebug;
+
+            if (haColpito)
+            {
+                // Se colpisce, disegna un raggio VERDE fino al punto d'impatto
+                coloreDebug = Color.green;
+                distanzaDebug = infoColpo.distance;
+            }
+            else
+            {
+                // Se non colpisce, disegna un raggio ROSSO per tutta la sua lunghezza
+                coloreDebug = Color.red;
+                distanzaDebug = distanza;
+            }
+
+            // Se la distanza è infinita, non possiamo disegnarla. 
+            // Usiamo un valore molto grande.
+            if (float.IsInfinity(distanzaDebug))
+            {
+                distanzaDebug = 1000f; // Disegna un raggio di 1000 unità
+            }
+
+            // 3. Disegna il raggio di debug
+            Debug.DrawRay(origine, direzione.normalized * distanzaDebug, coloreDebug, durataDebugScene);
+        }
+
+        // 4. Restituisci il risultato del Raycast
+        return haColpito;
+    }
+    //END
+
+
 }
