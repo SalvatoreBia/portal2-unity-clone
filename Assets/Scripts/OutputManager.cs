@@ -1,52 +1,67 @@
-using System.Reflection;
+using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 public class OutputManager : MonoBehaviour
 {
-    public enum Output
+    [Serializable]
+    public class OutputBinding
     {
-        OnTriggerEnter,
-        OnTriggerExit,
-        OnTriggerStay
-    };
+        public GameObject target;
+        public string methodName = "";
+        public bool passCollider = false;
+        public bool sendUpwards = false; // se true, manda il message anche ai parent, risalendo la gerarchia
+        public bool requireReceiver = false;
 
-    public Output outputType;
+        public void Invoke(Collider other)
+        {
+            if (!target || string.IsNullOrEmpty(methodName)) return;
 
-    [Header("Output Entity")]
-    [SerializeField]
-    private GameObject _targetEntity;
-    [SerializeField]
-    private string _targetMethod;
+            var opts = requireReceiver ? SendMessageOptions.RequireReceiver
+                                       : SendMessageOptions.DontRequireReceiver;
+
+            if (sendUpwards)
+            {
+                if (passCollider) target.SendMessageUpwards(methodName, other, opts);
+                else              target.SendMessageUpwards(methodName, opts);
+            }
+            else
+            {
+                if (passCollider) target.SendMessage(methodName, other, opts);
+                else              target.SendMessage(methodName, opts);
+            }
+        }
+    }
+
+    [Header("Trigger Outputs")]
+    public List<OutputBinding> onEnter = new List<OutputBinding>();
+    public List<OutputBinding> onExit  = new List<OutputBinding>();
+    public List<OutputBinding> onStay  = new List<OutputBinding>();
 
     void OnTriggerEnter(Collider other)
     {
-        if (outputType == Output.OnTriggerEnter)
+        if (onEnter.Count == 0) return;
+        foreach (var binding in onEnter)
         {
-            InvokeTargetFunction(other);
+            binding?.Invoke(other);
         }
     }
 
     void OnTriggerExit(Collider other)
     {
-        if (outputType == Output.OnTriggerExit)
+        if (onExit.Count == 0) return;
+        foreach (var binding in onExit)
         {
-            InvokeTargetFunction(other);
+            binding?.Invoke(other);
         }
     }
 
     void OnTriggerStay(Collider other)
     {
-        if (outputType == Output.OnTriggerStay)
+        if (onStay.Count == 0) return;
+        foreach (var binding in onStay)
         {
-            InvokeTargetFunction(other);
-        }
+            binding?.Invoke(other);
+        }    
     }
-
-    void InvokeTargetFunction(Collider other)
-    {
-        if (_targetEntity == null || string.IsNullOrEmpty(_targetMethod)) return;
-
-        _targetEntity.SendMessage(_targetMethod, SendMessageOptions.DontRequireReceiver);
-    }
-
 }

@@ -106,10 +106,7 @@ public class PortalLogic : MonoBehaviour
 
     void Update()
     {
-        if (_player == null || _otherPortal == null || !_isActive)
-        {
-            return;
-        }
+        if (_player == null || _otherPortal == null || !_isActive) return;
 
         // Get the camera from the other portal.
         Camera otherCamera = _otherPortal.GetComponentInChildren<Camera>();
@@ -148,23 +145,22 @@ public class PortalLogic : MonoBehaviour
     void OnTriggerStay(Collider other)
     {
         if (!_isActive) return;
-        EnableWallCollision(other, false);
-
+        IgnoreWallCollision(other, true);
     }
 
     void OnTriggerExit(Collider other)
     {
         if (!_isActive) return;
-        EnableWallCollision(other, true);
+        IgnoreWallCollision(other, false);
     }
 
     // this method can enable / disable the collider of the 
     // portable surface where the portal is currently placed
-    private void EnableWallCollision(Collider other, bool enable)
+    private void IgnoreWallCollision(Collider other, bool enable)
     {
         GameObject parentSurface = this.gameObject.transform.parent.gameObject;
         Collider parentCollider = parentSurface.GetComponent<Collider>();
-        parentCollider.enabled = enable;
+        Physics.IgnoreCollision(other, parentCollider, enable);
     }
     
     void SetupObliqueClipPlane(Camera cam)
