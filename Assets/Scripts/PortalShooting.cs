@@ -44,7 +44,7 @@ public class PortalShooting : MonoBehaviour
         // 0 is for left mouse button, 1 is for right
         if (Input.GetMouseButtonDown(0))
         {
-            TryPlace(ref _bluePortal, _portalPrefab);
+            TryPlace(ref _bluePortal, _portalPrefab, Color.blue);
             try
             {
                 _bluePortal.GetComponent<PortalLogic>().AssignColor(_blueMaterial);
@@ -56,7 +56,7 @@ public class PortalShooting : MonoBehaviour
         }
         else if (Input.GetMouseButtonDown(1))
         {
-            TryPlace(ref _orangePortal, _portalPrefab);
+            TryPlace(ref _orangePortal, _portalPrefab, new Color(1f, 0.5f, 0f)); // Arancione
             try
             {
                 _orangePortal.GetComponent<PortalLogic>().AssignColor(_orangeMaterial);
@@ -85,12 +85,12 @@ public class PortalShooting : MonoBehaviour
         }
     }
 
-    void TryPlace(ref GameObject portalRef, GameObject prefab)
+    void TryPlace(ref GameObject portalRef, GameObject prefab, Color raycastColor)
     {
         Vector3 point = new Vector3(_camera.pixelWidth * 0.5f, _camera.pixelHeight * 0.5f, 0);
         Ray ray = _camera.ScreenPointToRay(point);
 
-        if (LanciaRaycastVisivo(ray.origin, ray.direction, out RaycastHit hit, Mathf.Infinity, hitMask, QueryTriggerInteraction.Ignore))
+        if (LanciaRaycastVisivo(ray.origin, ray.direction, out RaycastHit hit, Mathf.Infinity, hitMask, QueryTriggerInteraction.Ignore, raycastColor))
         {
             // it must be a GameObject with the tag "PortableSurface"
             if (!hit.transform.CompareTag("PortableSurface")) return;
@@ -200,7 +200,7 @@ public class PortalShooting : MonoBehaviour
     /// Metodo Wrapper: Esegue un Physics.Raycast e (se richiesto) disegna il
     /// raggio di debug corrispondente nella Scene View.
     /// </summary>
-    public bool LanciaRaycastVisivo(Vector3 origine, Vector3 direzione, out RaycastHit infoColpo, float distanza, LayerMask maschera, QueryTriggerInteraction queryTriggerInteraction)
+    public bool LanciaRaycastVisivo(Vector3 origine, Vector3 direzione, out RaycastHit infoColpo, float distanza, LayerMask maschera, QueryTriggerInteraction queryTriggerInteraction, Color coloreRaycast)
     {
         // 1. Esegui il Raycast fisico
         bool haColpito = Physics.Raycast(origine, direzione, out infoColpo, distanza, maschera, queryTriggerInteraction);
@@ -208,19 +208,18 @@ public class PortalShooting : MonoBehaviour
         // 2. Gestisci la visualizzazione (solo se l'interruttore è attivo)
         if (visualizzaRaycast)
         {
-            Color coloreDebug;
+            Color coloreDebug = coloreRaycast;
             float distanzaDebug;
 
             if (haColpito)
             {
-                // Se colpisce, disegna un raggio VERDE fino al punto d'impatto
-                coloreDebug = Color.green;
+                // Se colpisce, usa il colore specificato fino al punto d'impatto
                 distanzaDebug = infoColpo.distance;
             }
             else
             {
-                // Se non colpisce, disegna un raggio ROSSO per tutta la sua lunghezza
-                coloreDebug = Color.red;
+                // Se non colpisce, usa un colore più scuro (semitrasparente)
+                coloreDebug = new Color(coloreRaycast.r * 0.5f, coloreRaycast.g * 0.5f, coloreRaycast.b * 0.5f, 0.5f);
                 distanzaDebug = distanza;
             }
 
