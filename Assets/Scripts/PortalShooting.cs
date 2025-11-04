@@ -90,10 +90,19 @@ public class PortalShooting : MonoBehaviour
             Vector3 forward = hit.normal;
 
             Transform wallT = hit.transform;
-            Vector3 up = wallT.up;
-            if (Mathf.Abs(Vector3.Dot(up, forward)) > 0.99f)
+            Vector3 up;
+            
+            // Controlliamo se la superficie è orizzontale (pavimento o soffitto)
+            if (Mathf.Abs(Vector3.Dot(forward, Vector3.up)) > 0.99f)
             {
-                up = wallT.right;
+                // Orizzontale: l'asse Y (visivo) del portale si allinea 
+                // con la direzione Z (forward) del giocatore
+                up = this.transform.forward;
+            }
+            else
+            {
+                // Verticale: l'asse Y del portale si allinea con l'asse Y del mondo
+                up = Vector3.up;
             }
 
             Quaternion rotation = Quaternion.LookRotation(forward, up);
@@ -129,8 +138,7 @@ public class PortalShooting : MonoBehaviour
     }
 
     // Adjusts portal position to prevent clipping through floor/ceiling
-    // Formula: H = HC + ((HP/2) - DP)
-    // where H = new portal center height, HC = cursor hit height, HP = portal height, DP = distance from floor
+    // E controlla che tutti e 4 gli angoli siano su una superficie valida
     private Vector3 AdjustPortalPosition(Vector3 originalPosition, Quaternion rotation, Transform wallTransform, Vector3 forward, Vector3 up)
     {
         Vector3 candidatePosition = originalPosition;
@@ -141,91 +149,47 @@ public class PortalShooting : MonoBehaviour
         
         float halfHeight = portalHeight * 0.5f;
         float halfWidth = portalWidth * 0.5f;
-        float halfDepth = portalDepth * 0.5f;
-        float tolerance = 0.01f; // Tolleranza di sicurezza
         
-        // Check if we're placing on a vertical wall (not floor/ceiling)
-        bool isVerticalWall = Mathf.Abs(Vector3.Dot(forward, Vector3.up)) < 0.5f;
+        // Distanza per i check: un po' davanti al muro e un po' "dentro"
+        float checkOverlap = 0.1f; 
         
-        if (!isVerticalWall)
-        {
-            return candidatePosition; // Non aggiustare se non è un muro verticale
-        }
-        
-        // Raycast verso le 6 direzioni (aggiunto controllo profondità)
-        Vector3 rayStart = originalPosition + forward * 0.1f; // Inizia leggermente distante dal muro
+        // Definisci i 4 angoli
+        Vector3 topLeft = candidatePosition + (portalUp * halfHeight) - (portalRight * halfWidth);
+        Vector3 topRight = candidatePosition + (portalUp * halfHeight) + (portalRight * halfWidth);
+        Vector3 bottomLeft = candidatePosition - (portalUp * halfHeight) - (portalRight * halfWidth);
+        Vector3 bottomRight = candidatePosition - (portalUp * halfHeight) + (portalRight * halfWidth);
 
-        bool needsAdjustment;
+        Vector3[] corners = { topLeft, topRight, bottomLeft, bottomRight };
 
-        // Raycast verso l'alto
-        if (Physics.Raycast(rayStart, Vector3.up, out RaycastHit upHit, halfHeight, hitMask))
+        // Controlla tutti e 4 gli angoli
+        foreach (Vector3 corner in corners)
         {
-            // Non abbastanza spazio sopra
-            needsAdjustment = true;
-            candidatePosition.y = upHit.point.y - halfHeight - tolerance;
+            // Inizia il raggio leggermente *davanti* alla superficie
+            Vector3 rayStart = corner + (forward * checkOverlap);
+            
+            // Lancia il raggio *indietro* verso la superficie per vedere cosa colpisce
+            if (Physics.Raycast(rayStart, -forward, out RaycastHit hitInfo, checkOverlap * 2, hitMask))
+            {
+                // Se colpisce, ma NON è lo stesso muro, allora è una posizione non valida
+                if (hitInfo.transform != wallTransform)
+                {
+                    //Debug.Log("Posizionamento fallito: angolo colpisce un altro oggetto.");
+                    return Vector3.zero; // Posizione non valida
+                }
+            }
+            else
+            {
+                // Non ha colpito nulla (es. fuori dal bordo)
+                //Debug.Log("Posizionamento fallito: angolo fuori superficie.");
+                return Vector3.zero; // Posizione non valida
+            }
         }
         
-        // Raycast verso il basso
-        if (Physics.Raycast(rayStart, Vector3.down, out RaycastHit downHit, halfHeight, hitMask))
-        {
-            // Non abbastanza spazio sotto
-            needsAdjustment = true;
-            candidatePosition.y = downHit.point.y + halfHeight + tolerance;
-        }
-        
-        // Raycast orizzontale a destra (rispetto al portale)
-        if (Physics.Raycast(rayStart, portalRight, out RaycastHit rightHit, halfWidth, hitMask))
-        {
-            // Non abbastanza spazio a destra
-            needsAdjustment = true;
-            float adjustAmount = halfWidth - rightHit.distance + tolerance;
-            candidatePosition -= portalRight * adjustAmount;
-        }
-        
-        // Raycast orizzontale a sinistra (rispetto al portale)
-        if (Physics.Raycast(rayStart, -portalRight, out RaycastHit leftHit, halfWidth, hitMask))
-        {
-            // Non abbastanza spazio a sinistra
-            needsAdjustment = true;
-            float adjustAmount = halfWidth - leftHit.distance + tolerance;
-            candidatePosition += portalRight * adjustAmount;
-        }
-        
-        // Ricontrolla se c'è abbastanza spazio con la posizione aggiustata
-        // IMPORTANTE: Il raycast parte dalla NUOVA posizione candidata
-        rayStart = candidatePosition + forward * 0.1f;
-        
-        bool hasEnoughSpace = true;
-        
-        // Ricontrolla verso l'alto
-        if (Physics.Raycast(rayStart, Vector3.up, out RaycastHit upCheck, halfHeight, hitMask))
-        {
-            hasEnoughSpace = false;
-        }
-        
-        // Ricontrolla verso il basso
-        if (Physics.Raycast(rayStart, Vector3.down, out RaycastHit downCheck, halfHeight, hitMask))
-        {
-            hasEnoughSpace = false;
-        }
-        
-        // Ricontrolla a destra
-        if (Physics.Raycast(rayStart, portalRight, out RaycastHit rightCheck, halfWidth, hitMask))
-        {
-            hasEnoughSpace = false;
-        }
-        
-        // Ricontrolla a sinistra
-        if (Physics.Raycast(rayStart, -portalRight, out RaycastHit leftCheck, halfWidth, hitMask))
-        {
-            hasEnoughSpace = false;
-        }
-        
-        if (!hasEnoughSpace)
-        {
-            return Vector3.zero; // Segnale per non posizionare
-        }
-        
+        // (Opzionale) Qui puoi aggiungere la logica per "spingere" il portale
+        // lontano da pavimenti/soffitti se è su un muro verticale,
+        // ma il check dei 4 angoli è la parte fondamentale.
+
+        // Tutti i controlli passati, posizione valida
         return candidatePosition;
     }
 
@@ -234,39 +198,30 @@ public class PortalShooting : MonoBehaviour
     {
         if (_portalPrefab == null)
         {
+            Debug.LogError("Portal Prefab non assegnato in PortalShooting!");
+            portalHeight = 3.0f; // Valori di fallback
+            portalWidth = 2.0f;
+            portalDepth = 0.2f;
             return;
         }
-        
-        // Prova a ottenere le dimensioni dal Renderer
-        Renderer renderer = _portalPrefab.GetComponentInChildren<Renderer>();
-        if (renderer != null)
+
+        // Cerca un BoxCollider nel prefab, è il modo più affidabile
+        BoxCollider collider = _portalPrefab.GetComponentInChildren<BoxCollider>();
+        if (collider != null)
         {
-            Bounds bounds = renderer.bounds;
-            portalHeight = bounds.size.y;
-            portalWidth = bounds.size.x;
-            portalDepth = bounds.size.z;
+            // Usa la 'size' locale del BoxCollider, moltiplicata per la scala del prefab
+            Vector3 prefabScale = _portalPrefab.transform.localScale;
+            portalHeight = collider.size.y * prefabScale.y;
+            portalWidth = collider.size.x * prefabScale.x;
+            portalDepth = collider.size.z * prefabScale.z;
         }
         else
         {
-            // Prova con il Collider se non c'è un Renderer
-            Collider collider = _portalPrefab.GetComponentInChildren<Collider>();
-            if (collider != null)
-            {
-                Bounds bounds = collider.bounds;
-                portalHeight = bounds.size.y;
-                portalWidth = bounds.size.x;
-                portalDepth = bounds.size.z;
-            }
-            else
-            {
-                
-                portalHeight = 3.0f;
-                portalWidth = 2.0f;
-                portalDepth = 0.2f;
-            }
+            Debug.LogWarning("Prefab del portale non ha BoxCollider. Uso dimensioni di fallback.");
+            portalHeight = 3.0f;
+            portalWidth = 2.0f;
+            portalDepth = 0.2f;
         }
-        
-        
     }
 
     public GameObject GetPortal(string which)
