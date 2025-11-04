@@ -56,9 +56,9 @@ Shader "Custom/Portal"
             {
                 float4 sp = i.screenPos;
 
-                #if UNITY_UV_STARTS_AT_TOP
-                    sp.y = 1 - sp.y;
-                #endif
+                //#if UNITY_UV_STARTS_AT_TOP
+                //    sp.y = 1 - sp.y;
+                //#endif
 
                 if (sp.w < 0)
                 {
