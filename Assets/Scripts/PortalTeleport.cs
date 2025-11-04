@@ -9,7 +9,7 @@ public class PortalTeleport : MonoBehaviour
     
     // Distanza "prima" del portale per far scattare il teletrasporto
     [SerializeField]
-    private float _teleportGraceDistance = 0.1f; 
+    private float _teleportGraceDistance = 0.5f; 
 
     private float _nextTeleportTime = 0f;
     private PortalLogic _portalLogic;
