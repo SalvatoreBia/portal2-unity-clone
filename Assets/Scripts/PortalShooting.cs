@@ -7,7 +7,7 @@ public class PortalShooting : MonoBehaviour
 
     [Header("Placement")]
     [SerializeField] private LayerMask hitMask = ~0;
-    private float surfaceOffset = 0.0001f;
+    [SerializeField] private float surfaceOffset = 0.0135f;
 
     [SerializeField] private Material _blueMaterial;
     [SerializeField] private Material _orangeMaterial;
