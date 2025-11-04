@@ -80,7 +80,7 @@ public class PortalShooting : MonoBehaviour
         Vector3 point = new Vector3(_camera.pixelWidth * 0.5f, _camera.pixelHeight * 0.5f, 0);
         Ray ray = _camera.ScreenPointToRay(point);
 
-        if (Physics.Raycast(ray, out RaycastHit hit, Mathf.Infinity, hitMask, QueryTriggerInteraction.Collide))
+        if (Physics.Raycast(ray, out RaycastHit hit, Mathf.Infinity, hitMask, QueryTriggerInteraction.Ignore))
         {
             // it must be a GameObject with the tag "PortableSurface"
             if (!hit.transform.CompareTag("PortableSurface")) return;
@@ -88,8 +88,6 @@ public class PortalShooting : MonoBehaviour
             // portal placement: the portal should face the same z direction
             // as the surface where it is placed on
             Vector3 forward = hit.normal;
-
-            Transform wallT = hit.transform;
             Vector3 up;
             
             // Controlliamo se la superficie è orizzontale (pavimento o soffitto)
@@ -106,19 +104,7 @@ public class PortalShooting : MonoBehaviour
             }
 
             Quaternion rotation = Quaternion.LookRotation(forward, up);
-
             Vector3 position = hit.point + hit.normal * surfaceOffset;
-
-            // Adjust position if portal would clip through floor/ceiling
-            Vector3 adjustedPosition = AdjustPortalPosition(position, rotation, hit.transform, forward, up);
-
-            // Se la posizione aggiustata è Vector3.zero, significa che non c'è abbastanza spazio
-            if (adjustedPosition == Vector3.zero)
-            {
-                return; // Non posizionare il portale
-            }
-
-            position = adjustedPosition;
 
             if (portalRef != null)
             {
@@ -135,62 +121,6 @@ public class PortalShooting : MonoBehaviour
 
             logic.AdjustTriggerSize();
         }
-    }
-
-    // Adjusts portal position to prevent clipping through floor/ceiling
-    // E controlla che tutti e 4 gli angoli siano su una superficie valida
-    private Vector3 AdjustPortalPosition(Vector3 originalPosition, Quaternion rotation, Transform wallTransform, Vector3 forward, Vector3 up)
-    {
-        Vector3 candidatePosition = originalPosition;
-        
-        // Get the portal's local up and right vectors
-        Vector3 portalUp = rotation * Vector3.up;
-        Vector3 portalRight = rotation * Vector3.right;
-        
-        float halfHeight = portalHeight * 0.5f;
-        float halfWidth = portalWidth * 0.5f;
-        
-        // Distanza per i check: un po' davanti al muro e un po' "dentro"
-        float checkOverlap = 0.1f; 
-        
-        // Definisci i 4 angoli
-        Vector3 topLeft = candidatePosition + (portalUp * halfHeight) - (portalRight * halfWidth);
-        Vector3 topRight = candidatePosition + (portalUp * halfHeight) + (portalRight * halfWidth);
-        Vector3 bottomLeft = candidatePosition - (portalUp * halfHeight) - (portalRight * halfWidth);
-        Vector3 bottomRight = candidatePosition - (portalUp * halfHeight) + (portalRight * halfWidth);
-
-        Vector3[] corners = { topLeft, topRight, bottomLeft, bottomRight };
-
-        // Controlla tutti e 4 gli angoli
-        foreach (Vector3 corner in corners)
-        {
-            // Inizia il raggio leggermente *davanti* alla superficie
-            Vector3 rayStart = corner + (forward * checkOverlap);
-            
-            // Lancia il raggio *indietro* verso la superficie per vedere cosa colpisce
-            if (Physics.Raycast(rayStart, -forward, out RaycastHit hitInfo, checkOverlap * 2, hitMask))
-            {
-                // Se colpisce, ma NON è lo stesso muro, allora è una posizione non valida
-                if (hitInfo.transform != wallTransform)
-                {
-                    //Debug.Log("Posizionamento fallito: angolo colpisce un altro oggetto.");
-                    return Vector3.zero; // Posizione non valida
-                }
-            }
-            else
-            {
-                // Non ha colpito nulla (es. fuori dal bordo)
-                //Debug.Log("Posizionamento fallito: angolo fuori superficie.");
-                return Vector3.zero; // Posizione non valida
-            }
-        }
-        
-        // (Opzionale) Qui puoi aggiungere la logica per "spingere" il portale
-        // lontano da pavimenti/soffitti se è su un muro verticale,
-        // ma il check dei 4 angoli è la parte fondamentale.
-
-        // Tutti i controlli passati, posizione valida
-        return candidatePosition;
     }
 
     // Ottiene le dimensioni del portale dal prefab
