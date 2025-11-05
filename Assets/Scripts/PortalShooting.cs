@@ -75,19 +75,16 @@ public class PortalShooting : MonoBehaviour
 
     // Check space for portals on horizontal surfaces (floors/ceilings)
     private (bool Success, float SuggestedOffset) CheckSpaceOnPlane(
-        Vector3 hitpoint,
-        Color raycastColor,
-        Vector3 surfaceNormal,
-        Vector3 axisDirection,
-        float halfDimension,
-        float correctionMultiplier)
+        Vector3 hitpoint, Color raycastColor,
+        Vector3 surfaceNormal, Vector3 axisDirection,
+        float halfDimension, float correctionMultiplier)
     {
         const float tolerance = 0.001f;
-        float checkDistance = halfDimension + tolerance;
+        const float surfaceOffsetBuffer = 0.02f;
 
-        Vector3 vectorTowardsSurface = -surfaceNormal; 
-        
-        Vector3 originOfCheck = hitpoint + (surfaceNormal * 0.02f);
+        float checkDistance = halfDimension + tolerance;
+        Vector3 vectorTowardsSurface = -surfaceNormal;
+        Vector3 originOfCheck = hitpoint + (surfaceNormal * surfaceOffsetBuffer);
 
         // Check along the plane axis
         if (!LanciaRaycastVisivo(originOfCheck, axisDirection, out RaycastHit hit1, checkDistance, hitMask, QueryTriggerInteraction.Collide, raycastColor))
@@ -118,20 +115,19 @@ public class PortalShooting : MonoBehaviour
     }
     
     private (bool Success, float CorrectCoordinate) CheckSpace(
-        Vector3 hitpoint,
-        Color raycastColor,
-        Vector3 vectorTowardsWall,
-        Vector3 checkDirection,
-        float correctionMultiplier,
-        bool isVertical)
+        Vector3 hitpoint, Color raycastColor,
+        Vector3 surfaceNormal, Vector3 checkDirection,
+        float correctionMultiplier, bool isVertical)
     {
         const float tolerance = 0.001f;
+        const float surfaceOffsetBuffer = 0.02f;
 
         float portalDimension = isVertical ? portalHeight : portalWidth;
         float halfDimension = portalDimension / 2.0f;
-        float checkDistance = halfDimension + tolerance;
 
-        Vector3 originOfCheck = hitpoint - (vectorTowardsWall * 0.02f);
+        float checkDistance = halfDimension + tolerance;
+        Vector3 vectorTowardsSurface = -surfaceNormal; 
+        Vector3 originOfCheck = hitpoint + (surfaceNormal * surfaceOffsetBuffer);
 
         // Check in the given direction
         if (!LanciaRaycastVisivo(originOfCheck, checkDirection, out RaycastHit hit1, checkDistance, hitMask, QueryTriggerInteraction.Collide, raycastColor))
@@ -139,7 +135,7 @@ public class PortalShooting : MonoBehaviour
             // No hit, there's space. Check that there's a wall behind the edge.
             Vector3 edgePoint = originOfCheck + (checkDirection * checkDistance);
 
-            if (LanciaRaycastVisivo(edgePoint, vectorTowardsWall, out RaycastHit hit2, 0.3f, hitMask, QueryTriggerInteraction.Collide, raycastColor))
+            if (LanciaRaycastVisivo(edgePoint, vectorTowardsSurface, out RaycastHit hit2, 0.3f, hitMask, QueryTriggerInteraction.Collide, raycastColor))
             {
                 // Is it a suitable surface for portals?
                 if (IsPortableSurface(hit2.transform))
@@ -267,7 +263,7 @@ public class PortalShooting : MonoBehaviour
         Vector3 hitSurfaceNormal = hit.normal;
         Vector3 up;
 
-        // Check if surface is a wall (vertical) or horizontal (floor/ceiling)
+        // Check if surface is a wall (vertical) or horizontal (floor/ceiling) doing the dot product with the world up vector, if 0 then the two are perpendicular - wall
         float dotProduct = Mathf.Abs(Vector3.Dot(hitSurfaceNormal, Vector3.up));
         bool isWall = dotProduct < 0.1f;
 
@@ -280,10 +276,10 @@ public class PortalShooting : MonoBehaviour
             Vector3 wallRight = Vector3.Cross(Vector3.up, hitSurfaceNormal).normalized;
             Vector3 wallLeft = -wallRight;
 
-            var checkDown = CheckSpace(hit.point, Color.red, -hitSurfaceNormal, Vector3.down, -1.0f, true);
-            var checkUp = CheckSpace(hit.point, Color.green, -hitSurfaceNormal, Vector3.up, 1.0f, true);
-            var checkLeft = CheckSpace(hit.point, Color.blue, -hitSurfaceNormal, wallLeft, -1.0f, false);
-            var checkRight = CheckSpace(hit.point, Color.yellow, -hitSurfaceNormal, wallRight, 1.0f, false);
+            var checkDown = CheckSpace(hit.point, Color.red, hitSurfaceNormal, Vector3.down, -1.0f, true);
+            var checkUp = CheckSpace(hit.point, Color.green, hitSurfaceNormal, Vector3.up, 1.0f, true);
+            var checkLeft = CheckSpace(hit.point, Color.blue, hitSurfaceNormal, wallLeft, -1.0f, false);
+            var checkRight = CheckSpace(hit.point, Color.yellow, hitSurfaceNormal, wallRight, 1.0f, false);
 
             // Determine vertical position
             if (checkUp.Success && checkDown.Success)
