@@ -671,7 +671,7 @@ public class PortalShooting : MonoBehaviour
 
     // Helpers per i tag dei portali
     // Ritorna true se questo transform o uno dei genitori ha il tag specificato
-    private bool HasTagInParents(Transform t, string tag)
+    private static bool HasTagInParents(Transform t, string tag)
     {
         while (t != null)
         {
@@ -681,19 +681,24 @@ public class PortalShooting : MonoBehaviour
         return false;
     }
 
-    private bool IsOwnPortal(Transform t, string ownPortalTag)
+    private static bool IsOwnPortal(Transform t, string ownPortalTag)
     {
         return HasTagInParents(t, ownPortalTag);
     }
 
-    private bool IsOtherPortal(Transform t, string otherPortalTag)
+    private static bool IsOtherPortal(Transform t, string otherPortalTag)
     {
         return HasTagInParents(t, otherPortalTag);
     }
-
-    private bool IsPortableSurfaceOrOwnPortal(Transform t, string ownPortalTag)
+    
+    private static bool IsPortableSurface(Transform t)
     {
-        return t.CompareTag("PortableSurface") || IsOwnPortal(t, ownPortalTag);
+        return t.CompareTag("PortableSurface");
+    }
+
+    private static bool IsPortableSurfaceOrOwnPortal(Transform t, string ownPortalTag)
+    {
+        return IsPortableSurface(t) || IsOwnPortal(t, ownPortalTag);
     }
 
    

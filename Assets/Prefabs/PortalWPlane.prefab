@@ -726,7 +726,7 @@ GameObject:
   - component: {fileID: 1257403737645957066}
   - component: {fileID: 3897009029146175226}
   - component: {fileID: 2668984387565386029}
-  m_Layer: 0
+  m_Layer: 8
   m_Name: PortalWPlane
   m_TagString: BluePortalTag
   m_Icon: {fileID: 0}
