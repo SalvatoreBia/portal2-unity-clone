@@ -56,7 +56,8 @@ public class PortalShooting : MonoBehaviour
         // 0 is for left mouse button, 1 is for right
         if (Input.GetMouseButtonDown(0))
         {
-            TryPlace(ref _bluePortal, _portalPrefab, Color.blue);
+            // LMB = Blue portal
+            TryPlace(ref _bluePortal, _portalPrefab, Color.blue, "BluePortalTag", "OrangePortalTag");
             try
             {
                 _bluePortal.GetComponent<PortalLogic>().AssignColor(_blueMaterial);
@@ -68,7 +69,8 @@ public class PortalShooting : MonoBehaviour
         }
         else if (Input.GetMouseButtonDown(1))
         {
-            TryPlace(ref _orangePortal, _portalPrefab, new Color(1f, 0.5f, 0f)); // Arancione
+            // RMB = Orange portal
+            TryPlace(ref _orangePortal, _portalPrefab, new Color(1f, 0.5f, 0f), "OrangePortalTag", "BluePortalTag"); // Arancione
             try
             {
                 _orangePortal.GetComponent<PortalLogic>().AssignColor(_orangeMaterial);
@@ -105,7 +107,10 @@ public class PortalShooting : MonoBehaviour
         Vector3 vectorTowardsWall, 
         Vector3 checkDirection, 
         float correctionMultiplier,
-        bool isVertical)
+        bool isVertical,
+        string ownPortalTag,
+        string otherPortalTag,
+        ref bool blockedByOtherPortal)
     {
         float tOffset = 0.001f; // tollerableOffset
         
@@ -120,7 +125,8 @@ public class PortalShooting : MonoBehaviour
         Debug.Log($"Controllo Spazio {logType}: {checkDirection}");
 
         // 1. Lancia un raycast nella direzione di controllo
-        if (!LanciaRaycastVisivo(originOfCheck, checkDirection, out RaycastHit hit1, checkDistance, hitMask, QueryTriggerInteraction.Ignore, raycastColor))
+        if (!LanciaRaycastVisivo(originOfCheck, checkDirection, out RaycastHit hit1, checkDistance, hitMask, QueryTriggerInteraction.Ignore, raycastColor)
+            || IsOwnPortal(hit1.transform, ownPortalTag))
         {
             // Non ha colpito nulla, c'è spazio.
             // Ora controlla che ci sia un muro "dietro" il bordo.
@@ -130,7 +136,7 @@ public class PortalShooting : MonoBehaviour
             if (LanciaRaycastVisivo(puntoBordo, vectorTowardsWall, out RaycastHit hit2, 4.0f, hitMask, QueryTriggerInteraction.Ignore, raycastColor))
             {
                 // È una superficie adatta ai portali?
-                if (hit2.transform.CompareTag("PortableSurface"))
+                if (IsPortableSurfaceOrOwnPortal(hit2.transform, ownPortalTag))
                 {
                     // la coordinata originale va bene
                     float originalCoordinate = isVertical ? hitpoint.y : hitpoint.x;
@@ -138,6 +144,11 @@ public class PortalShooting : MonoBehaviour
                 }
                 else // non va bene
                 {
+                    // Se è l'altro portale, blocca subito il piazzamento
+                    if (IsOtherPortal(hit2.transform, otherPortalTag))
+                    {
+                        blockedByOtherPortal = true;
+                    }
                     Debug.Log($"Muro non adatto ai portali (dir: {checkDirection})");
                     return (false, 0.0f);
                 }
@@ -152,6 +163,12 @@ public class PortalShooting : MonoBehaviour
         else 
         {
             // Il raycast ha colpito, non c'è abbastanza spazio.
+            // Se colpisce l'altro portale, vieta il piazzamento
+            if (IsOtherPortal(hit1.transform, otherPortalTag))
+            {
+                blockedByOtherPortal = true;
+                return (false, 0.0f);
+            }
             // Calcola la coordinata corretta per "spostare" il portale
             float hitCoordinate = isVertical ? hit1.point.y : hit1.point.x;
             float correctCoordinate = hitCoordinate + (checkDistance * correctionMultiplier);
@@ -163,7 +180,7 @@ public class PortalShooting : MonoBehaviour
         }
     }
 
-    void TryPlace(ref GameObject portalRef, GameObject prefab, Color raycastColor)
+    void TryPlace(ref GameObject portalRef, GameObject prefab, Color raycastColor, string ownPortalTag, string otherPortalTag)
     {
         Vector3 point = new Vector3(_camera.pixelWidth * 0.5f, _camera.pixelHeight * 0.5f, 0);
         Ray ray = _camera.ScreenPointToRay(point);
@@ -173,8 +190,9 @@ public class PortalShooting : MonoBehaviour
             hitMask, QueryTriggerInteraction.Ignore, raycastColor)
             )        
         {
-            // Deve essere un GameObject con il tag "PortableSurface"
-            if (!hit.transform.CompareTag("PortableSurface")) return;
+            // Valida la superficie iniziale
+            if (IsOtherPortal(hit.transform, otherPortalTag)) return; // Non si può piazzare sopra l'altro portale
+            if (!IsPortableSurfaceOrOwnPortal(hit.transform, ownPortalTag)) return; // Deve essere PortableSurface o il proprio portale
 
             // Posizionamento del portale: il portale deve avere la stessa direzione z
             // della superficie su cui è posizionato
@@ -200,13 +218,14 @@ public class PortalShooting : MonoBehaviour
             {
                 float su = -1.0f;
                 float giu = 1.0f;
+                bool blockedByOtherPortal = false;
 
                 // Controlli verticali (isVertical = true)
                 (bool Success, float correctYCoordinate) checkRaycastDown = CheckSpace(
-                    hit.point, raycastColor, -hitSurfaceNormal, Vector3.down, giu, true);
+                    hit.point, raycastColor, -hitSurfaceNormal, Vector3.down, giu, true, ownPortalTag, otherPortalTag, ref blockedByOtherPortal);
                 
                 (bool Success, float correctYCoordinate) checkRaycastUp = CheckSpace(
-                    hit.point, raycastColor, -hitSurfaceNormal, Vector3.up, su, true);
+                    hit.point, raycastColor, -hitSurfaceNormal, Vector3.up, su, true, ownPortalTag, otherPortalTag, ref blockedByOtherPortal);
 
                 validSpaceUp = checkRaycastUp.Success;
                 validSpaceDown = checkRaycastDown.Success;
@@ -220,13 +239,20 @@ public class PortalShooting : MonoBehaviour
                 float sinistra = 1.0f;
 
                 (bool Success, float correctXCoordinate) checkRaycastLeft = CheckSpace(
-                    hit.point, raycastColor, -hitSurfaceNormal, wallLeft, sinistra, false);
+                    hit.point, raycastColor, -hitSurfaceNormal, wallLeft, sinistra, false, ownPortalTag, otherPortalTag, ref blockedByOtherPortal);
                 
                 (bool Success, float correctXCoordinate) checkRaycastRight = CheckSpace(
-                    hit.point, raycastColor, -hitSurfaceNormal, wallRight, destra, false);
+                    hit.point, raycastColor, -hitSurfaceNormal, wallRight, destra, false, ownPortalTag, otherPortalTag, ref blockedByOtherPortal);
 
                 validSpaceLeft = checkRaycastLeft.Success;
                 validSpaceRight = checkRaycastRight.Success;
+
+                // Se uno dei raycast ha incrociato l'altro portale, non è un punto valido
+                if (blockedByOtherPortal)
+                {
+                    Debug.Log("Piazzamento annullato: il raggio di controllo ha incrociato l'altro portale.");
+                    return;
+                }
 
                 // Determina la posizione finale basata sui controlli
                 if (validSpaceUp && validSpaceDown)
@@ -300,6 +326,8 @@ public class PortalShooting : MonoBehaviour
 
             // Se siamo arrivati qui, i controlli sono passati. Istanziamo il portale.
             portalRef = Instantiate(prefab, position, rotation);
+            // Assicura che il portale istanziato abbia il tag corretto (utile se il prefab non lo contiene)
+            try { portalRef.tag = ownPortalTag; } catch {}
             PortalLogic logic = portalRef.GetComponent<PortalLogic>();
             PortalTeleport tp = portalRef.GetComponentInChildren<PortalTeleport>();
             logic.SetPlayer(this.gameObject);
@@ -482,4 +510,30 @@ public class PortalShooting : MonoBehaviour
     //END
 
 
+    // Helpers per i tag dei portali
+    // Ritorna true se questo transform o uno dei genitori ha il tag specificato
+    private bool HasTagInParents(Transform t, string tag)
+    {
+        while (t != null)
+        {
+            if (t.CompareTag(tag)) return true;
+            t = t.parent;
+        }
+        return false;
+    }
+
+    private bool IsOwnPortal(Transform t, string ownPortalTag)
+    {
+        return HasTagInParents(t, ownPortalTag);
+    }
+
+    private bool IsOtherPortal(Transform t, string otherPortalTag)
+    {
+        return HasTagInParents(t, otherPortalTag);
+    }
+
+    private bool IsPortableSurfaceOrOwnPortal(Transform t, string ownPortalTag)
+    {
+        return t.CompareTag("PortableSurface") || IsOwnPortal(t, ownPortalTag);
+    }
 }
