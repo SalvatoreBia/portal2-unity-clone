@@ -99,8 +99,7 @@ public class PortalShooting : MonoBehaviour
         float tOffset = 0.001f; //tollerableOffset
         float HP = portalHeight / 2.0f;
         float DP = HP + tOffset;
-        float distanceFromWall = vectorTowardsWall * 0.3f;
-        Vector3 originOfCheck = hitpoint - (distanceFromWall);
+        Vector3 originOfCheck = hitpoint - (vectorTowardsWall * 0.3f);
 
         Debug.Log($"Controllo Spazio Verticale: {checkDirection}"); // Log unificato
 
@@ -112,7 +111,7 @@ public class PortalShooting : MonoBehaviour
             Vector3 puntoBordo = originOfCheck + (checkDirection * DP);
 
             // 2. Lancia un raycast dal bordo verso il muro
-            if (LanciaRaycastVisivo(puntoBordo, vectorTowardsWall, out RaycastHit hit2, distanceFromWall * 2, hitMask, QueryTriggerInteraction.Ignore, raycastColor))
+            if (LanciaRaycastVisivo(puntoBordo, vectorTowardsWall, out RaycastHit hit2, 4.0f, hitMask, QueryTriggerInteraction.Ignore, raycastColor))
             {
                 // C'è un muro. È una superficie adatta ai portali?
                 if (hit2.transform.CompareTag("PortableSurface"))
@@ -160,8 +159,7 @@ public class PortalShooting : MonoBehaviour
         float tOffset = 0.001f; // tollerableOffset
         float WP = portalWidth / 2.0f;
         float DP = WP + tOffset;
-        float distanceFromWall = vectorTowardsWall * 0.3f;
-        Vector3 originOfCheck = hitpoint - distanceFromWall;
+        Vector3 originOfCheck = hitpoint - (vectorTowardsWall * 0.3f);
 
         Debug.Log($"Controllo Spazio Orizzontale: {checkDirection}");
 
@@ -173,7 +171,7 @@ public class PortalShooting : MonoBehaviour
             Vector3 puntoBordo = originOfCheck + (checkDirection * DP);
 
             // 2. Lancia un raycast dal bordo verso il muro
-            if (LanciaRaycastVisivo(puntoBordo, vectorTowardsWall, out RaycastHit hit2, distanceFromWall * 2, hitMask, QueryTriggerInteraction.Ignore, raycastColor))
+            if (LanciaRaycastVisivo(puntoBordo, vectorTowardsWall, out RaycastHit hit2, 4.0f, hitMask, QueryTriggerInteraction.Ignore, raycastColor))
             {
                 // C'è un muro. È una superficie adatta ai portali?
                 if (hit2.transform.CompareTag("PortableSurface"))
