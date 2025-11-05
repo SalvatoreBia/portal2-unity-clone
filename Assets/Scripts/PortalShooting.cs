@@ -1,4 +1,5 @@
 using System;
+using System.Threading;
 using UnityEngine;
 
 
@@ -88,93 +89,63 @@ public class PortalShooting : MonoBehaviour
 
 
 
-
-
-    (bool Success, float correctYCoordinate) CheckSpaceDown(Vector3 hitpoint, Color raycastColor, Vector3 vectorTowardsWall)
+    (bool Success, float correctYCoordinate) CheckVerticalSpace(
+        Vector3 hitpoint, 
+        Color raycastColor, 
+        Vector3 vectorTowardsWall, 
+        Vector3 checkDirection, 
+        float yCorrectionMultiplier)
     {
-        float tOffset = 0.001f; //tollerableOffset per essere laschi nel calcolo
-        float HP = portalHeight / 1.0f;
+        float tOffset = 0.001f; //tollerableOffset
+        float HP = portalHeight / 2.0f;
         float DP = HP + tOffset;
         Vector3 originOfCheck = hitpoint - (vectorTowardsWall * 0.3f);
 
-        Debug.Log($"Altezza portale: {portalHeight} - Larghezza portale: {portalWidth}");
+        Debug.Log($"Controllo Spazio: {checkDirection}"); // Log unificato
 
-        // se il raycast non ha hittato un pavimento o comunque una superficie sotto
-        if (!LanciaRaycastVisivo(originOfCheck, Vector3.down, out RaycastHit hitDown1, DP, hitMask, QueryTriggerInteraction.Ignore, raycastColor))
+        // 1. Lancia un raycast nella direzione di controllo (su o giù)
+        if (!LanciaRaycastVisivo(originOfCheck, checkDirection, out RaycastHit hit1, DP, hitMask, QueryTriggerInteraction.Ignore, raycastColor))
         {
-            Vector3 puntoBordoInferiore = originOfCheck + (Vector3.down * DP);
+            // Non ha colpito nulla (soffitto/pavimento), c'è spazio.
+            // Ora controlla che ci sia un muro "dietro" il bordo.
+            Vector3 puntoBordo = originOfCheck + (checkDirection * DP);
 
-            // lanciane uno nel muro, se lanciandolo verso il muro hitta qualcosa
-            if (LanciaRaycastVisivo(puntoBordoInferiore, vectorTowardsWall, out RaycastHit hitDown2, 4.0f, hitMask, QueryTriggerInteraction.Ignore, raycastColor))
+            // 2. Lancia un raycast dal bordo verso il muro
+            if (LanciaRaycastVisivo(puntoBordo, vectorTowardsWall, out RaycastHit hit2, 4.0f, hitMask, QueryTriggerInteraction.Ignore, raycastColor))
             {
-                // e ciò che hitta è una portableSurface allora ok, puoi posizionare
-                if (hitDown2.transform.CompareTag("PortableSurface"))
+                // C'è un muro. È una superficie adatta ai portali?
+                if (hit2.transform.CompareTag("PortableSurface"))
                 {
-                    return (true, hitpoint.y);
+                    return (true, hitpoint.y); // Successo, la Y originale va bene
                 }
-                else // non puoi piazzarlo su non portableSurfaces
+                else
                 {
-                    return (false, 0.0f);
+                    Debug.Log($"Muro non adatto ai portali (dir: {checkDirection})");
+                    return (false, 0.0f); // Muro non adatto ai portali
                 }
             }
-            else // il raycast non hitta nulla, probabilmente è stato piazzato su una sporgenza, tipo il bordo di un tetto e sotto non c'è il muro su cui piazzarlo
+            else
             {
-                Debug.Log($"Sporge sotto da qualcosa");
+                // Non c'è un muro (es. sporgenza, bordo di un tetto)
+                Debug.Log($"Sporge (dir: {checkDirection})");
                 return (false, 0.0f);
             }
-
+        
+        
         }
-        else // il raycast hitta il pavimento, non c'è abbastanza spazio verticale per posizionare il portale
+        else 
         {
-            Debug.Log($"Hittato nel punto: {hitDown1.point.y}");
-            Debug.Log($"Portale provato a posizionare in: {originOfCheck.y}");
-            Debug.Log($"Portale dovrebbe essere posizionato in: {hitDown1.point.y + DP}");
+            // Il raycast ha colpito (soffitto/pavimento), non c'è abbastanza spazio.
+            // Calcola la coordinata Y corretta per "spostare" il portale
+            
+            // Se checkDirection è DOWN (yCorrectionMultiplier = 1.0f) -> hit1.point.y + DP (sposta SU)
+            // Se checkDirection è UP (yCorrectionMultiplier = -1.0f) -> hit1.point.y - DP (sposta GIÙ)
+            float correctY = hit1.point.y + (DP * yCorrectionMultiplier);
+            
+            Debug.Log($"Hittato {checkDirection} nel punto: {hit1.point.y}");
+            Debug.Log($"Portale dovrebbe essere posizionato in: {correctY}");
 
-            return (false, hitDown1.point.y + DP);
-        }
-    }
-
-    (bool Success, float correctYCoordinate) CheckSpaceUp(Vector3 hitpoint, Color raycastColor, Vector3 vectorTowardsWall)
-    {
-        float tOffset = 0.001f; //tollerableOffset per essere laschi nel calcolo
-        float HP = portalHeight / 1.0f;
-        float DP = HP + tOffset;
-        Vector3 originOfCheck = hitpoint - (vectorTowardsWall * 0.3f);
-
-        Debug.Log($"Altezza portale: {portalHeight} - Larghezza portale: {portalWidth}");
-
-        // se il raycast non ha hittato un soffitto o comunque una superficie sopra
-        if (!LanciaRaycastVisivo(originOfCheck, Vector3.up, out RaycastHit hitUp1, DP, hitMask, QueryTriggerInteraction.Ignore, raycastColor))
-        {
-            Vector3 puntoBordoInferiore = originOfCheck + (Vector3.up * DP);
-
-            // lanciane uno nel muro, se lanciandolo verso il muro hitta qualcosa
-            if (LanciaRaycastVisivo(puntoBordoInferiore, vectorTowardsWall, out RaycastHit hitUp2, 4.0f, hitMask, QueryTriggerInteraction.Ignore, raycastColor))
-            {
-                // e ciò che hitta è una portableSurface allora ok, puoi posizionare
-                if (hitUp2.transform.CompareTag("PortableSurface"))
-                {
-                    return (true, hitpoint.y);
-                }
-                else // non puoi piazzarlo su non portableSurfaces
-                {
-                    return (false, 0.0f);
-                }
-            }
-            else // il raycast non hitta nulla, probabilmente è stato piazzato su una sporgenza, tipo il bordo di un tetto e sopra non c'è il muro su cui piazzarlo
-            {
-                Debug.Log($"Sporge sopra da qualcosa");
-                return (false, 0.0f);
-            }
-
-        }
-        else // il raycast hitta il soffitto, non c'è abbastanza spazio verticale per posizionare il portale
-        {
-            Debug.Log($"Hittato nel punto: {hitUp1.point.y}");
-            Debug.Log($"Portale provato a posizionare in: {originOfCheck.y}");
-            Debug.Log($"Portale dovrebbe essere posizionato in: {hitUp1.point.y - DP}");
-
-            return (false, hitUp1.point.y + DP);
+            return (false, correctY);
         }
     }
 
@@ -183,44 +154,31 @@ public class PortalShooting : MonoBehaviour
         Vector3 point = new Vector3(_camera.pixelWidth * 0.5f, _camera.pixelHeight * 0.5f, 0);
         Ray ray = _camera.ScreenPointToRay(point);
 
-        if (LanciaRaycastVisivo(ray.origin, ray.direction, out RaycastHit hit, Mathf.Infinity, hitMask, QueryTriggerInteraction.Ignore, raycastColor))        
+        if (LanciaRaycastVisivo(
+            ray.origin, ray.direction, out RaycastHit hit, Mathf.Infinity,
+            hitMask, QueryTriggerInteraction.Ignore, raycastColor)
+            )        
         {
-            // it must be a GameObject with the tag "PortableSurface"
+            // Deve essere un GameObject con il tag "PortableSurface"
             if (!hit.transform.CompareTag("PortableSurface")) return;
 
-            // portal placement: the portal should face the same z direction
-            // as the surface where it is placed on6
+            // Posizionamento del portale: il portale deve avere la stessa direzione z
+            // della superficie su cui è posizionato
             Vector3 hitSurfaceNormal = hit.normal;
             Vector3 up;
 
+            float su = 1.0f;
+            float giu = -1.0f;
 
-            (bool Success, float correctYCoordinate) checkRaycastDown = CheckSpaceDown(hit.point, raycastColor, -hitSurfaceNormal);
-            (bool Success, float correctYCoordinate) checkRaycastUp = CheckSpaceUp(hit.point, raycastColor, -hitSurfaceNormal);
+
+            (bool Success, float correctYCoordinate) checkRaycastDown = CheckVerticalSpace(
+                                                                        hit.point, raycastColor, -hitSurfaceNormal, Vector3.down, giu);
             
-            bool downOK = checkRaycastDown.Success;
-            bool upOK = checkRaycastUp.Success;
+            (bool Success, float correctYCoordinate) checkRaycastUp = CheckVerticalSpace(
+                                                                        hit.point, raycastColor, -hitSurfaceNormal, Vector3.up, -su);
 
-            float y = 0.0f;
-
-            if (downOK && upOK)
-            {
-                y = checkRaycastDown.correctYCoordinate;
-            }
-            else if (!downOK)
-            {
-                y = checkRaycastDown.correctYCoordinate;
-            }
-            else if (!upOK)
-            {
-                y = checkRaycastDown.correctYCoordinate;
-            }
-            else
-            {
-                y = -500.0f;
-                Debug.Log("Non puoi posizionare il portale per problemi di posizionamento verticale");
-            }
-
-
+            bool validSpaceUp = checkRaycastUp.Success;
+            bool validSpaceDown = checkRaycastDown.Success;
 
             // Controlliamo se la superficie è orizzontale (pavimento o soffitto)
             if (Mathf.Abs(Vector3.Dot(hitSurfaceNormal, Vector3.up)) > 0.99f)
@@ -243,6 +201,27 @@ public class PortalShooting : MonoBehaviour
                 Destroy(portalRef);
             }
 
+            if (validSpaceUp && validSpaceDown)
+            {
+                position.y = checkRaycastDown.correctYCoordinate;
+
+            }
+            else if (!validSpaceUp)
+            {
+                position.y = checkRaycastUp.correctYCoordinate;
+            }
+            else if (!validSpaceDown)
+            {
+                position.y = checkRaycastDown.correctYCoordinate;
+            }
+            else
+            {
+                // Non c'è spazio sufficiente per piazzare il portale
+                Debug.Log("Spazio verticale insufficiente per piazzare il portale.");
+                return;
+            }
+
+            // Se siamo arrivati qui, i controlli sono passati. Istanziamo il portale.
             portalRef = Instantiate(prefab, position, rotation);
             PortalLogic logic = portalRef.GetComponent<PortalLogic>();
             PortalTeleport tp = portalRef.GetComponentInChildren<PortalTeleport>();
