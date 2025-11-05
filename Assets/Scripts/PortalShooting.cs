@@ -167,6 +167,86 @@ public class PortalShooting : MonoBehaviour
     }
     
     
+    /// <summary>
+    /// Controlla se il nuovo portale si sovrappone a un portale esistente
+    /// </summary>
+    private bool CheckPortalOverlap(Vector3 newPosition, Quaternion newRotation, GameObject existingPortal)
+    {
+        if (existingPortal == null)
+            return false;
+
+        float halfHeight = portalHeight / 2.0f;
+        float halfWidth = portalWidth / 2.0f;
+        float diagonalOffset = Mathf.Sqrt(halfHeight * halfHeight + halfWidth * halfWidth);
+
+        // Calcola i 6 punti del nuovo portale
+        Vector3 newUp = newRotation * Vector3.up;
+        Vector3 newRight = newRotation * Vector3.right;
+        
+        Vector3[] newPortalPoints = new Vector3[6];
+        newPortalPoints[0] = newPosition; // Centro
+        newPortalPoints[1] = newPosition + newUp * halfHeight; // Alto
+        newPortalPoints[2] = newPosition - newUp * halfHeight; // Basso
+        newPortalPoints[3] = newPosition + newRight * halfWidth; // Destra
+        newPortalPoints[4] = newPosition - newRight * halfWidth; // Sinistra
+        // Per le diagonali, usiamo la distanza calcolata col teorema di Pitagora
+        newPortalPoints[5] = newPosition + newUp * halfHeight + newRight * halfWidth; // Diagonale alto-destra (esempio)
+
+        // Calcola i 6 punti del portale esistente
+        Transform existingTransform = existingPortal.transform;
+        Vector3 existingPos = existingTransform.position;
+        Quaternion existingRot = existingTransform.rotation;
+        
+        Vector3 existingUp = existingRot * Vector3.up;
+        Vector3 existingRight = existingRot * Vector3.right;
+        
+        Vector3[] existingPortalPoints = new Vector3[6];
+        existingPortalPoints[0] = existingPos;
+        existingPortalPoints[1] = existingPos + existingUp * halfHeight;
+        existingPortalPoints[2] = existingPos - existingUp * halfHeight;
+        existingPortalPoints[3] = existingPos + existingRight * halfWidth;
+        existingPortalPoints[4] = existingPos - existingRight * halfWidth;
+        existingPortalPoints[5] = existingPos + existingUp * halfHeight + existingRight * halfWidth;
+
+        // Calcola i bounds del portale esistente (rettangolo 2D nel piano del portale)
+        Vector3 existingForward = existingRot * Vector3.forward;
+        
+        // Controlla se almeno uno dei punti del nuovo portale si trova nell'area del portale esistente
+        foreach (Vector3 newPoint in newPortalPoints)
+        {
+            if (IsPointInPortalArea(newPoint, existingPos, existingUp, existingRight, existingForward, halfHeight, halfWidth))
+            {
+                return true; // C'è sovrapposizione
+            }
+        }
+
+        return false; // Nessuna sovrapposizione
+    }
+
+    /// <summary>
+    /// Verifica se un punto si trova nell'area rettangolare di un portale
+    /// </summary>
+    private bool IsPointInPortalArea(Vector3 point, Vector3 portalCenter, Vector3 portalUp, Vector3 portalRight, 
+                                      Vector3 portalForward, float halfHeight, float halfWidth)
+    {
+        // Calcola il vettore dal centro del portale al punto
+        Vector3 toPoint = point - portalCenter;
+        
+        // Proietta il punto sul piano del portale
+        float distanceFromPlane = Mathf.Abs(Vector3.Dot(toPoint, portalForward));
+        
+        // Se il punto è troppo lontano dal piano del portale, non c'è sovrapposizione
+        const float planeThreshold = 0.5f; // Tolleranza per la distanza dal piano
+        if (distanceFromPlane > planeThreshold)
+            return false;
+        
+        // Calcola le coordinate locali del punto nel sistema di riferimento del portale
+        float localY = Vector3.Dot(toPoint, portalUp);
+        float localX = Vector3.Dot(toPoint, portalRight);
+        
+        // Verifica se il punto è all'interno del rettangolo del portale
+        return (Mathf.Abs(localY) <= halfHeight && Mathf.Abs(localX) <= halfWidth);
+    }
 
     void TryPlace(ref GameObject portalRef, Material portalMaterial, string portalTag)
     {
@@ -319,6 +399,14 @@ public class PortalShooting : MonoBehaviour
         }
 
         Vector3 position = correctedHitPoint + hitSurfaceNormal * surfaceOffset;
+
+        // Controlla se il nuovo portale si sovrappone all'altro portale esistente
+        GameObject otherPortal = (portalTag == "BluePortalTag") ? _orangePortal : _bluePortal;
+        if (CheckPortalOverlap(position, rotation, otherPortal))
+        {
+            Debug.Log("Non c'è spazio sufficiente: il nuovo portale si sovrapporrebbe a un portale esistente!");
+            return;
+        }
 
         if (portalRef != null)
         {
