@@ -87,7 +87,7 @@ public class PortalShooting : MonoBehaviour
     }
 
 
-    void CheckSpaceDown(Vector3 hitpoint, Color raycastColor, Vector3 vectorTowardsWall)
+    bool CheckSpaceDown(Vector3 hitpoint, Color raycastColor, Vector3 vectorTowardsWall)
     {
         float tOffset = 0.02f; //tollerableOffset per essere laschi nel calcolo
         float HP = portalHeight / 2.0f;
@@ -106,24 +106,29 @@ public class PortalShooting : MonoBehaviour
             {
                 if (hitdown2.transform.CompareTag("PortableSurface"))
                 {
-                    Debug.Log("Puoi posizionare");
+                    return true;
+                    //Debug.Log("Puoi posizionare");
                 }
                 else
                 {
-                    Debug.Log("Non è una surface adatta");
+                    return false;
+                    //Debug.Log("Non è una surface adatta");
                 }
             }
             else
             {
-                Debug.Log("Sporge sotto da qualcosa");
+                    return false;
+                //Debug.Log("Sporge sotto da qualcosa");
             }
 
         }
         else
         {
-            Debug.Log("Hittato");
+            return false;
+            //Debug.Log("Hittato");
         }
     }
+
 
     void TryPlace(ref GameObject portalRef, GameObject prefab, Color raycastColor)
     {
@@ -140,7 +145,10 @@ public class PortalShooting : MonoBehaviour
             Vector3 hitSurfaceNormal = hit.normal;
             Vector3 up;
 
-            CheckSpaceDown(hit.point, raycastColor, -hitSurfaceNormal);
+            if(CheckSpaceDown(hit.point, raycastColor, -hitSurfaceNormal))
+            {
+                
+            }
 
             // Controlliamo se la superficie è orizzontale (pavimento o soffitto)
             if (Mathf.Abs(Vector3.Dot(hitSurfaceNormal, Vector3.up)) > 0.99f)
