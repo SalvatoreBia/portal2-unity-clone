@@ -297,8 +297,99 @@ public class PortalShooting : MonoBehaviour
 
             if (!isWall)
             {
+                // Superfici orizzontali (pavimenti/soffitti): controlli analoghi di spazio sul piano
+                // L'asse "up" locale del portale segue la forward del player proiettata sul piano
+                Vector3 surfaceNormal = hitSurfaceNormal; // normale del pavimento/soffitto
+                Vector3 uAxis = Vector3.ProjectOnPlane(this.transform.forward, surfaceNormal);
+                if (uAxis.sqrMagnitude < 1e-4f)
+                {
+                    // Se la forward è quasi parallela alla normale, usa la right del player proiettata
+                    uAxis = Vector3.ProjectOnPlane(this.transform.right, surfaceNormal);
+                }
+                uAxis = uAxis.normalized;
+
+                // Asse orizzontale del portale sul piano (right locale)
+                Vector3 rAxis = Vector3.Cross(surfaceNormal, uAxis).normalized;
+
+                bool blockedByOtherPortalPlane = false;
+
+                // Controlli lungo l'asse "verticale" del portale (uAxis) usando l'altezza del portale
+                float halfHeight = portalHeight * 0.5f;
+                // Direzione "avanti" sul piano e "indietro" sul piano
+                Vector3 dirUPos = uAxis;      float multUPos = -1.0f; // come "su" sui muri (correzione negativa)
+                Vector3 dirUNeg = -uAxis;     float multUNeg =  1.0f; // come "giu" sui muri (correzione positiva)
+
+                (bool Success, float SuggestedOffset) checkUPos = CheckSpaceOnPlane(
+                    hit.point, raycastColor, surfaceNormal, dirUPos, halfHeight, multUPos, ownPortalTag, otherPortalTag, ref blockedByOtherPortalPlane);
+                (bool Success, float SuggestedOffset) checkUNeg = CheckSpaceOnPlane(
+                    hit.point, raycastColor, surfaceNormal, dirUNeg, halfHeight, multUNeg, ownPortalTag, otherPortalTag, ref blockedByOtherPortalPlane);
+
+                // Controlli lungo l'asse "orizzontale" del portale (rAxis) usando la larghezza del portale
+                float halfWidth = portalWidth * 0.5f;
+                Vector3 dirRPos = rAxis;      float multRPos = -1.0f; // destra
+                Vector3 dirRNeg = -rAxis;     float multRNeg =  1.0f; // sinistra
+
+                (bool Success, float SuggestedOffset) checkRPos = CheckSpaceOnPlane(
+                    hit.point, raycastColor, surfaceNormal, dirRPos, halfWidth, multRPos, ownPortalTag, otherPortalTag, ref blockedByOtherPortalPlane);
+                (bool Success, float SuggestedOffset) checkRNeg = CheckSpaceOnPlane(
+                    hit.point, raycastColor, surfaceNormal, dirRNeg, halfWidth, multRNeg, ownPortalTag, otherPortalTag, ref blockedByOtherPortalPlane);
+
+                if (blockedByOtherPortalPlane)
+                {
+                    Debug.Log("Piazzamento annullato: il raggio di controllo ha incrociato l'altro portale (piano orizzontale).");
+                    return;
+                }
+
+                // Determina gli offset finali sul piano
+                float offsetAlongU = 0f;
+                if (checkUPos.Success && checkUNeg.Success)
+                {
+                    offsetAlongU = 0f; // centrato va bene
+                }
+                else if (!checkUPos.Success && checkUNeg.Success)
+                {
+                    offsetAlongU = checkUPos.SuggestedOffset;
+                }
+                else if (checkUPos.Success && !checkUNeg.Success)
+                {
+                    offsetAlongU = checkUNeg.SuggestedOffset;
+                }
+                else
+                {
+                    Debug.Log("Spazio insufficiente lungo l'asse verticale del portale sul piano.");
+                    return;
+                }
+
+                float offsetAlongR = 0f;
+                if (checkRPos.Success && checkRNeg.Success)
+                {
+                    offsetAlongR = 0f;
+                }
+                else if (!checkRPos.Success && checkRNeg.Success)
+                {
+                    offsetAlongR = checkRPos.SuggestedOffset;
+                }
+                else if (checkRPos.Success && !checkRNeg.Success)
+                {
+                    offsetAlongR = checkRNeg.SuggestedOffset;
+                }
+                else
+                {
+                    Debug.Log("Spazio insufficiente lungo l'asse orizzontale del portale sul piano.");
+                    return;
+                }
+
                 // l'up del portale si allinea con la direzione forward del giocatore
                 up = this.transform.forward;
+
+                // Applica la correzione al punto di impatto
+                Vector3 correctedOnPlane = hit.point + (uAxis * offsetAlongU) + (rAxis * offsetAlongR);
+                // Sovrascrive le coordinate corrette (usate più sotto)
+                correctY = correctedOnPlane.y; // non usate direttamente per il piano ma tenute per coerenza
+                correctX = correctedOnPlane.x;
+
+                // Riassegniamo il punto corretto in una variabile temporanea che useremo dopo la rotazione
+                hit.point = correctedOnPlane;
             }
             else // se la superficie è un muro
             {
@@ -535,5 +626,69 @@ public class PortalShooting : MonoBehaviour
     private bool IsPortableSurfaceOrOwnPortal(Transform t, string ownPortalTag)
     {
         return t.CompareTag("PortableSurface") || IsOwnPortal(t, ownPortalTag);
+    }
+
+    // Controllo dello spazio per portali su superfici orizzontali (pavimenti/soffitti)
+    // Restituisce se c'è spazio lungo una direzione del piano e un offset suggerito lungo quell'asse
+    // per riposizionare il centro del portale in caso di ostacolo.
+    private (bool Success, float SuggestedOffset) CheckSpaceOnPlane(
+        Vector3 hitpoint,
+        Color raycastColor,
+        Vector3 surfaceNormal,
+        Vector3 axisDirection,
+        float halfDimension,
+        float correctionMultiplier,
+        string ownPortalTag,
+        string otherPortalTag,
+        ref bool blockedByOtherPortal)
+    {
+        float tOffset = 0.001f; // tolleranza
+        float checkDistance = halfDimension + tOffset;
+
+        // Punto di origine dei controlli leggermente sopra la superficie
+        Vector3 vectorAwayFromSurface = -surfaceNormal; // verso l'aria
+        Vector3 originOfCheck = hitpoint - (vectorAwayFromSurface * 1.0f);
+
+        // 1. Raycast lungo l'asse del piano
+        if (!LanciaRaycastVisivo(originOfCheck, axisDirection, out RaycastHit hit1, checkDistance, hitMask, QueryTriggerInteraction.Ignore, raycastColor)
+            || IsOwnPortal(hit1.transform, ownPortalTag))
+        {
+            // Nessun ostacolo fino al bordo. Controlla che al bordo ci sia ancora superficie sottostante.
+            Vector3 edgePoint = originOfCheck + (axisDirection * checkDistance);
+            if (LanciaRaycastVisivo(edgePoint, vectorAwayFromSurface, out RaycastHit hit2, 4.0f, hitMask, QueryTriggerInteraction.Ignore, raycastColor))
+            {
+                if (IsPortableSurfaceOrOwnPortal(hit2.transform, ownPortalTag))
+                {
+                    return (true, 0.0f);
+                }
+                else
+                {
+                    if (IsOtherPortal(hit2.transform, otherPortalTag))
+                    {
+                        blockedByOtherPortal = true;
+                    }
+                    return (false, 0.0f);
+                }
+            }
+            else
+            {
+                // Siamo oltre il bordo/sporgenza
+                return (false, 0.0f);
+            }
+        }
+        else
+        {
+            // C'è un ostacolo lungo l'asse del piano
+            if (IsOtherPortal(hit1.transform, otherPortalTag))
+            {
+                blockedByOtherPortal = true;
+                return (false, 0.0f);
+            }
+
+            // Suggerisci un offset del centro opposto all'ostacolo di metà dimensione + tolleranza
+            float d = hit1.distance; // distanza dall'origine lungo l'asse
+            float suggestedOffset = d + (checkDistance * correctionMultiplier);
+            return (false, suggestedOffset);
+        }
     }
 }
