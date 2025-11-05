@@ -28,6 +28,16 @@ public class PortalShooting : MonoBehaviour
     private float portalWidth;
     private float portalDepth;
 
+    // Esportati per altri componenti: spessore della cornice (frame) lungo ogni asse
+    [HideInInspector] public float portalFrameThicknessX = 0f;
+    [HideInInspector] public float portalFrameThicknessY = 0f;
+    [HideInInspector] public float portalFrameThicknessZ = 0f;
+
+    // Accessori di sola lettura per le dimensioni del portale
+    public float PortalHeight => portalHeight;
+    public float PortalWidth => portalWidth;
+    public float PortalDepth => portalDepth;
+
     private Camera _camera;
     private GameObject _bluePortal;
     private GameObject _orangePortal;
@@ -312,11 +322,13 @@ public class PortalShooting : MonoBehaviour
             portalDepth = 0.2f;
             return;
         }
+        // Conserviamo la scala del prefab (utile per convertire le dimensioni locali del collider)
+        Vector3 prefabScale = _portalPrefab.transform.localScale;
+
         // 1) Proviamo a leggere un BoxCollider (valore locale utile come riferimento)
         BoxCollider collider = _portalPrefab.GetComponentInChildren<BoxCollider>();
         if (collider != null)
         {
-            Vector3 prefabScale = _portalPrefab.transform.localScale;
             portalHeight = collider.size.y * prefabScale.y;
             portalWidth = collider.size.x * prefabScale.x;
             portalDepth = collider.size.z * prefabScale.z;
@@ -359,6 +371,27 @@ public class PortalShooting : MonoBehaviour
                 portalHeight = Mathf.Max(portalHeight, boundsSize.y);
                 portalWidth  = Mathf.Max(portalWidth,  boundsSize.x);
                 portalDepth  = Mathf.Max(portalDepth,  boundsSize.z);
+
+                // Calcola lo spessore della cornice (frame thickness) rispetto al collider
+                if (collider != null)
+                {
+                    Vector3 colliderWorldSize = new Vector3(
+                        collider.size.x * prefabScale.x,
+                        collider.size.y * prefabScale.y,
+                        collider.size.z * prefabScale.z
+                    );
+
+                    portalFrameThicknessX = Mathf.Max(0f, boundsSize.x - colliderWorldSize.x) * 0.5f;
+                    portalFrameThicknessY = Mathf.Max(0f, boundsSize.y - colliderWorldSize.y) * 0.5f;
+                    portalFrameThicknessZ = Mathf.Max(0f, boundsSize.z - colliderWorldSize.z) * 0.5f;
+                }
+                else
+                {
+                    // Se non c'è collider, stimiamo lo spessore come differenza tra renderer e dimensione usata
+                    portalFrameThicknessX = Mathf.Max(0f, boundsSize.x - portalWidth) * 0.5f;
+                    portalFrameThicknessY = Mathf.Max(0f, boundsSize.y - portalHeight) * 0.5f;
+                    portalFrameThicknessZ = Mathf.Max(0f, boundsSize.z - portalDepth) * 0.5f;
+                }
             }
         }
         catch (Exception e)
@@ -374,6 +407,7 @@ public class PortalShooting : MonoBehaviour
         }
 
         Debug.Log($"Portal dimensions from prefab - H:{portalHeight} W:{portalWidth} D:{portalDepth}");
+        Debug.Log($"Portal frame thickness - X:{portalFrameThicknessX} Y:{portalFrameThicknessY} Z:{portalFrameThicknessZ}");
     }
 
     public GameObject GetPortal(string which)
