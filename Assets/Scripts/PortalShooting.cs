@@ -85,15 +85,16 @@ public class PortalShooting : MonoBehaviour
         const float tolerance = 0.001f;
         float checkDistance = halfDimension + tolerance;
 
-        Vector3 vectorAwayFromSurface = -surfaceNormal;
-        Vector3 originOfCheck = hitpoint - (vectorAwayFromSurface * 0.02f);
+        Vector3 vectorTowardsSurface = -surfaceNormal; 
+        
+        Vector3 originOfCheck = hitpoint + (surfaceNormal * 0.02f);
 
         // Check along the plane axis
         if (!LanciaRaycastVisivo(originOfCheck, axisDirection, out RaycastHit hit1, checkDistance, hitMask, QueryTriggerInteraction.Collide, raycastColor))
         {
             // No obstacle until the edge. Check that there's still surface underneath at the edge.
             Vector3 edgePoint = originOfCheck + (axisDirection * checkDistance);
-            if (LanciaRaycastVisivo(edgePoint, vectorAwayFromSurface, out RaycastHit hit2, 4.0f, hitMask, QueryTriggerInteraction.Collide, raycastColor))
+            if (LanciaRaycastVisivo(edgePoint, vectorTowardsSurface, out RaycastHit hit2, 0.3f, hitMask, QueryTriggerInteraction.Collide, raycastColor))
             {
                 if (IsPortableSurface(hit2.transform))
                 {
@@ -138,7 +139,7 @@ public class PortalShooting : MonoBehaviour
             // No hit, there's space. Check that there's a wall behind the edge.
             Vector3 edgePoint = originOfCheck + (checkDirection * checkDistance);
 
-            if (LanciaRaycastVisivo(edgePoint, vectorTowardsWall, out RaycastHit hit2, 4.0f, hitMask, QueryTriggerInteraction.Collide, raycastColor))
+            if (LanciaRaycastVisivo(edgePoint, vectorTowardsWall, out RaycastHit hit2, 0.3f, hitMask, QueryTriggerInteraction.Collide, raycastColor))
             {
                 // Is it a suitable surface for portals?
                 if (IsPortableSurface(hit2.transform))
