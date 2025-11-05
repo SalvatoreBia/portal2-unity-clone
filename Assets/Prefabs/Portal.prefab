@@ -9,7 +9,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 1961313857977834989}
-  m_Layer: 0
+  m_Layer: 8
   m_Name: Surface
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -44,7 +44,7 @@ GameObject:
   - component: {fileID: 1586650621705507977}
   - component: {fileID: 2404481949019442664}
   - component: {fileID: 7585050212746973126}
-  m_Layer: 0
+  m_Layer: 8
   m_Name: Camera
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -182,7 +182,7 @@ GameObject:
   - component: {fileID: 3897491246656148363}
   - component: {fileID: 663916887246139925}
   - component: {fileID: 1275504129847687980}
-  m_Layer: 0
+  m_Layer: 8
   m_Name: Quad
   m_TagString: PortalSurface
   m_Icon: {fileID: 0}
@@ -293,6 +293,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: ba9a9f39e0669d3389b4a9c536c95bb9, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PortalTeleport
+  _teleportCooldown: 0.1
+  _teleportGraceDistance: 0.1
 --- !u!1 &8987598917091189853
 GameObject:
   m_ObjectHideFlags: 0
@@ -304,7 +306,7 @@ GameObject:
   - component: {fileID: 1257403737645957066}
   - component: {fileID: 3897009029146175226}
   - component: {fileID: 2668984387565386029}
-  m_Layer: 0
+  m_Layer: 8
   m_Name: Portal
   m_TagString: BluePortalTag
   m_Icon: {fileID: 0}
@@ -435,6 +437,10 @@ PrefabInstance:
     - target: {fileID: 919132149155446097, guid: 8c2ab9df41c77690885c0d42f0f3f11a, type: 3}
       propertyPath: m_Name
       value: frame
+      objectReference: {fileID: 0}
+    - target: {fileID: 919132149155446097, guid: 8c2ab9df41c77690885c0d42f0f3f11a, type: 3}
+      propertyPath: m_Layer
+      value: 8
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []

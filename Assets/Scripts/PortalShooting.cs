@@ -486,7 +486,15 @@ public class PortalShooting : MonoBehaviour
             // Se siamo arrivati qui, i controlli sono passati. Istanziamo il portale.
             portalRef = Instantiate(prefab, position, rotation);
             // Assicura che il portale istanziato abbia il tag corretto (utile se il prefab non lo contiene)
-            try { portalRef.tag = ownPortalTag; } catch {}
+            try
+            {
+                portalRef.tag = ownPortalTag;
+            }
+            catch
+            {
+                Debug.LogWarning("Impossibile assegnare il tag al portale istanziato.");
+            }
+            
             PortalLogic logic = portalRef.GetComponent<PortalLogic>();
             PortalTeleport tp = portalRef.GetComponentInChildren<PortalTeleport>();
             logic.SetPlayer(this.gameObject);

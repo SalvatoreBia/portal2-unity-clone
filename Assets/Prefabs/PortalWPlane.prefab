@@ -12,7 +12,7 @@ GameObject:
   - component: {fileID: 7903115638948199434}
   - component: {fileID: 1981917346575210028}
   - component: {fileID: 8786121625695426314}
-  m_Layer: 0
+  m_Layer: 8
   m_Name: Shield
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -125,7 +125,7 @@ GameObject:
   - component: {fileID: 8663428502816822185}
   - component: {fileID: 5426676145516602629}
   - component: {fileID: 4031188281946822992}
-  m_Layer: 0
+  m_Layer: 8
   m_Name: Surface
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -254,7 +254,7 @@ GameObject:
   - component: {fileID: 1586650621705507977}
   - component: {fileID: 2404481949019442664}
   - component: {fileID: 7585050212746973126}
-  m_Layer: 0
+  m_Layer: 8
   m_Name: Camera
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -391,7 +391,7 @@ GameObject:
   - component: {fileID: 6804936405754801039}
   - component: {fileID: 8435187443146045920}
   - component: {fileID: 1994118334645856230}
-  m_Layer: 0
+  m_Layer: 8
   m_Name: Shield
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -503,7 +503,7 @@ GameObject:
   - component: {fileID: 5749244756721937393}
   - component: {fileID: 4938660699890905353}
   - component: {fileID: 1134123747908315695}
-  m_Layer: 0
+  m_Layer: 8
   m_Name: Shield
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -615,7 +615,7 @@ GameObject:
   - component: {fileID: 9050519272080004816}
   - component: {fileID: 5208687531337848969}
   - component: {fileID: 3600580387041772913}
-  m_Layer: 0
+  m_Layer: 8
   m_Name: Shield
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -857,6 +857,10 @@ PrefabInstance:
     - target: {fileID: 919132149155446097, guid: 8c2ab9df41c77690885c0d42f0f3f11a, type: 3}
       propertyPath: m_Name
       value: frame
+      objectReference: {fileID: 0}
+    - target: {fileID: 919132149155446097, guid: 8c2ab9df41c77690885c0d42f0f3f11a, type: 3}
+      propertyPath: m_Layer
+      value: 8
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
