@@ -101,7 +101,7 @@ public class PortalShooting : MonoBehaviour
         float DP = HP + tOffset;
         Vector3 originOfCheck = hitpoint - (vectorTowardsWall * 0.3f);
 
-        Debug.Log($"Controllo Spazio: {checkDirection}"); // Log unificato
+        Debug.Log($"Controllo Spazio Verticale: {checkDirection}"); // Log unificato
 
         // 1. Lancia un raycast nella direzione di controllo (su o giù)
         if (!LanciaRaycastVisivo(originOfCheck, checkDirection, out RaycastHit hit1, DP, hitMask, QueryTriggerInteraction.Ignore, raycastColor))
@@ -149,6 +149,62 @@ public class PortalShooting : MonoBehaviour
         }
     }
 
+    (bool Success, float correctXCoordinate) CheckHorizontalSpace(
+        Vector3 hitpoint,
+        Color raycastColor,
+        Vector3 vectorTowardsWall,
+        Vector3 checkDirection,
+        float xCorrectionMultiplier)
+    {
+        float tOffset = 0.001f; // tollerableOffset
+        float WP = portalWidth / 2.0f;
+        float DP = WP + tOffset;
+        Vector3 originOfCheck = hitpoint - (vectorTowardsWall * 0.3f);
+
+        Debug.Log($"Controllo Spazio Orizzontale: {checkDirection}");
+
+        // 1. Lancia un raycast nella direzione di controllo (sinistra o destra)
+        if (!LanciaRaycastVisivo(originOfCheck, checkDirection, out RaycastHit hit1, DP, hitMask, QueryTriggerInteraction.Ignore, raycastColor))
+        {
+            // Non ha colpito nulla (parete laterale), c'è spazio.
+            // Ora controlla che ci sia un muro "dietro" il bordo.
+            Vector3 puntoBordo = originOfCheck + (checkDirection * DP);
+
+            // 2. Lancia un raycast dal bordo verso il muro
+            if (LanciaRaycastVisivo(puntoBordo, vectorTowardsWall, out RaycastHit hit2, 4.0f, hitMask, QueryTriggerInteraction.Ignore, raycastColor))
+            {
+                // C'è un muro. È una superficie adatta ai portali?
+                if (hit2.transform.CompareTag("PortableSurface"))
+                {
+                    return (true, hitpoint.x); // Successo, la X originale va bene
+                }
+                else
+                {
+                    Debug.Log($"Muro non adatto ai portali (dir: {checkDirection})");
+                    return (false, 0.0f); // Muro non adatto ai portali
+                }
+            }
+            else
+            {
+                // Non c'è un muro (es. sporgenza, bordo)
+                Debug.Log($"Sporge orizzontalmente (dir: {checkDirection})");
+                return (false, 0.0f);
+            }
+        }
+        else
+        {
+            // Il raycast ha colpito (parete laterale), non c'è abbastanza spazio.
+            // Calcola la coordinata X corretta per "spostare" il portale
+            
+            float correctX = hit1.point.x + (DP * xCorrectionMultiplier);
+            
+            Debug.Log($"Hittato {checkDirection} nel punto: {hit1.point.x}");
+            Debug.Log($"Portale dovrebbe essere posizionato in X: {correctX}");
+
+            return (false, correctX);
+        }
+    }
+
     void TryPlace(ref GameObject portalRef, GameObject prefab, Color raycastColor)
     {
         Vector3 point = new Vector3(_camera.pixelWidth * 0.5f, _camera.pixelHeight * 0.5f, 0);
@@ -167,20 +223,95 @@ public class PortalShooting : MonoBehaviour
             Vector3 hitSurfaceNormal = hit.normal;
             Vector3 up;
 
-            float su = 1.0f;
-            float giu = -1.0f;
+            // Controlliamo se la superficie è un muro (verticale) o orizzontale (pavimento/soffitto)
+            float dotProduct = Mathf.Abs(Vector3.Dot(hitSurfaceNormal, Vector3.up));
+            bool isWall = dotProduct < 0.1f; // Circa 0 = muro verticale
 
+            Debug.Log($"Dot Product: {dotProduct}, Is Wall: {isWall}");
 
-            (bool Success, float correctYCoordinate) checkRaycastDown = CheckVerticalSpace(
-                                                                        hit.point, raycastColor, -hitSurfaceNormal, Vector3.down, giu);
-            
-            (bool Success, float correctYCoordinate) checkRaycastUp = CheckVerticalSpace(
-                                                                        hit.point, raycastColor, -hitSurfaceNormal, Vector3.up, -su);
+            // Variabili per i controlli spaziali
+            bool validSpaceUp = true;
+            bool validSpaceDown = true;
+            bool validSpaceLeft = true;
+            bool validSpaceRight = true;
+            float correctY = hit.point.y;
+            float correctX = hit.point.x;
 
-            bool validSpaceUp = checkRaycastUp.Success;
-            bool validSpaceDown = checkRaycastDown.Success;
+            // Applica i controlli solo se è un muro
+            if (isWall)
+            {
+                float su = 1.0f;
+                float giu = -1.0f;
 
-            // Controlliamo se la superficie è orizzontale (pavimento o soffitto)
+                // Controlli verticali
+                (bool Success, float correctYCoordinate) checkRaycastDown = CheckVerticalSpace(
+                    hit.point, raycastColor, -hitSurfaceNormal, Vector3.down, giu);
+                
+                (bool Success, float correctYCoordinate) checkRaycastUp = CheckVerticalSpace(
+                    hit.point, raycastColor, -hitSurfaceNormal, Vector3.up, -su);
+
+                validSpaceUp = checkRaycastUp.Success;
+                validSpaceDown = checkRaycastDown.Success;
+
+                // Controlli orizzontali
+                // Calcola i vettori sinistra e destra rispetto al normale del muro
+                Vector3 wallRight = Vector3.Cross(Vector3.up, hitSurfaceNormal).normalized;
+                Vector3 wallLeft = -wallRight;
+
+                float destra = -1.0f;
+                float sinistra = 1.0f;
+
+                (bool Success, float correctXCoordinate) checkRaycastLeft = CheckHorizontalSpace(
+                    hit.point, raycastColor, -hitSurfaceNormal, wallLeft, sinistra);
+                
+                (bool Success, float correctXCoordinate) checkRaycastRight = CheckHorizontalSpace(
+                    hit.point, raycastColor, -hitSurfaceNormal, wallRight, destra);
+
+                validSpaceLeft = checkRaycastLeft.Success;
+                validSpaceRight = checkRaycastRight.Success;
+
+                // Determina la posizione finale basata sui controlli
+                if (validSpaceUp && validSpaceDown)
+                {
+                    correctY = checkRaycastDown.correctYCoordinate;
+                }
+                else if (!validSpaceUp)
+                {
+                    correctY = checkRaycastUp.correctYCoordinate;
+                }
+                else if (!validSpaceDown)
+                {
+                    correctY = checkRaycastDown.correctYCoordinate;
+                }
+                else
+                {
+                    // Non c'è spazio verticale sufficiente
+                    Debug.Log("Spazio verticale insufficiente per piazzare il portale.");
+                    return;
+                }
+
+                // Controlla lo spazio orizzontale
+                if (validSpaceLeft && validSpaceRight)
+                {
+                    correctX = hit.point.x; // La X originale va bene
+                }
+                else if (!validSpaceLeft)
+                {
+                    correctX = checkRaycastLeft.correctXCoordinate;
+                }
+                else if (!validSpaceRight)
+                {
+                    correctX = checkRaycastRight.correctXCoordinate;
+                }
+                else
+                {
+                    // Non c'è spazio orizzontale sufficiente
+                    Debug.Log("Spazio orizzontale insufficiente per piazzare il portale.");
+                    return;
+                }
+            }
+
+            // Determina l'orientamento del portale
             if (Mathf.Abs(Vector3.Dot(hitSurfaceNormal, Vector3.up)) > 0.99f)
             {
                 // Orizzontale: l'asse Y (visivo) del portale si allinea 
@@ -194,31 +325,21 @@ public class PortalShooting : MonoBehaviour
             }
 
             Quaternion rotation = Quaternion.LookRotation(hitSurfaceNormal, up);
-            Vector3 position = hit.point + hitSurfaceNormal * surfaceOffset;
+            
+            // Crea un punto corretto con le coordinate verificate
+            Vector3 correctedHitPoint = hit.point;
+            if (isWall)
+            {
+                correctedHitPoint.y = correctY;
+                correctedHitPoint.x = correctX;
+            }
+            
+            // Applica il surfaceOffset al punto corretto
+            Vector3 position = correctedHitPoint + hitSurfaceNormal * surfaceOffset;
 
             if (portalRef != null)
             {
                 Destroy(portalRef);
-            }
-
-            if (validSpaceUp && validSpaceDown)
-            {
-                position.y = checkRaycastDown.correctYCoordinate;
-
-            }
-            else if (!validSpaceUp)
-            {
-                position.y = checkRaycastUp.correctYCoordinate;
-            }
-            else if (!validSpaceDown)
-            {
-                position.y = checkRaycastDown.correctYCoordinate;
-            }
-            else
-            {
-                // Non c'è spazio sufficiente per piazzare il portale
-                Debug.Log("Spazio verticale insufficiente per piazzare il portale.");
-                return;
             }
 
             // Se siamo arrivati qui, i controlli sono passati. Istanziamo il portale.
