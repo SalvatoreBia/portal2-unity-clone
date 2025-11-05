@@ -142,7 +142,8 @@ public class PortalShooting : MonoBehaviour
             // 2. Lancia un raycast dal bordo verso il muro, se c'è
             if (LanciaRaycastVisivo(puntoBordo, vectorTowardsWall, out RaycastHit hit2, 4.0f, hitMask, QueryTriggerInteraction.Ignore, raycastColor))
             {
-                Debug.Log($"raycast {direzionePerLog} ha hittato: {hit2.transform.name}");
+                // stampa il tag dell'oggetto hittato
+                Debug.Log($"raycast {direzionePerLog} ha hittato: {hit2.transform.tag}");
                 // È una superficie adatta ai portali?
                 if (IsPortableSurfaceOrOwnPortal(hit2.transform, ownPortalTag))
                 {
