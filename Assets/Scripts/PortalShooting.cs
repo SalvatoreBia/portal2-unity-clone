@@ -312,12 +312,10 @@ public class PortalShooting : MonoBehaviour
             portalDepth = 0.2f;
             return;
         }
-
-        // Cerca un BoxCollider nel prefab, è il modo più affidabile
+        // 1) Proviamo a leggere un BoxCollider (valore locale utile come riferimento)
         BoxCollider collider = _portalPrefab.GetComponentInChildren<BoxCollider>();
         if (collider != null)
         {
-            // Usa la 'size' locale del BoxCollider, moltiplicata per la scala del prefab
             Vector3 prefabScale = _portalPrefab.transform.localScale;
             portalHeight = collider.size.y * prefabScale.y;
             portalWidth = collider.size.x * prefabScale.x;
@@ -325,11 +323,57 @@ public class PortalShooting : MonoBehaviour
         }
         else
         {
-            Debug.LogWarning("Prefab del portale non ha BoxCollider. Uso dimensioni di fallback.");
+            // fallback temporaneo: valori ragionevoli
             portalHeight = 3.0f;
             portalWidth = 2.0f;
             portalDepth = 0.2f;
         }
+
+        // 2) Alcuni prefab hanno una cornice/mesh che si trova fuori dal collider.
+        // Per includere la dimensione della cornice (bordo colorato) calcoliamo
+        // i bounds complessivi dei Renderer del prefab. Per sicurezza istanziamo
+        // temporaneamente il prefab (disattivato) e misuriamo i bounds in world
+        // space, quindi aggiorniamo le dimensioni se sono più grandi.
+        GameObject temp = null;
+        try
+        {
+            temp = Instantiate(_portalPrefab);
+            // Non vogliamo che influisca sulla scena/physics
+            temp.SetActive(false);
+            temp.transform.position = Vector3.zero;
+            temp.transform.rotation = Quaternion.identity;
+
+            Renderer[] rends = temp.GetComponentsInChildren<Renderer>(true);
+            if (rends != null && rends.Length > 0)
+            {
+                // Unisci i bounds di tutti i renderer
+                Bounds combined = rends[0].bounds;
+                for (int i = 1; i < rends.Length; i++)
+                {
+                    combined.Encapsulate(rends[i].bounds);
+                }
+
+                Vector3 boundsSize = combined.size; // misura in world-space
+
+                // Aggiorna le dimensioni se i renderer sono più grandi del collider
+                portalHeight = Mathf.Max(portalHeight, boundsSize.y);
+                portalWidth  = Mathf.Max(portalWidth,  boundsSize.x);
+                portalDepth  = Mathf.Max(portalDepth,  boundsSize.z);
+            }
+        }
+        catch (Exception e)
+        {
+            Debug.LogWarning("Impossibile misurare i renderer del prefab: " + e.Message);
+        }
+        finally
+        {
+            if (temp != null)
+            {
+                Destroy(temp);
+            }
+        }
+
+        Debug.Log($"Portal dimensions from prefab - H:{portalHeight} W:{portalWidth} D:{portalDepth}");
     }
 
     public GameObject GetPortal(string which)
