@@ -100,16 +100,25 @@ public class PortalShooting : MonoBehaviour
     }
 
 
+    string direzione(bool isVertical, Vector3 direzione)
+    {
+        if (isVertical)
+        {
+            if (direzione == Vector3.up) return "su";
+            else return "giu";
+        }
+        else
+        {
+            if (direzione.x > 0) return "destra";
+            else return "sinistra";
+        }
+    }
 
     (bool Success, float correctCoordinate) CheckSpace(
-        Vector3 hitpoint, 
-        Color raycastColor, 
-        Vector3 vectorTowardsWall, 
-        Vector3 checkDirection, 
-        float correctionMultiplier,
-        bool isVertical,
-        string ownPortalTag,
-        string otherPortalTag,
+        Vector3 hitpoint, Color raycastColor, 
+        Vector3 vectorTowardsWall, Vector3 checkDirection, 
+        float correctionMultiplier, bool isVertical,
+        string ownPortalTag, string otherPortalTag,
         ref bool blockedByOtherPortal)
     {
         float tOffset = 0.001f; // tollerableOffset
@@ -120,10 +129,8 @@ public class PortalShooting : MonoBehaviour
         float checkDistance = halfDimension + tOffset;
         
         Vector3 originOfCheck = hitpoint - (vectorTowardsWall * 1.0f);
-        string logType = isVertical ? "Verticale" : "Orizzontale";
+        string direzionePerLog = direzione(isVertical, checkDirection);
         
-        Debug.Log($"Controllo Spazio {logType}: {checkDirection}");
-
         // 1. Lancia un raycast nella direzione di controllo
         if (!LanciaRaycastVisivo(originOfCheck, checkDirection, out RaycastHit hit1, checkDistance, hitMask, QueryTriggerInteraction.Ignore, raycastColor)
             || IsOwnPortal(hit1.transform, ownPortalTag))
@@ -135,6 +142,7 @@ public class PortalShooting : MonoBehaviour
             // 2. Lancia un raycast dal bordo verso il muro, se c'è
             if (LanciaRaycastVisivo(puntoBordo, vectorTowardsWall, out RaycastHit hit2, 4.0f, hitMask, QueryTriggerInteraction.Ignore, raycastColor))
             {
+                Debug.Log($"raycast {direzionePerLog} ha hittato: {hit2.transform.name}");
                 // È una superficie adatta ai portali?
                 if (IsPortableSurfaceOrOwnPortal(hit2.transform, ownPortalTag))
                 {
@@ -149,14 +157,12 @@ public class PortalShooting : MonoBehaviour
                     {
                         blockedByOtherPortal = true;
                     }
-                    Debug.Log($"Muro non adatto ai portali (dir: {checkDirection})");
                     return (false, 0.0f);
                 }
             }
             else
             {
                 // Non c'è un muro (es. sporgenza, bordo)
-                Debug.Log($"Sporge {logType.ToLower()}mente (dir: {checkDirection})");
                 return (false, 0.0f);
             }
         }
@@ -172,13 +178,12 @@ public class PortalShooting : MonoBehaviour
             // Calcola la coordinata corretta per "spostare" il portale
             float hitCoordinate = isVertical ? hit1.point.y : hit1.point.x;
             float correctCoordinate = hitCoordinate + (checkDistance * correctionMultiplier);
-            
-            Debug.Log($"Hittato {checkDirection} nel punto: {hitCoordinate}");
-            Debug.Log($"Portale dovrebbe essere posizionato in: {correctCoordinate}");
 
             return (false, correctCoordinate);
         }
     }
+    
+    
 
     void TryPlace(ref GameObject portalRef, GameObject prefab, Color raycastColor, string ownPortalTag, string otherPortalTag)
     {
@@ -203,8 +208,6 @@ public class PortalShooting : MonoBehaviour
             float dotProduct = Mathf.Abs(Vector3.Dot(hitSurfaceNormal, Vector3.up));
             bool isWall = dotProduct < 0.1f; // Circa 0 = muro verticale
 
-            Debug.Log($"Dot Product: {dotProduct}, Is Wall: {isWall}");
-
             // Variabili per i controlli spaziali
             bool validSpaceUp = true;
             bool validSpaceDown = true;
@@ -216,33 +219,35 @@ public class PortalShooting : MonoBehaviour
             // Applica i controlli solo se è un muro
             if (isWall)
             {
-                float su = -1.0f;
-                float giu = 1.0f;
-                bool blockedByOtherPortal = false;
-
-                // Controlli verticali (isVertical = true)
-                (bool Success, float correctYCoordinate) checkRaycastDown = CheckSpace(
-                    hit.point, raycastColor, -hitSurfaceNormal, Vector3.down, giu, true, ownPortalTag, otherPortalTag, ref blockedByOtherPortal);
-                
-                (bool Success, float correctYCoordinate) checkRaycastUp = CheckSpace(
-                    hit.point, raycastColor, -hitSurfaceNormal, Vector3.up, su, true, ownPortalTag, otherPortalTag, ref blockedByOtherPortal);
-
-                validSpaceUp = checkRaycastUp.Success;
-                validSpaceDown = checkRaycastDown.Success;
-
-                // Controlli orizzontali (isVertical = false)
                 // Calcola i vettori sinistra e destra rispetto al normale del muro
                 Vector3 wallRight = Vector3.Cross(Vector3.up, hitSurfaceNormal).normalized;
                 Vector3 wallLeft = -wallRight;
-
+                
+                float su = -1.0f;
+                float giu = 1.0f;
                 float destra = -1.0f;
                 float sinistra = 1.0f;
-
-                (bool Success, float correctXCoordinate) checkRaycastLeft = CheckSpace(
-                    hit.point, raycastColor, -hitSurfaceNormal, wallLeft, sinistra, false, ownPortalTag, otherPortalTag, ref blockedByOtherPortal);
                 
+                bool blockedByOtherPortal = false;
+
+                (bool Success, float correctYCoordinate) checkRaycastDown = CheckSpace(
+                    hit.point, raycastColor, -hitSurfaceNormal, 
+                    Vector3.down, giu, true, ownPortalTag, otherPortalTag, ref blockedByOtherPortal);
+                (bool Success, float correctYCoordinate) checkRaycastUp = CheckSpace(
+                    hit.point, raycastColor, -hitSurfaceNormal, 
+                    Vector3.up, su, true, ownPortalTag, otherPortalTag, ref blockedByOtherPortal);
+                
+                
+                (bool Success, float correctXCoordinate) checkRaycastLeft = CheckSpace(
+                    hit.point, raycastColor, -hitSurfaceNormal, 
+                    wallLeft, sinistra, false, ownPortalTag, otherPortalTag, ref blockedByOtherPortal);
                 (bool Success, float correctXCoordinate) checkRaycastRight = CheckSpace(
-                    hit.point, raycastColor, -hitSurfaceNormal, wallRight, destra, false, ownPortalTag, otherPortalTag, ref blockedByOtherPortal);
+                    hit.point, raycastColor, -hitSurfaceNormal, 
+                    wallRight, destra, false, ownPortalTag, otherPortalTag, ref blockedByOtherPortal);
+
+                
+                validSpaceUp = checkRaycastUp.Success;
+                validSpaceDown = checkRaycastDown.Success;
 
                 validSpaceLeft = checkRaycastLeft.Success;
                 validSpaceRight = checkRaycastRight.Success;
@@ -250,7 +255,6 @@ public class PortalShooting : MonoBehaviour
                 // Se uno dei raycast ha incrociato l'altro portale, non è un punto valido
                 if (blockedByOtherPortal)
                 {
-                    Debug.Log("Piazzamento annullato: il raggio di controllo ha incrociato l'altro portale.");
                     return;
                 }
 
@@ -270,7 +274,6 @@ public class PortalShooting : MonoBehaviour
                 else
                 {
                     // Non c'è spazio verticale sufficiente
-                    Debug.Log("Spazio verticale insufficiente per piazzare il portale.");
                     return;
                 }
 
@@ -290,7 +293,6 @@ public class PortalShooting : MonoBehaviour
                 else
                 {
                     // Non c'è spazio orizzontale sufficiente
-                    Debug.Log("Spazio orizzontale insufficiente per piazzare il portale.");
                     return;
                 }
             }
@@ -336,7 +338,6 @@ public class PortalShooting : MonoBehaviour
 
                 if (blockedByOtherPortalPlane)
                 {
-                    Debug.Log("Piazzamento annullato: il raggio di controllo ha incrociato l'altro portale (piano orizzontale).");
                     return;
                 }
 
@@ -356,7 +357,6 @@ public class PortalShooting : MonoBehaviour
                 }
                 else
                 {
-                    Debug.Log("Spazio insufficiente lungo l'asse verticale del portale sul piano.");
                     return;
                 }
 
@@ -375,7 +375,6 @@ public class PortalShooting : MonoBehaviour
                 }
                 else
                 {
-                    Debug.Log("Spazio insufficiente lungo l'asse orizzontale del portale sul piano.");
                     return;
                 }
 
