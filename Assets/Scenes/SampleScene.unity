@@ -354,6 +354,71 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 32e03e0e2a4a2324999d0a27f8899cdf, type: 3}
   m_Name: 
   m_EditorClassIdentifier: '::'
+--- !u!1001 &187754566
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 0}
+    m_Modifications:
+    - target: {fileID: 3907632326021035379, guid: c0942f39b92fdc0d2ba4349e4b4f4146, type: 3}
+      propertyPath: m_LocalScale.x
+      value: 3
+      objectReference: {fileID: 0}
+    - target: {fileID: 3907632326021035379, guid: c0942f39b92fdc0d2ba4349e4b4f4146, type: 3}
+      propertyPath: m_LocalScale.y
+      value: 3
+      objectReference: {fileID: 0}
+    - target: {fileID: 3907632326021035379, guid: c0942f39b92fdc0d2ba4349e4b4f4146, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: -13
+      objectReference: {fileID: 0}
+    - target: {fileID: 3907632326021035379, guid: c0942f39b92fdc0d2ba4349e4b4f4146, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 3
+      objectReference: {fileID: 0}
+    - target: {fileID: 3907632326021035379, guid: c0942f39b92fdc0d2ba4349e4b4f4146, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: -10
+      objectReference: {fileID: 0}
+    - target: {fileID: 3907632326021035379, guid: c0942f39b92fdc0d2ba4349e4b4f4146, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 0.5
+      objectReference: {fileID: 0}
+    - target: {fileID: 3907632326021035379, guid: c0942f39b92fdc0d2ba4349e4b4f4146, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0.5
+      objectReference: {fileID: 0}
+    - target: {fileID: 3907632326021035379, guid: c0942f39b92fdc0d2ba4349e4b4f4146, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0.5
+      objectReference: {fileID: 0}
+    - target: {fileID: 3907632326021035379, guid: c0942f39b92fdc0d2ba4349e4b4f4146, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: -0.5
+      objectReference: {fileID: 0}
+    - target: {fileID: 3907632326021035379, guid: c0942f39b92fdc0d2ba4349e4b4f4146, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 90
+      objectReference: {fileID: 0}
+    - target: {fileID: 3907632326021035379, guid: c0942f39b92fdc0d2ba4349e4b4f4146, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 90
+      objectReference: {fileID: 0}
+    - target: {fileID: 3907632326021035379, guid: c0942f39b92fdc0d2ba4349e4b4f4146, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4631157325676917457, guid: c0942f39b92fdc0d2ba4349e4b4f4146, type: 3}
+      propertyPath: m_Name
+      value: MetallicRoof_Test_Portal_1
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: c0942f39b92fdc0d2ba4349e4b4f4146, type: 3}
 --- !u!1 &220867891
 GameObject:
   m_ObjectHideFlags: 0
@@ -769,6 +834,71 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 625572802}
   m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!1001 &684236411
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 0}
+    m_Modifications:
+    - target: {fileID: 3907632326021035379, guid: c0942f39b92fdc0d2ba4349e4b4f4146, type: 3}
+      propertyPath: m_LocalScale.x
+      value: 3
+      objectReference: {fileID: 0}
+    - target: {fileID: 3907632326021035379, guid: c0942f39b92fdc0d2ba4349e4b4f4146, type: 3}
+      propertyPath: m_LocalScale.y
+      value: 3
+      objectReference: {fileID: 0}
+    - target: {fileID: 3907632326021035379, guid: c0942f39b92fdc0d2ba4349e4b4f4146, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: -13
+      objectReference: {fileID: 0}
+    - target: {fileID: 3907632326021035379, guid: c0942f39b92fdc0d2ba4349e4b4f4146, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 5.5
+      objectReference: {fileID: 0}
+    - target: {fileID: 3907632326021035379, guid: c0942f39b92fdc0d2ba4349e4b4f4146, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: -7
+      objectReference: {fileID: 0}
+    - target: {fileID: 3907632326021035379, guid: c0942f39b92fdc0d2ba4349e4b4f4146, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 0.5
+      objectReference: {fileID: 0}
+    - target: {fileID: 3907632326021035379, guid: c0942f39b92fdc0d2ba4349e4b4f4146, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0.5
+      objectReference: {fileID: 0}
+    - target: {fileID: 3907632326021035379, guid: c0942f39b92fdc0d2ba4349e4b4f4146, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0.5
+      objectReference: {fileID: 0}
+    - target: {fileID: 3907632326021035379, guid: c0942f39b92fdc0d2ba4349e4b4f4146, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: -0.5
+      objectReference: {fileID: 0}
+    - target: {fileID: 3907632326021035379, guid: c0942f39b92fdc0d2ba4349e4b4f4146, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 90
+      objectReference: {fileID: 0}
+    - target: {fileID: 3907632326021035379, guid: c0942f39b92fdc0d2ba4349e4b4f4146, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 90
+      objectReference: {fileID: 0}
+    - target: {fileID: 3907632326021035379, guid: c0942f39b92fdc0d2ba4349e4b4f4146, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4631157325676917457, guid: c0942f39b92fdc0d2ba4349e4b4f4146, type: 3}
+      propertyPath: m_Name
+      value: MetallicRoof_Test_Portal_2
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: c0942f39b92fdc0d2ba4349e4b4f4146, type: 3}
 --- !u!1 &948608440
 GameObject:
   m_ObjectHideFlags: 0
@@ -1855,6 +1985,7 @@ MonoBehaviour:
   hitMask:
     serializedVersion: 2
     m_Bits: 4294967295
+  surfaceOffset: 0.0135
   _blueMaterial: {fileID: 2100000, guid: a724ea0681490757e83b4d5606f97289, type: 2}
   _orangeMaterial: {fileID: 2100000, guid: 30832ca5391312da99fce69f184ef99e, type: 2}
   visualizzaRaycast: 1
@@ -2320,3 +2451,5 @@ SceneRoots:
   - {fileID: 5883101787064993729}
   - {fileID: 15839058}
   - {fileID: 117886097}
+  - {fileID: 187754566}
+  - {fileID: 684236411}
