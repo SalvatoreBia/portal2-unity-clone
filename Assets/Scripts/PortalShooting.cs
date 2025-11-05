@@ -1,6 +1,7 @@
 using System;
 using UnityEngine;
 
+
 public class PortalShooting : MonoBehaviour
 {
     [SerializeField] private GameObject _portalPrefab;
@@ -34,7 +35,7 @@ public class PortalShooting : MonoBehaviour
     {
         _camera = GetComponentInChildren<Camera>();
         _bluePortal = _orangePortal = null;
-        
+
         // Ottieni le dimensioni del portale dal prefab
         GetPortalDimensionsFromPrefab();
     }
@@ -51,7 +52,7 @@ public class PortalShooting : MonoBehaviour
             }
             catch (Exception)
             {
-                
+
             }
         }
         else if (Input.GetMouseButtonDown(1))
@@ -63,7 +64,7 @@ public class PortalShooting : MonoBehaviour
             }
             catch (Exception)
             {
-                
+
             }
         }
 
@@ -85,6 +86,45 @@ public class PortalShooting : MonoBehaviour
         }
     }
 
+
+    void CheckSpaceDown(Vector3 hitpoint, Color raycastColor, Vector3 vectorTowardsWall)
+    {
+        float tOffset = 0.02f; //tollerableOffset per essere laschi nel calcolo
+        float HP = portalHeight / 2.0f;
+        float DP = HP + tOffset;
+        Vector3 originOfCheck = hitpoint - (vectorTowardsWall * 0.3f);
+
+        Debug.Log($"Altezza portale: {portalHeight} - Larghezza portale: {portalWidth}");
+
+        if (!LanciaRaycastVisivo(originOfCheck, Vector3.down, out RaycastHit hitdown1, DP, hitMask, QueryTriggerInteraction.Ignore, raycastColor))
+        {
+            // se il raycast sotto non ha hittato
+            Vector3 puntoBordoInferiore = originOfCheck + (Vector3.down * DP);
+
+            // lanciane uno nel muro
+            if (LanciaRaycastVisivo(puntoBordoInferiore, vectorTowardsWall, out RaycastHit hitdown2, 4.0f, hitMask, QueryTriggerInteraction.Ignore, raycastColor))
+            {
+                if (hitdown2.transform.CompareTag("PortableSurface"))
+                {
+                    Debug.Log("Puoi posizionare");
+                }
+                else
+                {
+                    Debug.Log("Non è una surface adatta");
+                }
+            }
+            else
+            {
+                Debug.Log("Sporge sotto da qualcosa");
+            }
+
+        }
+        else
+        {
+            Debug.Log("Hittato");
+        }
+    }
+
     void TryPlace(ref GameObject portalRef, GameObject prefab, Color raycastColor)
     {
         Vector3 point = new Vector3(_camera.pixelWidth * 0.5f, _camera.pixelHeight * 0.5f, 0);
@@ -97,14 +137,16 @@ public class PortalShooting : MonoBehaviour
 
             // portal placement: the portal should face the same z direction
             // as the surface where it is placed on
-            Vector3 forward = hit.normal;
+            Vector3 hitSurfaceNormal = hit.normal;
             Vector3 up;
-            
+
+            CheckSpaceDown(hit.point, raycastColor, -hitSurfaceNormal);
+
             // Controlliamo se la superficie è orizzontale (pavimento o soffitto)
-            if (Mathf.Abs(Vector3.Dot(forward, Vector3.up)) > 0.99f)
+            if (Mathf.Abs(Vector3.Dot(hitSurfaceNormal, Vector3.up)) > 0.99f)
             {
                 // Orizzontale: l'asse Y (visivo) del portale si allinea 
-                // con la direzione Z (forward) del giocatore
+                // con la direzione Z (hitSurfaceNormal) del giocatore
                 up = this.transform.forward;
             }
             else
@@ -113,8 +155,8 @@ public class PortalShooting : MonoBehaviour
                 up = Vector3.up;
             }
 
-            Quaternion rotation = Quaternion.LookRotation(forward, up);
-            Vector3 position = hit.point + hit.normal * surfaceOffset;
+            Quaternion rotation = Quaternion.LookRotation(hitSurfaceNormal, up);
+            Vector3 position = hit.point + hitSurfaceNormal * surfaceOffset;
 
             if (portalRef != null)
             {
@@ -169,7 +211,7 @@ public class PortalShooting : MonoBehaviour
         return which == "blue" ? _bluePortal :
             (which == "orange") ? _orangePortal : null;
     }
-    
+
     // TODO da una nullreference, strano
     public void DestroyPortals()
     {

@@ -48,11 +48,6 @@ public class PortalTeleport : MonoBehaviour
         float currentPlayerDot = localPosNow.z;
         float lastPlayerDot = localPosLast.z;
 
-        // --- CORREZIONE LOGICA PRINCIPALE ---
-        // Controlliamo l'ATTRAVERSAMENTO di un "piano virtuale" posto a _teleportGraceDistance
-        // La tua logica (lastPlayerDot > currentPlayerDot) è vera ad ogni frame di movimento
-        // e causa teletrasporti multipli e imprevedibili.
-        // Questa logica è vera SOLO per UN frame, al momento dell'attraversamento.
         if (currentPlayerDot < _teleportGraceDistance && lastPlayerDot >= _teleportGraceDistance)
         {
             GameObject otherPortal = _portalLogic.GetOtherPortal();
@@ -80,15 +75,13 @@ public class PortalTeleport : MonoBehaviour
         Rigidbody rb = objectToTeleport.GetComponent<Rigidbody>();
         if (rb == null) return;
 
-        // --- QUESTA MATEMATICA È CORRETTA ---
-        // (E la causa del tuo bug "diagonale" non è qui)
         Quaternion src = Quaternion.LookRotation(-fromPortal.transform.forward, fromPortal.transform.up);
         Quaternion dst = Quaternion.LookRotation(toPortal.transform.forward, toPortal.transform.up);
         Quaternion delta = dst * Quaternion.Inverse(src);
 
         Vector3 localPosition = fromPortal.transform.InverseTransformPoint(objectToTeleport.transform.position);
 
-        const float epsilon = 0.05f; // Mantenuto piccolo
+        const float epsilon = 0.05f; 
         localPosition = new Vector3(
             -localPosition.x,
             localPosition.y,
@@ -97,13 +90,6 @@ public class PortalTeleport : MonoBehaviour
 
         Vector3 newPosition = toPortal.transform.TransformPoint(localPosition);
         Quaternion newRotation = delta * objectToTeleport.transform.rotation;
-
-        // --- CORREZIONE VELOCITÀ ---
-        // Il tuo tentativo di salvare "yVelocity" era un "cerotto"
-        // per un sintomo. Il "saltino" verticale è causato dallo stesso
-        // problema di assi non allineati che causa l'offset diagonale.
-        // Risolvendo il problema degli assi, questa singola linea 
-        // trasformerà correttamente la velocità.
         
         objectToTeleport.transform.SetPositionAndRotation(newPosition, newRotation);
         Physics.SyncTransforms();
