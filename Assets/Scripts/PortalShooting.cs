@@ -114,6 +114,70 @@ public class PortalShooting : MonoBehaviour
         }
     }
 
+     // Controllo dello spazio per portali su superfici orizzontali (pavimenti/soffitti)
+    // Restituisce se c'è spazio lungo una direzione del piano e un offset suggerito lungo quell'asse
+    // per riposizionare il centro del portale in caso di ostacolo.
+    private (bool Success, float SuggestedOffset) CheckSpaceOnPlane(
+        Vector3 hitpoint,
+        Color raycastColor,
+        Vector3 surfaceNormal,
+        Vector3 axisDirection,
+        float halfDimension,
+        float correctionMultiplier,
+        string ownPortalTag,
+        string otherPortalTag,
+        ref bool blockedByOtherPortal)
+    {
+        float tOffset = 0.001f; // tolleranza
+        float checkDistance = halfDimension + tOffset;
+
+        // Punto di origine dei controlli leggermente sopra la superficie
+        Vector3 vectorAwayFromSurface = -surfaceNormal; // verso l'aria
+        Vector3 originOfCheck = hitpoint - (vectorAwayFromSurface * 0.02f);
+
+        // 1. Raycast lungo l'asse del piano
+        if (!LanciaRaycastVisivo(originOfCheck, axisDirection, out RaycastHit hit1, checkDistance, hitMask, QueryTriggerInteraction.Collide, raycastColor)
+            || IsOwnPortal(hit1.transform, ownPortalTag))
+        {
+            // Nessun ostacolo fino al bordo. Controlla che al bordo ci sia ancora superficie sottostante.
+            Vector3 edgePoint = originOfCheck + (axisDirection * checkDistance);
+            if (LanciaRaycastVisivo(edgePoint, vectorAwayFromSurface, out RaycastHit hit2, 4.0f, hitMask, QueryTriggerInteraction.Collide, raycastColor))
+            {
+                if (IsPortableSurfaceOrOwnPortal(hit2.transform, ownPortalTag))
+                {
+                    return (true, 0.0f);
+                }
+                else
+                {
+                    if (IsOtherPortal(hit2.transform, otherPortalTag))
+                    {
+                        blockedByOtherPortal = true;
+                    }
+                    return (false, 0.0f);
+                }
+            }
+            else
+            {
+                // Siamo oltre il bordo/sporgenza
+                return (false, 0.0f);
+            }
+        }
+        else
+        {
+            // C'è un ostacolo lungo l'asse del piano
+            if (IsOtherPortal(hit1.transform, otherPortalTag))
+            {
+                blockedByOtherPortal = true;
+                return (false, 0.0f);
+            }
+
+            // Suggerisci un offset del centro opposto all'ostacolo di metà dimensione + tolleranza
+            float d = hit1.distance; // distanza dall'origine lungo l'asse
+            float suggestedOffset = d + (checkDistance * (-correctionMultiplier));
+            return (false, suggestedOffset);
+        }
+    }
+    
     (bool Success, float correctCoordinate) CheckSpace(
         Vector3 hitpoint, Color raycastColor, 
         Vector3 vectorTowardsWall, Vector3 checkDirection, 
@@ -128,11 +192,11 @@ public class PortalShooting : MonoBehaviour
         float halfDimension = portalDimension / 2.0f;
         float checkDistance = halfDimension + tOffset;
         
-        Vector3 originOfCheck = hitpoint - (vectorTowardsWall * 1.0f);
+        Vector3 originOfCheck = hitpoint - (vectorTowardsWall * 0.02f);
         string direzionePerLog = direzione(isVertical, checkDirection);
         
         // 1. Lancia un raycast nella direzione di controllo
-        if (!LanciaRaycastVisivo(originOfCheck, checkDirection, out RaycastHit hit1, checkDistance, hitMask, QueryTriggerInteraction.Ignore, raycastColor)
+        if (!LanciaRaycastVisivo(originOfCheck, checkDirection, out RaycastHit hit1, checkDistance, hitMask, QueryTriggerInteraction.Collide, raycastColor)
             || IsOwnPortal(hit1.transform, ownPortalTag))
         {
             // Non ha colpito nulla, c'è spazio.
@@ -140,7 +204,7 @@ public class PortalShooting : MonoBehaviour
             Vector3 puntoBordo = originOfCheck + (checkDirection * checkDistance);
 
             // 2. Lancia un raycast dal bordo verso il muro, se c'è
-            if (LanciaRaycastVisivo(puntoBordo, vectorTowardsWall, out RaycastHit hit2, 4.0f, hitMask, QueryTriggerInteraction.Ignore, raycastColor))
+            if (LanciaRaycastVisivo(puntoBordo, vectorTowardsWall, out RaycastHit hit2, 4.0f, hitMask, QueryTriggerInteraction.Collide, raycastColor))
             {
                 // stampa il tag dell'oggetto hittato
                 Debug.Log($"raycast {direzionePerLog} ha hittato: {hit2.transform.tag}");
@@ -154,7 +218,10 @@ public class PortalShooting : MonoBehaviour
                 else // non va bene
                 {
                     // Se è l'altro portale, blocca subito il piazzamento
-                    if (IsOtherPortal(hit2.transform, otherPortalTag))
+                    
+                    float dotProduct = Mathf.Abs(Vector3.Dot(hit2.transform.TransformDirection(hit2.transform.forward), new Vector3(0,0,hitpoint.z)));
+                    bool are_same_surface = !(dotProduct  < 0.1f); // Circa 0 perpendicolari
+                    if (IsOtherPortal(hit2.transform, otherPortalTag) && are_same_surface)
                     {
                         blockedByOtherPortal = true;
                     }
@@ -178,7 +245,7 @@ public class PortalShooting : MonoBehaviour
             }
             // Calcola la coordinata corretta per "spostare" il portale
             float hitCoordinate = isVertical ? hit1.point.y : hit1.point.x;
-            float correctCoordinate = hitCoordinate + (checkDistance * correctionMultiplier);
+            float correctCoordinate = hitCoordinate + (checkDistance * (-correctionMultiplier));
 
             return (false, correctCoordinate);
         }
@@ -193,12 +260,13 @@ public class PortalShooting : MonoBehaviour
 
         if (LanciaRaycastVisivo(
             ray.origin, ray.direction, out RaycastHit hit, Mathf.Infinity,
-            hitMask, QueryTriggerInteraction.Ignore, raycastColor)
+            hitMask, QueryTriggerInteraction.Collide, raycastColor)
             )        
         {
-            // Valida la superficie iniziale
-            if (IsOtherPortal(hit.transform, otherPortalTag)) return; // Non si può piazzare sopra l'altro portale
-            if (!IsPortableSurfaceOrOwnPortal(hit.transform, ownPortalTag)) return; // Deve essere PortableSurface o il proprio portale
+            Debug.Log($"Hai hittato: {hit.transform.tag}");
+            if (!IsPortableSurfaceOrOwnPortal(hit.transform, ownPortalTag)){
+                return; // Deve essere PortableSurface o il proprio portale
+            }
 
             // Posizionamento del portale: il portale deve avere la stessa direzione z
             // della superficie su cui è posizionato
@@ -224,10 +292,10 @@ public class PortalShooting : MonoBehaviour
                 Vector3 wallRight = Vector3.Cross(Vector3.up, hitSurfaceNormal).normalized;
                 Vector3 wallLeft = -wallRight;
                 
-                float su = -1.0f;
-                float giu = 1.0f;
-                float destra = -1.0f;
-                float sinistra = 1.0f;
+                float su = 1.0f;
+                float giu = -1.0f;
+                float destra = 1.0f;
+                float sinistra = -1.0f;
                 
                 bool blockedByOtherPortal = false;
 
@@ -628,67 +696,5 @@ public class PortalShooting : MonoBehaviour
         return t.CompareTag("PortableSurface") || IsOwnPortal(t, ownPortalTag);
     }
 
-    // Controllo dello spazio per portali su superfici orizzontali (pavimenti/soffitti)
-    // Restituisce se c'è spazio lungo una direzione del piano e un offset suggerito lungo quell'asse
-    // per riposizionare il centro del portale in caso di ostacolo.
-    private (bool Success, float SuggestedOffset) CheckSpaceOnPlane(
-        Vector3 hitpoint,
-        Color raycastColor,
-        Vector3 surfaceNormal,
-        Vector3 axisDirection,
-        float halfDimension,
-        float correctionMultiplier,
-        string ownPortalTag,
-        string otherPortalTag,
-        ref bool blockedByOtherPortal)
-    {
-        float tOffset = 0.001f; // tolleranza
-        float checkDistance = halfDimension + tOffset;
-
-        // Punto di origine dei controlli leggermente sopra la superficie
-        Vector3 vectorAwayFromSurface = -surfaceNormal; // verso l'aria
-        Vector3 originOfCheck = hitpoint - (vectorAwayFromSurface * 1.0f);
-
-        // 1. Raycast lungo l'asse del piano
-        if (!LanciaRaycastVisivo(originOfCheck, axisDirection, out RaycastHit hit1, checkDistance, hitMask, QueryTriggerInteraction.Ignore, raycastColor)
-            || IsOwnPortal(hit1.transform, ownPortalTag))
-        {
-            // Nessun ostacolo fino al bordo. Controlla che al bordo ci sia ancora superficie sottostante.
-            Vector3 edgePoint = originOfCheck + (axisDirection * checkDistance);
-            if (LanciaRaycastVisivo(edgePoint, vectorAwayFromSurface, out RaycastHit hit2, 4.0f, hitMask, QueryTriggerInteraction.Ignore, raycastColor))
-            {
-                if (IsPortableSurfaceOrOwnPortal(hit2.transform, ownPortalTag))
-                {
-                    return (true, 0.0f);
-                }
-                else
-                {
-                    if (IsOtherPortal(hit2.transform, otherPortalTag))
-                    {
-                        blockedByOtherPortal = true;
-                    }
-                    return (false, 0.0f);
-                }
-            }
-            else
-            {
-                // Siamo oltre il bordo/sporgenza
-                return (false, 0.0f);
-            }
-        }
-        else
-        {
-            // C'è un ostacolo lungo l'asse del piano
-            if (IsOtherPortal(hit1.transform, otherPortalTag))
-            {
-                blockedByOtherPortal = true;
-                return (false, 0.0f);
-            }
-
-            // Suggerisci un offset del centro opposto all'ostacolo di metà dimensione + tolleranza
-            float d = hit1.distance; // distanza dall'origine lungo l'asse
-            float suggestedOffset = d + (checkDistance * correctionMultiplier);
-            return (false, suggestedOffset);
-        }
-    }
+   
 }
