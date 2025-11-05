@@ -188,7 +188,7 @@ public class PortalShooting : MonoBehaviour
             // Applica i controlli solo se è un muro
             if (isWall)
             {
-                float su = 1.0f;
+                float su = -1.0f;
                 float giu = 1.0f;
 
                 // Controlli verticali (isVertical = true)
@@ -196,7 +196,7 @@ public class PortalShooting : MonoBehaviour
                     hit.point, raycastColor, -hitSurfaceNormal, Vector3.down, giu, true);
                 
                 (bool Success, float correctYCoordinate) checkRaycastUp = CheckSpace(
-                    hit.point, raycastColor, -hitSurfaceNormal, Vector3.up, -su, true);
+                    hit.point, raycastColor, -hitSurfaceNormal, Vector3.up, su, true);
 
                 validSpaceUp = checkRaycastUp.Success;
                 validSpaceDown = checkRaycastDown.Success;
