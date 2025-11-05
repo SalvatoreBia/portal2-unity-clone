@@ -89,11 +89,6 @@ public class PortalShooting : MonoBehaviour
 
 
 
-    /// <summary>
-    /// Controlla se c'è spazio sufficiente per il portale nella direzione specificata.
-    /// Funziona sia per controlli verticali (su/giù) che orizzontali (sinistra/destra).
-    /// </summary>
-    /// <param name="isVertical">True per controllo verticale (Y), False per orizzontale (X/Z)</param>
     (bool Success, float correctCoordinate) CheckSpace(
         Vector3 hitpoint, 
         Color raycastColor, 
@@ -109,7 +104,7 @@ public class PortalShooting : MonoBehaviour
         float halfDimension = portalDimension / 2.0f;
         float checkDistance = halfDimension + tOffset;
         
-        Vector3 originOfCheck = hitpoint - (vectorTowardsWall * 0.3f);
+        Vector3 originOfCheck = hitpoint - (vectorTowardsWall * 1.0f);
         string logType = isVertical ? "Verticale" : "Orizzontale";
         
         Debug.Log($"Controllo Spazio {logType}: {checkDirection}");
@@ -194,7 +189,7 @@ public class PortalShooting : MonoBehaviour
             if (isWall)
             {
                 float su = 1.0f;
-                float giu = -1.0f;
+                float giu = 1.0f;
 
                 // Controlli verticali (isVertical = true)
                 (bool Success, float correctYCoordinate) checkRaycastDown = CheckSpace(
@@ -368,11 +363,7 @@ public class PortalShooting : MonoBehaviour
 
 
 
-    // VISIBLE RAYCAST
-    /// <summary>
-    /// Metodo Wrapper: Esegue un Physics.Raycast e (se richiesto) disegna il
-    /// raggio di debug corrispondente nella Scene View.
-    /// </summary>
+
     public bool LanciaRaycastVisivo(Vector3 origine, Vector3 direzione, out RaycastHit infoColpo, float distanza, LayerMask maschera, QueryTriggerInteraction queryTriggerInteraction, Color coloreRaycast)
     {
         // 1. Esegui il Raycast fisico
