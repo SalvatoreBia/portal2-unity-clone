@@ -164,54 +164,48 @@ public class PortalShooting : MonoBehaviour
     }
     
     
+
     /// <summary>
-    /// Controlla se il nuovo portale si sovrappone a un portale esistente
+    /// Verifica se il nuovo portale si sovrappone a un portale esistente.
+    /// Usa 9 punti di controllo: centro, 4 angoli (diagonali) e 4 punti medi dei lati.
     /// </summary>
     private bool CheckPortalOverlap(Vector3 newPosition, Quaternion newRotation, GameObject existingPortal)
     {
         if (existingPortal == null)
             return false;
 
-        float halfHeight = portalHeight / 2.0f;
-        float halfWidth = portalWidth / 2.0f;
-        float diagonalOffset = Mathf.Sqrt(halfHeight * halfHeight + halfWidth * halfWidth);
-
-        // Calcola i 6 punti del nuovo portale
-        Vector3 newUp = newRotation * Vector3.up;
-        Vector3 newRight = newRotation * Vector3.right;
+        // Calcola i 9 punti del nuovo portale
+        Vector3[] newPortalPoints = GetPortal9Points(newPosition, newRotation);
         
-        Vector3[] newPortalPoints = new Vector3[6];
-        newPortalPoints[0] = newPosition; // Centro
-        newPortalPoints[1] = newPosition + newUp * halfHeight; // Alto
-        newPortalPoints[2] = newPosition - newUp * halfHeight; // Basso
-        newPortalPoints[3] = newPosition + newRight * halfWidth; // Destra
-        newPortalPoints[4] = newPosition - newRight * halfWidth; // Sinistra
-        // Per le diagonali, usiamo la distanza calcolata col teorema di Pitagora
-        newPortalPoints[5] = newPosition + newUp * halfHeight + newRight * halfWidth; // Diagonale alto-destra (esempio)
-
-        // Calcola i 6 punti del portale esistente
+        // Ottieni informazioni del portale esistente
         Transform existingTransform = existingPortal.transform;
         Vector3 existingPos = existingTransform.position;
         Quaternion existingRot = existingTransform.rotation;
-        
+        Vector3 existingForward = existingRot * Vector3.forward;
         Vector3 existingUp = existingRot * Vector3.up;
         Vector3 existingRight = existingRot * Vector3.right;
-        
-        Vector3[] existingPortalPoints = new Vector3[6];
-        existingPortalPoints[0] = existingPos;
-        existingPortalPoints[1] = existingPos + existingUp * halfHeight;
-        existingPortalPoints[2] = existingPos - existingUp * halfHeight;
-        existingPortalPoints[3] = existingPos + existingRight * halfWidth;
-        existingPortalPoints[4] = existingPos - existingRight * halfWidth;
-        existingPortalPoints[5] = existingPos + existingUp * halfHeight + existingRight * halfWidth;
 
-        // Calcola i bounds del portale esistente (rettangolo 2D nel piano del portale)
-        Vector3 existingForward = existingRot * Vector3.forward;
+        float halfHeight = portalHeight / 2.0f;
+        float halfWidth = portalWidth / 2.0f;
         
-        // Controlla se almeno uno dei punti del nuovo portale si trova nell'area del portale esistente
+        // Controlla se almeno uno dei 9 punti del nuovo portale si trova nell'area del portale esistente
         foreach (Vector3 newPoint in newPortalPoints)
         {
             if (IsPointInPortalArea(newPoint, existingPos, existingUp, existingRight, existingForward, halfHeight, halfWidth))
+            {
+                return true; // C'è sovrapposizione
+            }
+        }
+
+        // Controlla anche il caso inverso: punti del portale esistente nell'area del nuovo portale
+        Vector3[] existingPortalPoints = GetPortal9Points(existingPos, existingRot);
+        Vector3 newForward = newRotation * Vector3.forward;
+        Vector3 newUp = newRotation * Vector3.up;
+        Vector3 newRight = newRotation * Vector3.right;
+        
+        foreach (Vector3 existingPoint in existingPortalPoints)
+        {
+            if (IsPointInPortalArea(existingPoint, newPosition, newUp, newRight, newForward, halfHeight, halfWidth))
             {
                 return true; // C'è sovrapposizione
             }
@@ -221,23 +215,57 @@ public class PortalShooting : MonoBehaviour
     }
 
     /// <summary>
-    /// Verifica se un punto si trova nell'area rettangolare di un portale
+    /// Calcola 9 punti di controllo per un portale:
+    /// - 1 punto centrale
+    /// - 4 punti agli angoli (diagonali)
+    /// - 4 punti ai punti medi dei lati
+    /// </summary>
+    private Vector3[] GetPortal9Points(Vector3 center, Quaternion rotation)
+    {
+        float halfHeight = portalHeight / 2.0f;
+        float halfWidth = portalWidth / 2.0f;
+
+        Vector3 up = rotation * Vector3.up;
+        Vector3 right = rotation * Vector3.right;
+
+        Vector3[] points = new Vector3[9];
+        
+        // 0: Centro
+        points[0] = center;
+        
+        // 1-4: Punti medi dei lati (alto, basso, sinistra, destra)
+        points[1] = center + up * halfHeight;           // Alto
+        points[2] = center - up * halfHeight;           // Basso
+        points[3] = center - right * halfWidth;         // Sinistra
+        points[4] = center + right * halfWidth;         // Destra
+        
+        // 5-8: Angoli (diagonali)
+        points[5] = center + up * halfHeight + right * halfWidth;   // Alto-destra
+        points[6] = center + up * halfHeight - right * halfWidth;   // Alto-sinistra
+        points[7] = center - up * halfHeight + right * halfWidth;   // Basso-destra
+        points[8] = center - up * halfHeight - right * halfWidth;   // Basso-sinistra
+
+        return points;
+    }
+
+    /// <summary>
+    /// Verifica se un punto si trova all'interno dell'area rettangolare di un portale.
     /// </summary>
     private bool IsPointInPortalArea(Vector3 point, Vector3 portalCenter, Vector3 portalUp, Vector3 portalRight, 
                                       Vector3 portalForward, float halfHeight, float halfWidth)
     {
-        // Calcola il vettore dal centro del portale al punto
+        // Vettore dal centro del portale al punto
         Vector3 toPoint = point - portalCenter;
         
-        // Proietta il punto sul piano del portale
+        // Distanza del punto dal piano del portale
         float distanceFromPlane = Mathf.Abs(Vector3.Dot(toPoint, portalForward));
         
-        // Se il punto è troppo lontano dal piano del portale, non c'è sovrapposizione
-        const float planeThreshold = 0.5f; // Tolleranza per la distanza dal piano
+        // Tolleranza per la distanza dal piano (evita falsi positivi tra portali su piani diversi)
+        const float planeThreshold = 0.5f;
         if (distanceFromPlane > planeThreshold)
             return false;
         
-        // Calcola le coordinate locali del punto nel sistema di riferimento del portale
+        // Coordinate locali del punto nel sistema di riferimento del portale
         float localY = Vector3.Dot(toPoint, portalUp);
         float localX = Vector3.Dot(toPoint, portalRight);
         
