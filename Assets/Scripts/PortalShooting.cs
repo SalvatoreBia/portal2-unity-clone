@@ -8,7 +8,6 @@ public class PortalShooting : MonoBehaviour
 
     [Header("Placement")]
     [SerializeField] private LayerMask hitMask = ~0;
-    [SerializeField] private float surfaceOffset = 0.0135f;
     [SerializeField, Range(5, 20)] private int raysPerSide = 10;
 
     [SerializeField] private Material _blueMaterial;
@@ -25,6 +24,7 @@ public class PortalShooting : MonoBehaviour
     private float portalHeight;
     private float portalWidth;
     private float portalDepth;
+    private float surfaceOffset; // Calcolato automaticamente dal pivot del prefab
 
     [HideInInspector] public float portalFrameThicknessX = 0f;
     [HideInInspector] public float portalFrameThicknessY = 0f;
@@ -248,6 +248,9 @@ public class PortalShooting : MonoBehaviour
     /// </summary>
     private (bool, Vector3) ApplyPortalSnapping(Vector3 newPosition, Quaternion newRotation, GameObject existingPortal)
     {
+        // Aggiungi questo buffer per evitare falsi positivi di sovrapposizione
+        const float SNAP_BUFFER = 0.01f;
+        
         if (existingPortal == null)
             return (false, newPosition);
 
@@ -301,7 +304,9 @@ public class PortalShooting : MonoBehaviour
         {
             // Snap orizzontale
             float signX = (Mathf.Abs(deltaX) < 0.001f) ? 1f : Mathf.Sign(deltaX);
-            float correctedDeltaX = signX * portalWidth;
+            
+            // MODIFICA: Aggiungi il buffer per evitare sovrapposizione
+            float correctedDeltaX = signX * (portalWidth + SNAP_BUFFER);
             
             snappedPosition = existingPos +
                              (existingRight * correctedDeltaX) +
@@ -314,7 +319,9 @@ public class PortalShooting : MonoBehaviour
         {
             // Snap verticale - MIGLIORATO
             float signY = (Mathf.Abs(deltaY) < 0.001f) ? 1f : Mathf.Sign(deltaY);
-            float correctedDeltaY = signY * portalHeight;
+            
+            // MODIFICA: Aggiungi il buffer per evitare sovrapposizione
+            float correctedDeltaY = signY * (portalHeight + SNAP_BUFFER);
             
             snappedPosition = existingPos +
                              (existingRight * deltaX) +
@@ -483,6 +490,7 @@ public class PortalShooting : MonoBehaviour
             correctedHitPoint.x = correctX;
         }
 
+        // Usa il surfaceOffset calcolato automaticamente dal pivot del prefab
         Vector3 position = correctedHitPoint + hitSurfaceNormal * surfaceOffset;
 
         // Applica lo snapping se c'è un conflitto con l'altro portale
@@ -494,7 +502,7 @@ public class PortalShooting : MonoBehaviour
             Debug.Log($"Snapping applicato! Posizione originale: {position}, Nuova posizione: {snappedPosition}");
             position = snappedPosition;
             
-            // Verifica che la posizione snappata non causi ancora sovrapposizione
+            // Questo controllo ora dovrebbe funzionare grazie al SNAP_BUFFER
             if (CheckPortalOverlap(position, rotation, otherPortal))
             {
                 Debug.LogWarning("Anche dopo lo snapping c'è sovrapposizione. Piazzamento annullato.");
@@ -660,6 +668,7 @@ public class PortalShooting : MonoBehaviour
 
         Debug.Log($"Portal dimensions - H:{portalHeight:F3} W:{portalWidth:F3} D:{portalDepth:F3}");
         Debug.Log($"Portal frame thickness - X:{portalFrameThicknessX:F3} Y:{portalFrameThicknessY:F3} Z:{portalFrameThicknessZ:F3}");
+        Debug.Log($"Surface offset calculated: {surfaceOffset:F3}");
     }
 
     private void SetDefaultPortalDimensions()
@@ -667,6 +676,7 @@ public class PortalShooting : MonoBehaviour
         portalHeight = 3.0f;
         portalWidth = 2.0f;
         portalDepth = 0.2f;
+        CalculateDefaultSurfaceOffset();
     }
 
     private void CalculateFrameThickness(BoxCollider collider, Vector3 prefabScale)
@@ -682,6 +692,7 @@ public class PortalShooting : MonoBehaviour
             Renderer[] rends = temp.GetComponentsInChildren<Renderer>(true);
             if (rends == null || rends.Length == 0)
             {
+                CalculateDefaultSurfaceOffset();
                 return;
             }
 
@@ -714,10 +725,26 @@ public class PortalShooting : MonoBehaviour
                 portalFrameThicknessY = Mathf.Max(0f, boundsSize.y - portalHeight) * 0.5f;
                 portalFrameThicknessZ = Mathf.Max(0f, boundsSize.z - portalDepth) * 0.5f;
             }
+            
+            // NUOVO: Calcola il surfaceOffset basato sulla posizione del pivot
+            // Il pivot è a (0,0,0) in coordinate locali
+            // combined.center contiene la posizione del centro geometrico del modello
+            // Se il pivot è sul retro (Z negativo), combined.center.z sarà positivo
+            // Se il pivot è al centro, combined.center.z sarà ~0
+            float pivotOffset = combined.center.z; // Distanza dal pivot al centro geometrico lungo Z
+            float backFaceOffset = pivotOffset + (boundsSize.z * 0.5f); // Distanza dal pivot alla faccia posteriore
+            
+            // surfaceOffset = distanza minima per evitare che il portale penetri nel muro
+            // Aggiungiamo un piccolo buffer per sicurezza
+            const float SURFACE_BUFFER = 0.01f;
+            surfaceOffset = backFaceOffset + SURFACE_BUFFER;
+            
+            Debug.Log($"Pivot analysis - Center offset: {pivotOffset:F3}, Back face: {backFaceOffset:F3}, Surface offset: {surfaceOffset:F3}");
         }
         catch (Exception e)
         {
             Debug.LogWarning("Unable to measure prefab renderers: " + e.Message);
+            CalculateDefaultSurfaceOffset();
         }
         finally
         {
@@ -726,6 +753,13 @@ public class PortalShooting : MonoBehaviour
                 Destroy(temp);
             }
         }
+    }
+    
+    private void CalculateDefaultSurfaceOffset()
+    {
+        // Fallback: assume il pivot al centro
+        const float SURFACE_BUFFER = 0.01f;
+        surfaceOffset = (portalDepth * 0.5f) + SURFACE_BUFFER;
     }
 
     public GameObject GetPortal(string which)
