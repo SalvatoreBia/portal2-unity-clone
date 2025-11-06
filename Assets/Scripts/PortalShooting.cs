@@ -165,10 +165,7 @@ public class PortalShooting : MonoBehaviour
     
     
 
-    /// <summary>
-    /// Verifica se il nuovo portale si sovrappone a un portale esistente.
     /// Usa 9 punti di controllo: centro, 4 angoli (diagonali) e 4 punti medi dei lati.
-    /// </summary>
     private bool CheckPortalOverlap(Vector3 newPosition, Quaternion newRotation, GameObject existingPortal)
     {
         if (existingPortal == null)
@@ -214,12 +211,10 @@ public class PortalShooting : MonoBehaviour
         return false; // Nessuna sovrapposizione
     }
 
-    /// <summary>
     /// Calcola 9 punti di controllo per un portale:
     /// - 1 punto centrale
     /// - 4 punti agli angoli (diagonali)
     /// - 4 punti ai punti medi dei lati
-    /// </summary>
     private Vector3[] GetPortal9Points(Vector3 center, Quaternion rotation)
     {
         float halfHeight = portalHeight / 2.0f;
@@ -248,30 +243,29 @@ public class PortalShooting : MonoBehaviour
         return points;
     }
 
-    /// <summary>
-    /// Verifica se un punto si trova all'interno dell'area rettangolare di un portale.
-    /// </summary>
-    private bool IsPointInPortalArea(Vector3 point, Vector3 portalCenter, Vector3 portalUp, Vector3 portalRight, 
+
+    private bool IsPointInPortalArea(Vector3 pointToCheck, Vector3 portalCenter, Vector3 portalUp, Vector3 portalRight,
                                       Vector3 portalForward, float halfHeight, float halfWidth)
     {
         // Vettore dal centro del portale al punto
-        Vector3 toPoint = point - portalCenter;
-        
+        Vector3 toPoint = pointToCheck - portalCenter;
+
         // Distanza del punto dal piano del portale
         float distanceFromPlane = Mathf.Abs(Vector3.Dot(toPoint, portalForward));
-        
+
         // Tolleranza per la distanza dal piano (evita falsi positivi tra portali su piani diversi)
         const float planeThreshold = 0.5f;
         if (distanceFromPlane > planeThreshold)
             return false;
-        
+
         // Coordinate locali del punto nel sistema di riferimento del portale
         float localY = Vector3.Dot(toPoint, portalUp);
         float localX = Vector3.Dot(toPoint, portalRight);
-        
+
         // Verifica se il punto è all'interno del rettangolo del portale
         return (Mathf.Abs(localY) <= halfHeight && Mathf.Abs(localX) <= halfWidth);
     }
+
 
     void TryPlace(ref GameObject portalRef, Material portalMaterial, string portalTag)
     {
