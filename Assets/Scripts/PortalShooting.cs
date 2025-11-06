@@ -627,11 +627,11 @@ public class PortalShooting : MonoBehaviour
         float halfHeight = portalHeight * 0.5f;
         float halfWidth = portalWidth * 0.5f;
 
-        var checkUPos = CheckSpaceOnPlane(hit.point, Color.green, surfaceNormal, uAxis, halfHeight, -1.0f);
-        var checkUNeg = CheckSpaceOnPlane(hit.point, Color.red, surfaceNormal, -uAxis, halfHeight, 1.0f);
-        var checkRPos = CheckSpaceOnPlane(hit.point, Color.yellow, surfaceNormal, rAxis, halfWidth, -1.0f);
-        var checkRNeg = CheckSpaceOnPlane(hit.point, Color.blue, surfaceNormal, -rAxis, halfWidth, 1.0f);
-
+        var checkUPos = CheckSpaceOnPlane(hit.point, Color.green, surfaceNormal, uAxis, halfHeight, -1.0f, "avanti (U+)");
+        var checkUNeg = CheckSpaceOnPlane(hit.point, Color.red, surfaceNormal, -uAxis, halfHeight, 1.0f, "indietro (U-)");
+        var checkRPos = CheckSpaceOnPlane(hit.point, Color.yellow, surfaceNormal, rAxis, halfWidth, -1.0f, "destra (R+)");
+        var checkRNeg = CheckSpaceOnPlane(hit.point, Color.blue, surfaceNormal, -rAxis, halfWidth, 1.0f, "sinistra (R-)");
+        
         // Determine offset along U axis
         float offsetAlongU = DetermineOffset(checkUPos, checkUNeg);
         if (float.IsNaN(offsetAlongU)) return false;
