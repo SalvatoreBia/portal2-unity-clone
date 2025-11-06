@@ -3,7 +3,6 @@ using UnityEngine;
 
 public class PortalShooting : MonoBehaviour
 {
-    #region Serialized Fields
     [SerializeField] private GameObject _portalPrefab;
 
     [Header("Placement")]
@@ -18,9 +17,8 @@ public class PortalShooting : MonoBehaviour
     public bool visualizzaRaycast = true;
     [Tooltip("Durata in secondi per la linea in Scene View")]
     public float durataDebugScene = 1.0f;
-    #endregion
 
-    #region Portal Dimensions
+
     private float portalHeight;
     private float portalWidth;
     private float portalDepth;
@@ -33,9 +31,8 @@ public class PortalShooting : MonoBehaviour
     public float PortalHeight => portalHeight;
     public float PortalWidth => portalWidth;
     public float PortalDepth => portalDepth;
-    #endregion
+    
 
-    #region Private Fields
     private Camera _camera;
     private GameObject _bluePortal;
     private GameObject _orangePortal;
@@ -49,9 +46,9 @@ public class PortalShooting : MonoBehaviour
     private const float PLANE_THRESHOLD = 0.5f;
     private const float PARALLEL_DOT_THRESHOLD = 0.99f;
     private const float EDGE_CHECK_DISTANCE = 0.3f;
-    #endregion
+    private const float MIN_PORTAL_SPACING = 0.3f; // Spazio minimo tra i portali
+    
 
-    #region Unity Lifecycle
     void Start()
     {
         _camera = GetComponentInChildren<Camera>();
@@ -79,9 +76,8 @@ public class PortalShooting : MonoBehaviour
     {
         DrawCrosshair();
     }
-    #endregion
+    
 
-    #region Portal Linking
     private void UpdatePortalLinks()
     {
         if (_bluePortal == null || _orangePortal == null) return;
@@ -95,9 +91,8 @@ public class PortalShooting : MonoBehaviour
         blueLogic.EnablePortal(true);
         orangeLogic.EnablePortal(true);
     }
-    #endregion
+    
 
-    #region Crosshair Portal Check
     /// <summary>
     /// Checks continuously if a portal can be placed at the crosshair position
     /// </summary>
@@ -123,9 +118,8 @@ public class PortalShooting : MonoBehaviour
         // Basic check passed - portal can potentially be placed
         _canPlacePortal = true;
     }
-    #endregion
+    
 
-    #region Space Checking - Multiple Raycasts
     /// <summary>
     /// Controlla lo spazio disponibile su superfici orizzontali (pavimenti/soffitti) usando multiple raycast.
     /// </summary>
@@ -298,9 +292,6 @@ public class PortalShooting : MonoBehaviour
     /// </summary>
     private (bool, Vector3) ApplyPortalSnapping(Vector3 newPosition, Quaternion newRotation, GameObject existingPortal)
     {
-        // Aggiungi questo buffer per evitare falsi positivi di sovrapposizione
-        const float SNAP_BUFFER = 0.01f;
-        
         if (existingPortal == null)
             return (false, newPosition);
 
@@ -335,9 +326,12 @@ public class PortalShooting : MonoBehaviour
         float deltaY = Vector3.Dot(delta, existingUp);
         float deltaZ = Vector3.Dot(delta, existingForward);
 
-        // Calcola le penetrazioni
-        float penetrationX = portalWidth - Mathf.Abs(deltaX);
-        float penetrationY = portalHeight - Mathf.Abs(deltaY);
+        // Calcola le penetrazioni includendo lo spazio minimo richiesto
+        float requiredDistanceX = portalWidth + MIN_PORTAL_SPACING;
+        float requiredDistanceY = portalHeight + MIN_PORTAL_SPACING;
+        
+        float penetrationX = requiredDistanceX - Mathf.Abs(deltaX);
+        float penetrationY = requiredDistanceY - Mathf.Abs(deltaY);
 
         // Nessun conflitto se non c'è sovrapposizione su entrambi gli assi
         if (penetrationX <= 0f || penetrationY <= 0f)
@@ -355,8 +349,8 @@ public class PortalShooting : MonoBehaviour
             // Snap orizzontale
             float signX = (Mathf.Abs(deltaX) < 0.001f) ? 1f : Mathf.Sign(deltaX);
             
-            // MODIFICA: Aggiungi il buffer per evitare sovrapposizione
-            float correctedDeltaX = signX * (portalWidth + SNAP_BUFFER);
+            // Applica la distanza minima richiesta tra i portali
+            float correctedDeltaX = signX * requiredDistanceX;
             
             snappedPosition = existingPos +
                              (existingRight * correctedDeltaX) +
@@ -367,11 +361,11 @@ public class PortalShooting : MonoBehaviour
         }
         else
         {
-            // Snap verticale - MIGLIORATO
+            // Snap verticale
             float signY = (Mathf.Abs(deltaY) < 0.001f) ? 1f : Mathf.Sign(deltaY);
             
-            // MODIFICA: Aggiungi il buffer per evitare sovrapposizione
-            float correctedDeltaY = signY * (portalHeight + SNAP_BUFFER);
+            // Applica la distanza minima richiesta tra i portali
+            float correctedDeltaY = signY * requiredDistanceY;
             
             snappedPosition = existingPos +
                              (existingRight * deltaX) +
@@ -383,10 +377,7 @@ public class PortalShooting : MonoBehaviour
 
         return (true, snappedPosition);
     }
-    #endregion
-
-    #region Portal Overlap Detection
-
+    
     /// Usa 9 punti di controllo: centro, 4 angoli (diagonali) e 4 punti medi dei lati.
     /// NOTA: Questa funzione è mantenuta per compatibilità ma ora usiamo ApplyPortalSnapping
     private bool CheckPortalOverlap(Vector3 newPosition, Quaternion newRotation, GameObject existingPortal)
@@ -466,7 +457,6 @@ public class PortalShooting : MonoBehaviour
         return points;
     }
 
-
     private bool IsPointInPortalArea(Vector3 pointToCheck, Vector3 portalCenter, Vector3 portalUp, Vector3 portalRight,
                                       Vector3 portalForward, float halfHeight, float halfWidth)
     {
@@ -488,9 +478,7 @@ public class PortalShooting : MonoBehaviour
         // Verifica se il punto è all'interno del rettangolo del portale
         return (Mathf.Abs(localY) <= halfHeight && Mathf.Abs(localX) <= halfWidth);
     }
-    #endregion
-
-    #region Portal Placement
+    
     void TryPlace(ref GameObject portalRef, Material portalMaterial, string portalTag)
     {
         Vector3 point = new Vector3(_camera.pixelWidth * 0.5f, _camera.pixelHeight * 0.5f, 0);
@@ -688,9 +676,7 @@ public class PortalShooting : MonoBehaviour
         portalRef.transform.SetParent(parent, true);
         logic.AdjustTriggerSize();
     }
-    #endregion
 
-    #region Initialization & Helpers
     private void GetPortalDimensionsFromPrefab()
     {
         if (_portalPrefab == null)
@@ -863,5 +849,5 @@ public class PortalShooting : MonoBehaviour
     {
         return t.CompareTag("PortableSurface");
     }
-    #endregion
+    
 }
