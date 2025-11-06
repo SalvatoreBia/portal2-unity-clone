@@ -3,11 +3,13 @@ using UnityEngine;
 
 public class PortalShooting : MonoBehaviour
 {
+    #region Serialized Fields
     [SerializeField] private GameObject _portalPrefab;
 
     [Header("Placement")]
     [SerializeField] private LayerMask hitMask = ~0;
     [SerializeField] private float surfaceOffset = 0.0135f;
+    [SerializeField, Range(5, 20)] private int raysPerSide = 10;
 
     [SerializeField] private Material _blueMaterial;
     [SerializeField] private Material _orangeMaterial;
@@ -17,32 +19,39 @@ public class PortalShooting : MonoBehaviour
     public bool visualizzaRaycast = true;
     [Tooltip("Durata in secondi per la linea in Scene View")]
     public float durataDebugScene = 1.0f;
+    #endregion
 
-
+    #region Portal Dimensions
     private float portalHeight;
     private float portalWidth;
     private float portalDepth;
 
-    // Esportati per altri componenti: spessore della cornice (frame) lungo ogni asse
     [HideInInspector] public float portalFrameThicknessX = 0f;
     [HideInInspector] public float portalFrameThicknessY = 0f;
     [HideInInspector] public float portalFrameThicknessZ = 0f;
 
-    // Accessori di sola lettura per le dimensioni del portale
     public float PortalHeight => portalHeight;
     public float PortalWidth => portalWidth;
     public float PortalDepth => portalDepth;
+    #endregion
 
+    #region Private Fields
     private Camera _camera;
     private GameObject _bluePortal;
     private GameObject _orangePortal;
 
+    // Constants
+    private const float TOLERANCE = 0.001f;
+    private const float SURFACE_OFFSET_BUFFER = 0.02f;
+    private const float PLANE_THRESHOLD = 0.5f;
+    private const float PARALLEL_DOT_THRESHOLD = 0.99f;
+    private const float EDGE_CHECK_DISTANCE = 0.3f;
+    #endregion
+
+    #region Unity Lifecycle
     void Start()
     {
         _camera = GetComponentInChildren<Camera>();
-        _bluePortal = _orangePortal = null;
-
-        // Ottieni le dimensioni del portale dal prefab
         GetPortalDimensionsFromPrefab();
     }
 
@@ -57,213 +66,269 @@ public class PortalShooting : MonoBehaviour
             TryPlace(ref _orangePortal, _orangeMaterial, "OrangePortalTag");
         }
 
-        // Enable portal mechanics if both portals are placed
-        if (_bluePortal != null && _orangePortal != null)
-        {
-            PortalLogic bl = _bluePortal.GetComponent<PortalLogic>();
-            PortalLogic ol = _orangePortal.GetComponent<PortalLogic>();
-
-            bl.SetOtherPortal(_orangePortal, ol.GetSurfaceMaterial());
-            ol.SetOtherPortal(_bluePortal, bl.GetSurfaceMaterial());
-
-
-            bl.EnablePortal(true);
-            ol.EnablePortal(true);
-        }
+        UpdatePortalLinks();
     }
 
+    void OnGUI()
+    {
+        DrawCrosshair();
+    }
+    #endregion
 
-    // Check space for portals on horizontal surfaces (floors/ceilings)
+    #region Portal Linking
+    private void UpdatePortalLinks()
+    {
+        if (_bluePortal == null || _orangePortal == null) return;
+
+        PortalLogic blueLogic = _bluePortal.GetComponent<PortalLogic>();
+        PortalLogic orangeLogic = _orangePortal.GetComponent<PortalLogic>();
+
+        blueLogic.SetOtherPortal(_orangePortal, orangeLogic.GetSurfaceMaterial());
+        orangeLogic.SetOtherPortal(_bluePortal, blueLogic.GetSurfaceMaterial());
+
+        blueLogic.EnablePortal(true);
+        orangeLogic.EnablePortal(true);
+    }
+    #endregion
+
+    #region Space Checking - Multiple Raycasts
+    /// <summary>
+    /// Controlla lo spazio disponibile su superfici orizzontali (pavimenti/soffitti) usando multiple raycast.
+    /// </summary>
     private (bool Success, float SuggestedOffset) CheckSpaceOnPlane(
         Vector3 hitpoint, Color raycastColor,
         Vector3 surfaceNormal, Vector3 axisDirection,
         float halfDimension, float correctionMultiplier)
     {
-        const float tolerance = 0.001f;
-        const float surfaceOffsetBuffer = 0.02f;
-
-        float checkDistance = halfDimension + tolerance;
+        float checkDistance = halfDimension + TOLERANCE;
         Vector3 vectorTowardsSurface = -surfaceNormal;
-        Vector3 originOfCheck = hitpoint + (surfaceNormal * surfaceOffsetBuffer);
+        Vector3 originOfCheck = hitpoint + (surfaceNormal * SURFACE_OFFSET_BUFFER);
 
-        // Check along the plane axis
-        if (!LanciaRaycastVisivo(originOfCheck, axisDirection, out RaycastHit hit1, checkDistance, hitMask, QueryTriggerInteraction.Collide, raycastColor))
+        // Determina l'asse perpendicolare per distribuire i raggi
+        Vector3 perpAxis = Vector3.Cross(surfaceNormal, axisDirection).normalized;
+        float perpHalfDim = portalWidth * 0.5f; // Assumiamo larghezza per la distribuzione
+
+        // Esegui multiple raycast distribuite lungo la dimensione perpendicolare
+        float closestObstacleDistance = float.MaxValue;
+        bool hasObstacle = false;
+        int validEdgeChecks = 0;
+
+        for (int i = 0; i < raysPerSide; i++)
         {
-            // No obstacle until the edge. Check that there's still surface underneath at the edge.
-            Vector3 edgePoint = originOfCheck + (axisDirection * checkDistance);
-            if (LanciaRaycastVisivo(edgePoint, vectorTowardsSurface, out RaycastHit hit2, 0.3f, hitMask, QueryTriggerInteraction.Collide, raycastColor))
+            float t = (raysPerSide > 1) ? (i / (float)(raysPerSide - 1)) - 0.5f : 0f; // Da -0.5 a 0.5
+            Vector3 offset = perpAxis * (t * perpHalfDim * 2f);
+            Vector3 rayOrigin = originOfCheck + offset;
+
+            // Raycast lungo l'asse di controllo
+            if (LanciaRaycastVisivo(rayOrigin, axisDirection, out RaycastHit hit, checkDistance, hitMask, QueryTriggerInteraction.Collide, raycastColor))
             {
-                if (IsPortableSurface(hit2.transform))
-                {
-                    return (true, 0.0f);
-                }
-                return (false, 0.0f);
+                hasObstacle = true;
+                closestObstacleDistance = Mathf.Min(closestObstacleDistance, hit.distance);
             }
             else
             {
-                // Beyond the edge/overhang
-                return (false, 0.0f);
+                // Verifica che ci sia ancora superficie sotto al bordo
+                Vector3 edgePoint = rayOrigin + (axisDirection * checkDistance);
+                if (LanciaRaycastVisivo(edgePoint, vectorTowardsSurface, out RaycastHit edgeHit, EDGE_CHECK_DISTANCE, hitMask, QueryTriggerInteraction.Collide, raycastColor))
+                {
+                    if (IsPortableSurface(edgeHit.transform))
+                    {
+                        validEdgeChecks++;
+                    }
+                }
             }
         }
-        else
+
+        // Se non c'è nessun ostacolo ma non ci sono abbastanza superfici valide ai bordi
+        if (!hasObstacle && validEdgeChecks < raysPerSide * 0.5f)
         {
-            // There's an obstacle along the plane axis
-            // Suggest an offset opposite to the obstacle
-            float suggestedOffset = hit1.distance + (checkDistance * (-correctionMultiplier));
-            return (false, suggestedOffset);
+            return (false, 0.0f);
         }
+
+        if (!hasObstacle)
+        {
+            return (true, 0.0f);
+        }
+
+        // Calcola l'offset suggerito basato sull'ostacolo più vicino
+        float suggestedOffset = closestObstacleDistance + (checkDistance * (-correctionMultiplier));
+        return (false, suggestedOffset);
     }
-    
+
+    /// <summary>
+    /// Controlla lo spazio disponibile su pareti usando multiple raycast.
+    /// </summary>
     private (bool Success, float CorrectCoordinate) CheckSpace(
         Vector3 hitpoint, Color raycastColor,
         Vector3 surfaceNormal, Vector3 checkDirection,
         float correctionMultiplier, bool isVertical)
     {
-        const float tolerance = 0.001f;
-        const float surfaceOffsetBuffer = 0.02f;
-
         float portalDimension = isVertical ? portalHeight : portalWidth;
         float halfDimension = portalDimension / 2.0f;
-
-        float checkDistance = halfDimension + tolerance;
+        float checkDistance = halfDimension + TOLERANCE;
+        
         Vector3 vectorTowardsSurface = -surfaceNormal; 
-        Vector3 originOfCheck = hitpoint + (surfaceNormal * surfaceOffsetBuffer);
+        Vector3 originOfCheck = hitpoint + (surfaceNormal * SURFACE_OFFSET_BUFFER);
 
-        // Check in the given direction
-        if (!LanciaRaycastVisivo(originOfCheck, checkDirection, out RaycastHit hit1, checkDistance, hitMask, QueryTriggerInteraction.Collide, raycastColor))
+        // Determina l'asse perpendicolare alla direzione di controllo
+        Vector3 perpAxis;
+        if (isVertical)
         {
-            // No hit, there's space. Check that there's a wall behind the edge.
-            Vector3 edgePoint = originOfCheck + (checkDirection * checkDistance);
-
-            if (LanciaRaycastVisivo(edgePoint, vectorTowardsSurface, out RaycastHit hit2, 0.3f, hitMask, QueryTriggerInteraction.Collide, raycastColor))
+            // Per controlli verticali, distribuisci orizzontalmente
+            perpAxis = Vector3.Cross(surfaceNormal, Vector3.up).normalized;
+            if (perpAxis.sqrMagnitude < 0.01f)
             {
-                // Is it a suitable surface for portals?
-                if (IsPortableSurface(hit2.transform))
-                {
-                    // Original coordinate is fine
-                    float originalCoordinate = isVertical ? hitpoint.y : hitpoint.x;
-                    return (true, originalCoordinate);
-                }
-                return (false, 0.0f);
-            }
-            else
-            {
-                // No wall (e.g., overhang, edge)
-                return (false, 0.0f);
+                perpAxis = Vector3.Cross(surfaceNormal, Vector3.forward).normalized;
             }
         }
         else
         {
-            // Hit something, not enough space
-            // Calculate the correct coordinate to "shift" the portal
-            float hitCoordinate = isVertical ? hit1.point.y : hit1.point.x;
-            float correctCoordinate = hitCoordinate + (checkDistance * (-correctionMultiplier));
-
-            return (false, correctCoordinate);
+            // Per controlli orizzontali, distribuisci verticalmente
+            perpAxis = Vector3.up;
         }
+
+        float perpDimension = isVertical ? portalWidth : portalHeight;
+        float perpHalfDim = perpDimension * 0.5f;
+
+        // Esegui multiple raycast
+        float closestObstacleDistance = float.MaxValue;
+        bool hasObstacle = false;
+        int validEdgeChecks = 0;
+        float closestValidHitCoordinate = 0f;
+
+        for (int i = 0; i < raysPerSide; i++)
+        {
+            float t = (raysPerSide > 1) ? (i / (float)(raysPerSide - 1)) - 0.5f : 0f;
+            Vector3 offset = perpAxis * (t * perpHalfDim * 2f);
+            Vector3 rayOrigin = originOfCheck + offset;
+
+            if (LanciaRaycastVisivo(rayOrigin, checkDirection, out RaycastHit hit, checkDistance, hitMask, QueryTriggerInteraction.Collide, raycastColor))
+            {
+                hasObstacle = true;
+                if (hit.distance < closestObstacleDistance)
+                {
+                    closestObstacleDistance = hit.distance;
+                    closestValidHitCoordinate = isVertical ? hit.point.y : hit.point.x;
+                }
+            }
+            else
+            {
+                // Verifica che ci sia un muro dietro il bordo
+                Vector3 edgePoint = rayOrigin + (checkDirection * checkDistance);
+                if (LanciaRaycastVisivo(edgePoint, vectorTowardsSurface, out RaycastHit edgeHit, EDGE_CHECK_DISTANCE, hitMask, QueryTriggerInteraction.Collide, raycastColor))
+                {
+                    if (IsPortableSurface(edgeHit.transform))
+                    {
+                        validEdgeChecks++;
+                    }
+                }
+            }
+        }
+
+        // Se non c'è ostacolo e ci sono abbastanza superfici valide
+        if (!hasObstacle)
+        {
+            if (validEdgeChecks >= raysPerSide * 0.7f) // Almeno 70% dei raggi devono trovare superficie valida
+            {
+                float originalCoordinate = isVertical ? hitpoint.y : hitpoint.x;
+                return (true, originalCoordinate);
+            }
+            return (false, 0.0f);
+        }
+
+        // C'è un ostacolo, calcola la coordinata corretta
+        float correctCoordinate = closestValidHitCoordinate + (checkDistance * (-correctionMultiplier));
+        return (false, correctCoordinate);
     }
     
-    
 
+    /// <summary>
     /// Applica lo snapping basato sul Minimum Penetration Vector (MPV).
     /// Ritorna (hasConflict, snappedPosition)
+    /// </summary>
     private (bool, Vector3) ApplyPortalSnapping(Vector3 newPosition, Quaternion newRotation, GameObject existingPortal)
     {
         if (existingPortal == null)
             return (false, newPosition);
 
-        // Ottieni informazioni del portale esistente
         Transform existingTransform = existingPortal.transform;
         Vector3 existingPos = existingTransform.position;
         Quaternion existingRot = existingTransform.rotation;
 
-        // Verifica se i portali sono sullo stesso piano (stessa superficie)
+        // Verifica se i portali sono paralleli
         Vector3 existingForward = existingRot * Vector3.forward;
         Vector3 newForward = newRotation * Vector3.forward;
         
-        // Se i portali non sono paralleli (differente orientamento), non c'è conflitto
         float parallelDot = Vector3.Dot(existingForward, newForward);
-        if (Mathf.Abs(parallelDot) < 0.99f)
+        if (Mathf.Abs(parallelDot) < PARALLEL_DOT_THRESHOLD)
         {
             return (false, newPosition);
         }
 
-        // Se i portali sono su piani paralleli ma distanti, non c'è conflitto
+        // Verifica se i portali sono sullo stesso piano
         Vector3 toNew = newPosition - existingPos;
         float distanceFromPlane = Mathf.Abs(Vector3.Dot(toNew, existingForward));
-        if (distanceFromPlane > 0.5f)
+        if (distanceFromPlane > PLANE_THRESHOLD)
         {
             return (false, newPosition);
         }
 
-        // I portali sono sullo stesso piano. Calcoliamo le coordinate locali 2D.
+        // Calcola le coordinate locali 2D
         Vector3 existingUp = existingRot * Vector3.up;
         Vector3 existingRight = existingRot * Vector3.right;
 
-        // Proietta la differenza sul piano del portale esistente
         Vector3 delta = newPosition - existingPos;
-        float deltaX = Vector3.Dot(delta, existingRight);  // Distanza lungo l'asse orizzontale
-        float deltaY = Vector3.Dot(delta, existingUp);      // Distanza lungo l'asse verticale
+        float deltaX = Vector3.Dot(delta, existingRight);
+        float deltaY = Vector3.Dot(delta, existingUp);
+        float deltaZ = Vector3.Dot(delta, existingForward);
 
-        // Calcola le penetrazioni secondo la logica MPV
+        // Calcola le penetrazioni
         float penetrationX = portalWidth - Mathf.Abs(deltaX);
         float penetrationY = portalHeight - Mathf.Abs(deltaY);
 
-        // Verifica se c'è un conflitto (sovrapposizione su entrambi gli assi)
+        // Nessun conflitto se non c'è sovrapposizione su entrambi gli assi
         if (penetrationX <= 0f || penetrationY <= 0f)
         {
-            return (false, newPosition); // Nessun conflitto
+            return (false, newPosition);
         }
 
-        // C'è un conflitto! Applica lo snap lungo l'asse di minima penetrazione
-        Debug.Log($"Conflitto rilevato! PenetrationX={penetrationX}, PenetrationY={penetrationY}");
+        Debug.Log($"Conflitto rilevato! PenetrationX={penetrationX:F3}, PenetrationY={penetrationY:F3}, DeltaX={deltaX:F3}, DeltaY={deltaY:F3}");
 
-        // *** CORREZIONE: Preserva l'offset Z (depth) ***
-        float deltaZ = Vector3.Dot(delta, existingForward);
-        
         Vector3 snappedPosition;
 
+        // Snap lungo l'asse di minima penetrazione
         if (penetrationX < penetrationY)
         {
-            // Snap orizzontale (zone L/R)
-            float signX = Mathf.Sign(deltaX);
-            if (Mathf.Approximately(deltaX, 0f))
-            {
-                signX = 1f; // Default a destra se esattamente al centro
-            }
-            
+            // Snap orizzontale
+            float signX = (Mathf.Abs(deltaX) < 0.001f) ? 1f : Mathf.Sign(deltaX);
             float correctedDeltaX = signX * portalWidth;
             
-            // RICOSTRUISCI la posizione usando la X corretta + la Y e Z originali
             snappedPosition = existingPos +
                              (existingRight * correctedDeltaX) +
                              (existingUp * deltaY) +
                              (existingForward * deltaZ);
             
-            Debug.Log($"Snap orizzontale: deltaX={deltaX}, signX={signX}, correctedDeltaX={correctedDeltaX}");
+            Debug.Log($"Snap orizzontale: signX={signX}, correctedDeltaX={correctedDeltaX:F3}");
         }
         else
         {
-            // Snap verticale (zone U/D)
-            float signY = Mathf.Sign(deltaY);
-            if (Mathf.Approximately(deltaY, 0f))
-            {
-                signY = 1f; // Default su se esattamente al centro
-            }
-            
+            // Snap verticale - MIGLIORATO
+            float signY = (Mathf.Abs(deltaY) < 0.001f) ? 1f : Mathf.Sign(deltaY);
             float correctedDeltaY = signY * portalHeight;
             
-            // RICOSTRUISCI la posizione usando la Y corretta + la X e Z originali
             snappedPosition = existingPos +
                              (existingRight * deltaX) +
                              (existingUp * correctedDeltaY) +
                              (existingForward * deltaZ);
             
-            Debug.Log($"Snap verticale: deltaY={deltaY}, signY={signY}, correctedDeltaY={correctedDeltaY}");
+            Debug.Log($"Snap verticale: signY={signY}, correctedDeltaY={correctedDeltaY:F3}");
         }
 
         return (true, snappedPosition);
     }
+    #endregion
+
+    #region Portal Overlap Detection
 
     /// Usa 9 punti di controllo: centro, 4 angoli (diagonali) e 4 punti medi dei lati.
     /// NOTA: Questa funzione è mantenuta per compatibilità ma ora usiamo ApplyPortalSnapping
@@ -366,8 +431,9 @@ public class PortalShooting : MonoBehaviour
         // Verifica se il punto è all'interno del rettangolo del portale
         return (Mathf.Abs(localY) <= halfHeight && Mathf.Abs(localX) <= halfWidth);
     }
+    #endregion
 
-
+    #region Portal Placement
     void TryPlace(ref GameObject portalRef, Material portalMaterial, string portalTag)
     {
         Vector3 point = new Vector3(_camera.pixelWidth * 0.5f, _camera.pixelHeight * 0.5f, 0);
@@ -384,129 +450,28 @@ public class PortalShooting : MonoBehaviour
         }
 
         Vector3 hitSurfaceNormal = hit.normal;
-        Vector3 up;
-
-        // Check if surface is a wall (vertical) or horizontal (floor/ceiling) doing the dot product with the world up vector, if 0 then the two are perpendicular - wall
         float dotProduct = Mathf.Abs(Vector3.Dot(hitSurfaceNormal, Vector3.up));
         bool isWall = dotProduct < 0.1f;
 
+        Vector3 up;
         float correctY = hit.point.y;
         float correctX = hit.point.x;
 
         if (isWall)
         {
-            // Wall placement
-            Vector3 wallRight = Vector3.Cross(Vector3.up, hitSurfaceNormal).normalized;
-            Vector3 wallLeft = -wallRight;
-
-            var checkDown = CheckSpace(hit.point, Color.red, hitSurfaceNormal, Vector3.down, -1.0f, true);
-            var checkUp = CheckSpace(hit.point, Color.green, hitSurfaceNormal, Vector3.up, 1.0f, true);
-            var checkLeft = CheckSpace(hit.point, Color.blue, hitSurfaceNormal, wallLeft, -1.0f, false);
-            var checkRight = CheckSpace(hit.point, Color.yellow, hitSurfaceNormal, wallRight, 1.0f, false);
-
-            // Determine vertical position
-            if (checkUp.Success && checkDown.Success)
+            if (!PlaceOnWall(hit, hitSurfaceNormal, ref correctY, ref correctX))
             {
-                correctY = checkDown.CorrectCoordinate;
+                return;
             }
-            else if (!checkUp.Success)
-            {
-                correctY = checkUp.CorrectCoordinate;
-            }
-            else if (!checkDown.Success)
-            {
-                correctY = checkDown.CorrectCoordinate;
-            }
-            else
-            {
-                return; // Not enough vertical space
-            }
-
-            // Determine horizontal position
-            if (checkLeft.Success && checkRight.Success)
-            {
-                correctX = hit.point.x;
-            }
-            else if (!checkLeft.Success)
-            {
-                correctX = checkLeft.CorrectCoordinate;
-            }
-            else if (!checkRight.Success)
-            {
-                correctX = checkRight.CorrectCoordinate;
-            }
-            else
-            {
-                return; // Not enough horizontal space
-            }
-
             up = Vector3.up;
         }
         else
         {
-            // Horizontal surface placement (floor/ceiling)
-            Vector3 surfaceNormal = hitSurfaceNormal;
-            Vector3 uAxis = Vector3.ProjectOnPlane(this.transform.forward, surfaceNormal);
-            if (uAxis.sqrMagnitude < 1e-4f)
+            if (!PlaceOnHorizontalSurface(hit, hitSurfaceNormal, ref correctY, ref correctX))
             {
-                uAxis = Vector3.ProjectOnPlane(this.transform.right, surfaceNormal);
+                return;
             }
-            uAxis = uAxis.normalized;
-
-            Vector3 rAxis = Vector3.Cross(surfaceNormal, uAxis).normalized;
-
-            float halfHeight = portalHeight * 0.5f;
-            float halfWidth = portalWidth * 0.5f;
-
-            var checkUPos = CheckSpaceOnPlane(hit.point, Color.green, surfaceNormal, uAxis, halfHeight, -1.0f);
-            var checkUNeg = CheckSpaceOnPlane(hit.point, Color.red, surfaceNormal, -uAxis, halfHeight, 1.0f);
-            var checkRPos = CheckSpaceOnPlane(hit.point, Color.yellow, surfaceNormal, rAxis, halfWidth, -1.0f);
-            var checkRNeg = CheckSpaceOnPlane(hit.point, Color.blue, surfaceNormal, -rAxis, halfWidth, 1.0f);
-
-            // Determine offset along U axis
-            float offsetAlongU = 0f;
-            if (checkUPos.Success && checkUNeg.Success)
-            {
-                offsetAlongU = 0f;
-            }
-            else if (!checkUPos.Success && checkUNeg.Success)
-            {
-                offsetAlongU = checkUPos.SuggestedOffset;
-            }
-            else if (checkUPos.Success && !checkUNeg.Success)
-            {
-                offsetAlongU = checkUNeg.SuggestedOffset;
-            }
-            else
-            {
-                return; // Not enough space
-            }
-
-            // Determine offset along R axis
-            float offsetAlongR = 0f;
-            if (checkRPos.Success && checkRNeg.Success)
-            {
-                offsetAlongR = 0f;
-            }
-            else if (!checkRPos.Success && checkRNeg.Success)
-            {
-                offsetAlongR = checkRPos.SuggestedOffset;
-            }
-            else if (checkRPos.Success && !checkRNeg.Success)
-            {
-                offsetAlongR = checkRNeg.SuggestedOffset;
-            }
-            else
-            {
-                return; // Not enough space
-            }
-
             up = this.transform.forward;
-
-            Vector3 correctedOnPlane = hit.point + (uAxis * offsetAlongU) + (rAxis * offsetAlongR);
-            correctY = correctedOnPlane.y;
-            correctX = correctedOnPlane.x;
-            hit.point = correctedOnPlane;
         }
 
         Quaternion rotation = Quaternion.LookRotation(hitSurfaceNormal, up);
@@ -530,7 +495,6 @@ public class PortalShooting : MonoBehaviour
             position = snappedPosition;
             
             // Verifica che la posizione snappata non causi ancora sovrapposizione
-            // (potrebbe accadere in casi estremi)
             if (CheckPortalOverlap(position, rotation, otherPortal))
             {
                 Debug.LogWarning("Anche dopo lo snapping c'è sovrapposizione. Piazzamento annullato.");
@@ -538,6 +502,116 @@ public class PortalShooting : MonoBehaviour
             }
         }
 
+        InstantiatePortal(ref portalRef, position, rotation, portalTag, portalMaterial, hit.transform);
+    }
+
+    private bool PlaceOnWall(RaycastHit hit, Vector3 hitSurfaceNormal, ref float correctY, ref float correctX)
+    {
+        Vector3 wallRight = Vector3.Cross(Vector3.up, hitSurfaceNormal).normalized;
+        Vector3 wallLeft = -wallRight;
+
+        var checkDown = CheckSpace(hit.point, Color.red, hitSurfaceNormal, Vector3.down, -1.0f, true);
+        var checkUp = CheckSpace(hit.point, Color.green, hitSurfaceNormal, Vector3.up, 1.0f, true);
+        var checkLeft = CheckSpace(hit.point, Color.blue, hitSurfaceNormal, wallLeft, -1.0f, false);
+        var checkRight = CheckSpace(hit.point, Color.yellow, hitSurfaceNormal, wallRight, 1.0f, false);
+
+        // Determine vertical position
+        if (checkUp.Success && checkDown.Success)
+        {
+            correctY = checkDown.CorrectCoordinate;
+        }
+        else if (!checkUp.Success)
+        {
+            correctY = checkUp.CorrectCoordinate;
+        }
+        else if (!checkDown.Success)
+        {
+            correctY = checkDown.CorrectCoordinate;
+        }
+        else
+        {
+            return false; // Not enough vertical space
+        }
+
+        // Determine horizontal position
+        if (checkLeft.Success && checkRight.Success)
+        {
+            correctX = hit.point.x;
+        }
+        else if (!checkLeft.Success)
+        {
+            correctX = checkLeft.CorrectCoordinate;
+        }
+        else if (!checkRight.Success)
+        {
+            correctX = checkRight.CorrectCoordinate;
+        }
+        else
+        {
+            return false; // Not enough horizontal space
+        }
+
+        return true;
+    }
+
+    private bool PlaceOnHorizontalSurface(RaycastHit hit, Vector3 hitSurfaceNormal, ref float correctY, ref float correctX)
+    {
+        Vector3 surfaceNormal = hitSurfaceNormal;
+        Vector3 uAxis = Vector3.ProjectOnPlane(this.transform.forward, surfaceNormal);
+        if (uAxis.sqrMagnitude < 1e-4f)
+        {
+            uAxis = Vector3.ProjectOnPlane(this.transform.right, surfaceNormal);
+        }
+        uAxis = uAxis.normalized;
+
+        Vector3 rAxis = Vector3.Cross(surfaceNormal, uAxis).normalized;
+
+        float halfHeight = portalHeight * 0.5f;
+        float halfWidth = portalWidth * 0.5f;
+
+        var checkUPos = CheckSpaceOnPlane(hit.point, Color.green, surfaceNormal, uAxis, halfHeight, -1.0f);
+        var checkUNeg = CheckSpaceOnPlane(hit.point, Color.red, surfaceNormal, -uAxis, halfHeight, 1.0f);
+        var checkRPos = CheckSpaceOnPlane(hit.point, Color.yellow, surfaceNormal, rAxis, halfWidth, -1.0f);
+        var checkRNeg = CheckSpaceOnPlane(hit.point, Color.blue, surfaceNormal, -rAxis, halfWidth, 1.0f);
+
+        // Determine offset along U axis
+        float offsetAlongU = DetermineOffset(checkUPos, checkUNeg);
+        if (float.IsNaN(offsetAlongU)) return false;
+
+        // Determine offset along R axis
+        float offsetAlongR = DetermineOffset(checkRPos, checkRNeg);
+        if (float.IsNaN(offsetAlongR)) return false;
+
+        Vector3 correctedOnPlane = hit.point + (uAxis * offsetAlongU) + (rAxis * offsetAlongR);
+        correctY = correctedOnPlane.y;
+        correctX = correctedOnPlane.x;
+        hit.point = correctedOnPlane;
+
+        return true;
+    }
+
+    private float DetermineOffset((bool Success, float SuggestedOffset) checkPos, (bool Success, float SuggestedOffset) checkNeg)
+    {
+        if (checkPos.Success && checkNeg.Success)
+        {
+            return 0f;
+        }
+        else if (!checkPos.Success && checkNeg.Success)
+        {
+            return checkPos.SuggestedOffset;
+        }
+        else if (checkPos.Success && !checkNeg.Success)
+        {
+            return checkNeg.SuggestedOffset;
+        }
+        else
+        {
+            return float.NaN; // Not enough space
+        }
+    }
+
+    private void InstantiatePortal(ref GameObject portalRef, Vector3 position, Quaternion rotation, string portalTag, Material portalMaterial, Transform parent)
+    {
         if (portalRef != null)
         {
             Destroy(portalRef);
@@ -553,26 +627,24 @@ public class PortalShooting : MonoBehaviour
         logic.SetPlayer(this.gameObject);
         tp.SetPlayer(this.gameObject);
 
-        portalRef.transform.SetParent(hit.transform, true);
-
+        portalRef.transform.SetParent(parent, true);
         logic.AdjustTriggerSize();
     }
+    #endregion
 
+    #region Initialization & Helpers
     private void GetPortalDimensionsFromPrefab()
     {
         if (_portalPrefab == null)
         {
             Debug.LogError("Portal Prefab not assigned in PortalShooting!");
-            portalHeight = 3.0f;
-            portalWidth = 2.0f;
-            portalDepth = 0.2f;
+            SetDefaultPortalDimensions();
             return;
         }
 
         Vector3 prefabScale = _portalPrefab.transform.localScale;
-
-        // Read dimensions from BoxCollider
         BoxCollider collider = _portalPrefab.GetComponentInChildren<BoxCollider>();
+        
         if (collider != null)
         {
             portalHeight = collider.size.y * prefabScale.y;
@@ -581,12 +653,24 @@ public class PortalShooting : MonoBehaviour
         }
         else
         {
-            portalHeight = 3.0f;
-            portalWidth = 2.0f;
-            portalDepth = 0.2f;
+            SetDefaultPortalDimensions();
         }
 
-        // Calculate actual bounds including the frame/border
+        CalculateFrameThickness(collider, prefabScale);
+
+        Debug.Log($"Portal dimensions - H:{portalHeight:F3} W:{portalWidth:F3} D:{portalDepth:F3}");
+        Debug.Log($"Portal frame thickness - X:{portalFrameThicknessX:F3} Y:{portalFrameThicknessY:F3} Z:{portalFrameThicknessZ:F3}");
+    }
+
+    private void SetDefaultPortalDimensions()
+    {
+        portalHeight = 3.0f;
+        portalWidth = 2.0f;
+        portalDepth = 0.2f;
+    }
+
+    private void CalculateFrameThickness(BoxCollider collider, Vector3 prefabScale)
+    {
         GameObject temp = null;
         try
         {
@@ -596,38 +680,39 @@ public class PortalShooting : MonoBehaviour
             temp.transform.rotation = Quaternion.identity;
 
             Renderer[] rends = temp.GetComponentsInChildren<Renderer>(true);
-            if (rends != null && rends.Length > 0)
+            if (rends == null || rends.Length == 0)
             {
-                Bounds combined = rends[0].bounds;
-                for (int i = 1; i < rends.Length; i++)
-                {
-                    combined.Encapsulate(rends[i].bounds);
-                }
+                return;
+            }
 
-                Vector3 boundsSize = combined.size;
+            Bounds combined = rends[0].bounds;
+            for (int i = 1; i < rends.Length; i++)
+            {
+                combined.Encapsulate(rends[i].bounds);
+            }
 
-                portalHeight = Mathf.Max(portalHeight, boundsSize.y);
-                portalWidth = Mathf.Max(portalWidth, boundsSize.x);
-                portalDepth = Mathf.Max(portalDepth, boundsSize.z);
+            Vector3 boundsSize = combined.size;
+            portalHeight = Mathf.Max(portalHeight, boundsSize.y);
+            portalWidth = Mathf.Max(portalWidth, boundsSize.x);
+            portalDepth = Mathf.Max(portalDepth, boundsSize.z);
 
-                if (collider != null)
-                {
-                    Vector3 colliderWorldSize = new Vector3(
-                        collider.size.x * prefabScale.x,
-                        collider.size.y * prefabScale.y,
-                        collider.size.z * prefabScale.z
-                    );
+            if (collider != null)
+            {
+                Vector3 colliderWorldSize = new Vector3(
+                    collider.size.x * prefabScale.x,
+                    collider.size.y * prefabScale.y,
+                    collider.size.z * prefabScale.z
+                );
 
-                    portalFrameThicknessX = Mathf.Max(0f, boundsSize.x - colliderWorldSize.x) * 0.5f;
-                    portalFrameThicknessY = Mathf.Max(0f, boundsSize.y - colliderWorldSize.y) * 0.5f;
-                    portalFrameThicknessZ = Mathf.Max(0f, boundsSize.z - colliderWorldSize.z) * 0.5f;
-                }
-                else
-                {
-                    portalFrameThicknessX = Mathf.Max(0f, boundsSize.x - portalWidth) * 0.5f;
-                    portalFrameThicknessY = Mathf.Max(0f, boundsSize.y - portalHeight) * 0.5f;
-                    portalFrameThicknessZ = Mathf.Max(0f, boundsSize.z - portalDepth) * 0.5f;
-                }
+                portalFrameThicknessX = Mathf.Max(0f, boundsSize.x - colliderWorldSize.x) * 0.5f;
+                portalFrameThicknessY = Mathf.Max(0f, boundsSize.y - colliderWorldSize.y) * 0.5f;
+                portalFrameThicknessZ = Mathf.Max(0f, boundsSize.z - colliderWorldSize.z) * 0.5f;
+            }
+            else
+            {
+                portalFrameThicknessX = Mathf.Max(0f, boundsSize.x - portalWidth) * 0.5f;
+                portalFrameThicknessY = Mathf.Max(0f, boundsSize.y - portalHeight) * 0.5f;
+                portalFrameThicknessZ = Mathf.Max(0f, boundsSize.z - portalDepth) * 0.5f;
             }
         }
         catch (Exception e)
@@ -641,9 +726,6 @@ public class PortalShooting : MonoBehaviour
                 Destroy(temp);
             }
         }
-
-        Debug.Log($"Portal dimensions - H:{portalHeight} W:{portalWidth} D:{portalDepth}");
-        Debug.Log($"Portal frame thickness - X:{portalFrameThicknessX} Y:{portalFrameThicknessY} Z:{portalFrameThicknessZ}");
     }
 
     public GameObject GetPortal(string which)
@@ -665,7 +747,7 @@ public class PortalShooting : MonoBehaviour
         }
     }
 
-    void OnGUI()
+    private void DrawCrosshair()
     {
         int size = 32;
         float posX = _camera.pixelWidth / 2f - size / 4f;
@@ -673,32 +755,14 @@ public class PortalShooting : MonoBehaviour
         GUI.Label(new Rect(posX, posY, size, size), "+");
     }
 
-
-
-
     public bool LanciaRaycastVisivo(Vector3 origine, Vector3 direzione, out RaycastHit infoColpo, float distanza, LayerMask maschera, QueryTriggerInteraction queryTriggerInteraction, Color coloreRaycast)
     {
         bool haColpito = Physics.Raycast(origine, direzione, out infoColpo, distanza, maschera, queryTriggerInteraction);
 
         if (visualizzaRaycast)
         {
-            Color coloreDebug = coloreRaycast;
-            float distanzaDebug;
-
-            if (haColpito)
-            {
-                distanzaDebug = infoColpo.distance;
-            }
-            else
-            {
-                coloreDebug = new Color(coloreRaycast.r * 0.5f, coloreRaycast.g * 0.5f, coloreRaycast.b * 0.5f, 0.5f);
-                distanzaDebug = distanza;
-            }
-
-            if (float.IsInfinity(distanzaDebug))
-            {
-                distanzaDebug = 1000f;
-            }
+            Color coloreDebug = haColpito ? coloreRaycast : new Color(coloreRaycast.r * 0.5f, coloreRaycast.g * 0.5f, coloreRaycast.b * 0.5f, 0.5f);
+            float distanzaDebug = haColpito ? infoColpo.distance : (float.IsInfinity(distanza) ? 1000f : distanza);
 
             Debug.DrawRay(origine, direzione.normalized * distanzaDebug, coloreDebug, durataDebugScene);
         }
@@ -706,10 +770,9 @@ public class PortalShooting : MonoBehaviour
         return haColpito;
     }
 
-
     private static bool IsPortableSurface(Transform t)
     {
         return t.CompareTag("PortableSurface");
     }
-
+    #endregion
 }
