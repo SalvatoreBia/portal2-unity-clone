@@ -218,6 +218,9 @@ public class PortalShooting : MonoBehaviour
         // C'è un conflitto! Applica lo snap lungo l'asse di minima penetrazione
         Debug.Log($"Conflitto rilevato! PenetrationX={penetrationX}, PenetrationY={penetrationY}");
 
+        // *** CORREZIONE: Preserva l'offset Z (depth) ***
+        float deltaZ = Vector3.Dot(delta, existingForward);
+        
         Vector3 snappedPosition;
 
         if (penetrationX < penetrationY)
@@ -230,7 +233,13 @@ public class PortalShooting : MonoBehaviour
             }
             
             float correctedDeltaX = signX * portalWidth;
-            snappedPosition = existingPos + (existingRight * correctedDeltaX);
+            
+            // RICOSTRUISCI la posizione usando la X corretta + la Y e Z originali
+            snappedPosition = existingPos +
+                             (existingRight * correctedDeltaX) +
+                             (existingUp * deltaY) +
+                             (existingForward * deltaZ);
+            
             Debug.Log($"Snap orizzontale: deltaX={deltaX}, signX={signX}, correctedDeltaX={correctedDeltaX}");
         }
         else
@@ -243,7 +252,13 @@ public class PortalShooting : MonoBehaviour
             }
             
             float correctedDeltaY = signY * portalHeight;
-            snappedPosition = existingPos + (existingUp * correctedDeltaY);
+            
+            // RICOSTRUISCI la posizione usando la Y corretta + la X e Z originali
+            snappedPosition = existingPos +
+                             (existingRight * deltaX) +
+                             (existingUp * correctedDeltaY) +
+                             (existingForward * deltaZ);
+            
             Debug.Log($"Snap verticale: deltaY={deltaY}, signY={signY}, correctedDeltaY={correctedDeltaY}");
         }
 
