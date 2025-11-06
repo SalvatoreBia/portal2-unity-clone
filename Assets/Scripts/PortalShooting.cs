@@ -40,6 +40,9 @@ public class PortalShooting : MonoBehaviour
     private GameObject _bluePortal;
     private GameObject _orangePortal;
 
+    // Crosshair state
+    private bool _canPlacePortal = false;
+
     // Constants
     private const float TOLERANCE = 0.001f;
     private const float SURFACE_OFFSET_BUFFER = 0.02f;
@@ -57,6 +60,9 @@ public class PortalShooting : MonoBehaviour
 
     void Update()
     {
+        // Continuously check if we can place a portal at crosshair position
+        CheckPortalPlacementAtCrosshair();
+
         if (Input.GetMouseButtonDown(0))
         {
             TryPlace(ref _bluePortal, _blueMaterial, "BluePortalTag");
@@ -91,6 +97,34 @@ public class PortalShooting : MonoBehaviour
     }
     #endregion
 
+    #region Crosshair Portal Check
+    /// <summary>
+    /// Checks continuously if a portal can be placed at the crosshair position
+    /// </summary>
+    private void CheckPortalPlacementAtCrosshair()
+    {
+        Vector3 point = new Vector3(_camera.pixelWidth * 0.5f, _camera.pixelHeight * 0.5f, 0);
+        Ray ray = _camera.ScreenPointToRay(point);
+
+        // Perform a simple raycast check without debug visualization (silent check)
+        if (!Physics.Raycast(ray.origin, ray.direction, out RaycastHit hit, Mathf.Infinity, hitMask, QueryTriggerInteraction.Collide))
+        {
+            _canPlacePortal = false;
+            return;
+        }
+
+        // Check if the surface is suitable for portal placement
+        if (!IsPortableSurface(hit.transform))
+        {
+            _canPlacePortal = false;
+            return;
+        }
+
+        // Basic check passed - portal can potentially be placed
+        _canPlacePortal = true;
+    }
+    #endregion
+
     #region Space Checking - Multiple Raycasts
     /// <summary>
     /// Controlla lo spazio disponibile su superfici orizzontali (pavimenti/soffitti) usando multiple raycast.
@@ -98,7 +132,7 @@ public class PortalShooting : MonoBehaviour
     private (bool Success, float SuggestedOffset) CheckSpaceOnPlane(
         Vector3 hitpoint, Color raycastColor,
         Vector3 surfaceNormal, Vector3 axisDirection,
-        float halfDimension, float correctionMultiplier)
+        float halfDimension, float correctionMultiplier, string sideName = "")
     {
         float checkDistance = halfDimension + TOLERANCE;
         Vector3 vectorTowardsSurface = -surfaceNormal;
@@ -112,6 +146,7 @@ public class PortalShooting : MonoBehaviour
         float closestObstacleDistance = float.MaxValue;
         bool hasObstacle = false;
         int validEdgeChecks = 0;
+        bool hasLoggedHit = false;
 
         for (int i = 0; i < raysPerSide; i++)
         {
@@ -124,6 +159,13 @@ public class PortalShooting : MonoBehaviour
             {
                 hasObstacle = true;
                 closestObstacleDistance = Mathf.Min(closestObstacleDistance, hit.distance);
+                
+                // Log only once per side
+                if (!hasLoggedHit && !string.IsNullOrEmpty(sideName))
+                {
+                    Debug.Log($"lato {sideName} ha colpito {hit.collider.gameObject.name}");
+                    hasLoggedHit = true;
+                }
             }
             else
             {
@@ -161,7 +203,7 @@ public class PortalShooting : MonoBehaviour
     private (bool Success, float CorrectCoordinate) CheckSpace(
         Vector3 hitpoint, Color raycastColor,
         Vector3 surfaceNormal, Vector3 checkDirection,
-        float correctionMultiplier, bool isVertical)
+        float correctionMultiplier, bool isVertical, string sideName = "")
     {
         float portalDimension = isVertical ? portalHeight : portalWidth;
         float halfDimension = portalDimension / 2.0f;
@@ -195,6 +237,7 @@ public class PortalShooting : MonoBehaviour
         bool hasObstacle = false;
         int validEdgeChecks = 0;
         float closestValidHitCoordinate = 0f;
+        bool hasLoggedHit = false;
 
         for (int i = 0; i < raysPerSide; i++)
         {
@@ -209,6 +252,13 @@ public class PortalShooting : MonoBehaviour
                 {
                     closestObstacleDistance = hit.distance;
                     closestValidHitCoordinate = isVertical ? hit.point.y : hit.point.x;
+                }
+                
+                // Log only once per side
+                if (!hasLoggedHit && !string.IsNullOrEmpty(sideName))
+                {
+                    Debug.Log($"lato {sideName} ha colpito {hit.collider.gameObject.name}");
+                    hasLoggedHit = true;
                 }
             }
             else
@@ -518,10 +568,10 @@ public class PortalShooting : MonoBehaviour
         Vector3 wallRight = Vector3.Cross(Vector3.up, hitSurfaceNormal).normalized;
         Vector3 wallLeft = -wallRight;
 
-        var checkDown = CheckSpace(hit.point, Color.red, hitSurfaceNormal, Vector3.down, -1.0f, true);
-        var checkUp = CheckSpace(hit.point, Color.green, hitSurfaceNormal, Vector3.up, 1.0f, true);
-        var checkLeft = CheckSpace(hit.point, Color.blue, hitSurfaceNormal, wallLeft, -1.0f, false);
-        var checkRight = CheckSpace(hit.point, Color.yellow, hitSurfaceNormal, wallRight, 1.0f, false);
+        var checkDown = CheckSpace(hit.point, Color.red, hitSurfaceNormal, Vector3.down, -1.0f, true, "basso");
+        var checkUp = CheckSpace(hit.point, Color.green, hitSurfaceNormal, Vector3.up, 1.0f, true, "alto");
+        var checkLeft = CheckSpace(hit.point, Color.blue, hitSurfaceNormal, wallLeft, -1.0f, false, "sinistra");
+        var checkRight = CheckSpace(hit.point, Color.yellow, hitSurfaceNormal, wallRight, 1.0f, false, "destra");
 
         // Determine vertical position
         if (checkUp.Success && checkDown.Success)
@@ -786,7 +836,12 @@ public class PortalShooting : MonoBehaviour
         int size = 32;
         float posX = _camera.pixelWidth / 2f - size / 4f;
         float posY = _camera.pixelHeight / 2f - size / 2f;
+        
+        // Set color based on whether we can place a portal
+        Color crosshairColor = _canPlacePortal ? Color.white : Color.red;
+        GUI.color = crosshairColor;
         GUI.Label(new Rect(posX, posY, size, size), "+");
+        GUI.color = Color.white; // Reset to default
     }
 
     public bool LanciaRaycastVisivo(Vector3 origine, Vector3 direzione, out RaycastHit infoColpo, float distanza, LayerMask maschera, QueryTriggerInteraction queryTriggerInteraction, Color coloreRaycast)
