@@ -165,7 +165,93 @@ public class PortalShooting : MonoBehaviour
     
     
 
+    /// Applica lo snapping basato sul Minimum Penetration Vector (MPV).
+    /// Ritorna (hasConflict, snappedPosition)
+    private (bool, Vector3) ApplyPortalSnapping(Vector3 newPosition, Quaternion newRotation, GameObject existingPortal)
+    {
+        if (existingPortal == null)
+            return (false, newPosition);
+
+        // Ottieni informazioni del portale esistente
+        Transform existingTransform = existingPortal.transform;
+        Vector3 existingPos = existingTransform.position;
+        Quaternion existingRot = existingTransform.rotation;
+
+        // Verifica se i portali sono sullo stesso piano (stessa superficie)
+        Vector3 existingForward = existingRot * Vector3.forward;
+        Vector3 newForward = newRotation * Vector3.forward;
+        
+        // Se i portali non sono paralleli (differente orientamento), non c'è conflitto
+        float parallelDot = Vector3.Dot(existingForward, newForward);
+        if (Mathf.Abs(parallelDot) < 0.99f)
+        {
+            return (false, newPosition);
+        }
+
+        // Se i portali sono su piani paralleli ma distanti, non c'è conflitto
+        Vector3 toNew = newPosition - existingPos;
+        float distanceFromPlane = Mathf.Abs(Vector3.Dot(toNew, existingForward));
+        if (distanceFromPlane > 0.5f)
+        {
+            return (false, newPosition);
+        }
+
+        // I portali sono sullo stesso piano. Calcoliamo le coordinate locali 2D.
+        Vector3 existingUp = existingRot * Vector3.up;
+        Vector3 existingRight = existingRot * Vector3.right;
+
+        // Proietta la differenza sul piano del portale esistente
+        Vector3 delta = newPosition - existingPos;
+        float deltaX = Vector3.Dot(delta, existingRight);  // Distanza lungo l'asse orizzontale
+        float deltaY = Vector3.Dot(delta, existingUp);      // Distanza lungo l'asse verticale
+
+        // Calcola le penetrazioni secondo la logica MPV
+        float penetrationX = portalWidth - Mathf.Abs(deltaX);
+        float penetrationY = portalHeight - Mathf.Abs(deltaY);
+
+        // Verifica se c'è un conflitto (sovrapposizione su entrambi gli assi)
+        if (penetrationX <= 0f || penetrationY <= 0f)
+        {
+            return (false, newPosition); // Nessun conflitto
+        }
+
+        // C'è un conflitto! Applica lo snap lungo l'asse di minima penetrazione
+        Debug.Log($"Conflitto rilevato! PenetrationX={penetrationX}, PenetrationY={penetrationY}");
+
+        Vector3 snappedPosition;
+
+        if (penetrationX < penetrationY)
+        {
+            // Snap orizzontale (zone L/R)
+            float signX = Mathf.Sign(deltaX);
+            if (Mathf.Approximately(deltaX, 0f))
+            {
+                signX = 1f; // Default a destra se esattamente al centro
+            }
+            
+            float correctedDeltaX = signX * portalWidth;
+            snappedPosition = existingPos + (existingRight * correctedDeltaX);
+            Debug.Log($"Snap orizzontale: deltaX={deltaX}, signX={signX}, correctedDeltaX={correctedDeltaX}");
+        }
+        else
+        {
+            // Snap verticale (zone U/D)
+            float signY = Mathf.Sign(deltaY);
+            if (Mathf.Approximately(deltaY, 0f))
+            {
+                signY = 1f; // Default su se esattamente al centro
+            }
+            
+            float correctedDeltaY = signY * portalHeight;
+            snappedPosition = existingPos + (existingUp * correctedDeltaY);
+            Debug.Log($"Snap verticale: deltaY={deltaY}, signY={signY}, correctedDeltaY={correctedDeltaY}");
+        }
+
+        return (true, snappedPosition);
+    }
+
     /// Usa 9 punti di controllo: centro, 4 angoli (diagonali) e 4 punti medi dei lati.
+    /// NOTA: Questa funzione è mantenuta per compatibilità ma ora usiamo ApplyPortalSnapping
     private bool CheckPortalOverlap(Vector3 newPosition, Quaternion newRotation, GameObject existingPortal)
     {
         if (existingPortal == null)
@@ -419,12 +505,22 @@ public class PortalShooting : MonoBehaviour
 
         Vector3 position = correctedHitPoint + hitSurfaceNormal * surfaceOffset;
 
-        // Controlla se il nuovo portale si sovrappone all'altro portale esistente
+        // Applica lo snapping se c'è un conflitto con l'altro portale
         GameObject otherPortal = (portalTag == "BluePortalTag") ? _orangePortal : _bluePortal;
-        if (CheckPortalOverlap(position, rotation, otherPortal))
+        var (hasConflict, snappedPosition) = ApplyPortalSnapping(position, rotation, otherPortal);
+        
+        if (hasConflict)
         {
-            Debug.Log("Non c'è spazio sufficiente: il nuovo portale si sovrapporrebbe a un portale esistente!");
-            return;
+            Debug.Log($"Snapping applicato! Posizione originale: {position}, Nuova posizione: {snappedPosition}");
+            position = snappedPosition;
+            
+            // Verifica che la posizione snappata non causi ancora sovrapposizione
+            // (potrebbe accadere in casi estremi)
+            if (CheckPortalOverlap(position, rotation, otherPortal))
+            {
+                Debug.LogWarning("Anche dopo lo snapping c'è sovrapposizione. Piazzamento annullato.");
+                return;
+            }
         }
 
         if (portalRef != null)
