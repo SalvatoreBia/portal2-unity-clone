@@ -91,11 +91,8 @@ public class PortalShooting : MonoBehaviour
         blueLogic.EnablePortal(true);
         orangeLogic.EnablePortal(true);
     }
-    
 
-    /// <summary>
-    /// Checks continuously if a portal can be placed at the crosshair position
-    /// </summary>
+
     private void CheckPortalPlacementAtCrosshair()
     {
         Vector3 point = new Vector3(_camera.pixelWidth * 0.5f, _camera.pixelHeight * 0.5f, 0);
@@ -119,10 +116,79 @@ public class PortalShooting : MonoBehaviour
         _canPlacePortal = true;
     }
     
+    void TryPlace(ref GameObject portalRef, Material portalMaterial, string portalTag)
+    {
+        Vector3 point = new Vector3(_camera.pixelWidth * 0.5f, _camera.pixelHeight * 0.5f, 0);
+        Ray ray = _camera.ScreenPointToRay(point);
 
-    /// <summary>
-    /// Controlla lo spazio disponibile su superfici orizzontali (pavimenti/soffitti) usando multiple raycast.
-    /// </summary>
+        // se non hitta nulla esci
+        if (!LanciaRaycastVisivo(ray.origin, ray.direction, out RaycastHit hit, 700.0f, hitMask, QueryTriggerInteraction.Collide, Color.white))
+        {
+            return;
+        }
+
+        // se hitta una superficie diversa da PortableSurface esci
+        if (!IsPortableSurface(hit.transform))
+        {
+            return;
+        }
+        
+        Vector3 hitSurfaceNormal = hit.normal;
+        float dotProduct = Mathf.Abs(Vector3.Dot(hitSurfaceNormal, Vector3.up)); // prodotto scalare tra normale superficie hittata e up del mondo
+        bool isWall = dotProduct < 0.1f; // se è vicino a 0 sono perpendicolari (una parete), se è vicino a 1 sono parallele (soffitto o pavimento)
+
+        Vector3 up;
+        float correctY = hit.point.y;
+        float correctX = hit.point.x;
+
+        if (isWall)
+        {
+            if (!PlaceOnWall(hit, hitSurfaceNormal, ref correctY, ref correctX))
+            {
+                return;
+            }
+            up = Vector3.up;
+        }
+        else
+        {
+            if (!PlaceOnHorizontalSurface(hit, hitSurfaceNormal, ref correctY, ref correctX))
+            {
+                return;
+            }
+            up = this.transform.forward;
+        }
+
+        Quaternion rotation = Quaternion.LookRotation(hitSurfaceNormal, up);
+
+        Vector3 correctedHitPoint = hit.point;
+        correctedHitPoint.y = correctY;
+        correctedHitPoint.x = correctX;
+ 
+
+        // Usa il surfaceOffset calcolato automaticamente dal pivot del prefab
+        Vector3 position = correctedHitPoint + hitSurfaceNormal * surfaceOffset;
+
+        // Applica lo snapping se c'è un conflitto con l'altro portale
+        GameObject otherPortal = (portalTag == "BluePortalTag") ? _orangePortal : _bluePortal;
+        var (hasConflict, snappedPosition) = ApplyPortalSnapping(position, rotation, otherPortal);
+        
+        if (hasConflict)
+        {
+            Debug.Log($"Snapping applicato! Posizione originale: {position}, Nuova posizione: {snappedPosition}");
+            position = snappedPosition;
+            
+            // Questo controllo ora dovrebbe funzionare grazie al SNAP_BUFFER
+            if (CheckPortalOverlap(position, rotation, otherPortal))
+            {
+                Debug.LogWarning("Anche dopo lo snapping c'è sovrapposizione. Piazzamento annullato.");
+                return;
+            }
+        }
+
+        InstantiatePortal(ref portalRef, position, rotation, portalTag, portalMaterial, hit.transform);
+    }
+
+
     private (bool Success, float SuggestedOffset) CheckSpaceOnPlane(
         Vector3 hitpoint, Color raycastColor,
         Vector3 surfaceNormal, Vector3 axisDirection,
@@ -479,80 +545,35 @@ public class PortalShooting : MonoBehaviour
         return (Mathf.Abs(localY) <= halfHeight && Mathf.Abs(localX) <= halfWidth);
     }
     
-    void TryPlace(ref GameObject portalRef, Material portalMaterial, string portalTag)
+
+    bool checkBothConditions((bool Success, float CorrectCoordinate) a, (bool Success, float CorrectCoordinate) b, ref float correctY)
     {
-        Vector3 point = new Vector3(_camera.pixelWidth * 0.5f, _camera.pixelHeight * 0.5f, 0);
-        Ray ray = _camera.ScreenPointToRay(point);
-
-        if (!LanciaRaycastVisivo(ray.origin, ray.direction, out RaycastHit hit, Mathf.Infinity, hitMask, QueryTriggerInteraction.Collide, Color.white))
+        if (!a.Success && !b.Success)
         {
-            return;
+            return false; // Not enough vertical space
         }
 
-        if (!IsPortableSurface(hit.transform))
+
+        if (a.Success && b.Success)
         {
-            return;
+            correctY = b.CorrectCoordinate;
+        }
+        else if (!a.Success)
+        {
+            correctY = a.CorrectCoordinate;
+        }
+        else if (!b.Success)
+        {
+            correctY = b.CorrectCoordinate;
         }
 
-        Vector3 hitSurfaceNormal = hit.normal;
-        float dotProduct = Mathf.Abs(Vector3.Dot(hitSurfaceNormal, Vector3.up));
-        bool isWall = dotProduct < 0.1f;
-
-        Vector3 up;
-        float correctY = hit.point.y;
-        float correctX = hit.point.x;
-
-        if (isWall)
-        {
-            if (!PlaceOnWall(hit, hitSurfaceNormal, ref correctY, ref correctX))
-            {
-                return;
-            }
-            up = Vector3.up;
-        }
-        else
-        {
-            if (!PlaceOnHorizontalSurface(hit, hitSurfaceNormal, ref correctY, ref correctX))
-            {
-                return;
-            }
-            up = this.transform.forward;
-        }
-
-        Quaternion rotation = Quaternion.LookRotation(hitSurfaceNormal, up);
-
-        Vector3 correctedHitPoint = hit.point;
-        if (isWall)
-        {
-            correctedHitPoint.y = correctY;
-            correctedHitPoint.x = correctX;
-        }
-
-        // Usa il surfaceOffset calcolato automaticamente dal pivot del prefab
-        Vector3 position = correctedHitPoint + hitSurfaceNormal * surfaceOffset;
-
-        // Applica lo snapping se c'è un conflitto con l'altro portale
-        GameObject otherPortal = (portalTag == "BluePortalTag") ? _orangePortal : _bluePortal;
-        var (hasConflict, snappedPosition) = ApplyPortalSnapping(position, rotation, otherPortal);
-        
-        if (hasConflict)
-        {
-            Debug.Log($"Snapping applicato! Posizione originale: {position}, Nuova posizione: {snappedPosition}");
-            position = snappedPosition;
-            
-            // Questo controllo ora dovrebbe funzionare grazie al SNAP_BUFFER
-            if (CheckPortalOverlap(position, rotation, otherPortal))
-            {
-                Debug.LogWarning("Anche dopo lo snapping c'è sovrapposizione. Piazzamento annullato.");
-                return;
-            }
-        }
-
-        InstantiatePortal(ref portalRef, position, rotation, portalTag, portalMaterial, hit.transform);
+        return true;
     }
+    
 
     private bool PlaceOnWall(RaycastHit hit, Vector3 hitSurfaceNormal, ref float correctY, ref float correctX)
     {
+        // prodotto vettoriale tra up del mondo e normale superficie hittata per ottenere direzioni orizzontali sulla parete, la positiva è destra, la negativa sinistra
         Vector3 wallRight = Vector3.Cross(Vector3.up, hitSurfaceNormal).normalized;
         Vector3 wallLeft = -wallRight;
 
@@ -561,41 +582,8 @@ public class PortalShooting : MonoBehaviour
         var checkLeft = CheckSpace(hit.point, Color.blue, hitSurfaceNormal, wallLeft, -1.0f, false, "sinistra");
         var checkRight = CheckSpace(hit.point, Color.yellow, hitSurfaceNormal, wallRight, 1.0f, false, "destra");
 
-        // Determine vertical position
-        if (checkUp.Success && checkDown.Success)
-        {
-            correctY = checkDown.CorrectCoordinate;
-        }
-        else if (!checkUp.Success)
-        {
-            correctY = checkUp.CorrectCoordinate;
-        }
-        else if (!checkDown.Success)
-        {
-            correctY = checkDown.CorrectCoordinate;
-        }
-        else
-        {
-            return false; // Not enough vertical space
-        }
-
-        // Determine horizontal position
-        if (checkLeft.Success && checkRight.Success)
-        {
-            correctX = hit.point.x;
-        }
-        else if (!checkLeft.Success)
-        {
-            correctX = checkLeft.CorrectCoordinate;
-        }
-        else if (!checkRight.Success)
-        {
-            correctX = checkRight.CorrectCoordinate;
-        }
-        else
-        {
-            return false; // Not enough horizontal space
-        }
+        checkBothConditions(checkUp, checkDown, ref correctY);
+        checkBothConditions(checkLeft, checkRight, ref correctX);
 
         return true;
     }
@@ -830,6 +818,7 @@ public class PortalShooting : MonoBehaviour
         GUI.color = Color.white; // Reset to default
     }
 
+    // lancia un raycast, lo mostra nello scene editor e ritorna true se ha colito qualcosa (viceversa false)
     public bool LanciaRaycastVisivo(Vector3 origine, Vector3 direzione, out RaycastHit infoColpo, float distanza, LayerMask maschera, QueryTriggerInteraction queryTriggerInteraction, Color coloreRaycast)
     {
         bool haColpito = Physics.Raycast(origine, direzione, out infoColpo, distanza, maschera, queryTriggerInteraction);
@@ -841,6 +830,7 @@ public class PortalShooting : MonoBehaviour
 
             Debug.DrawRay(origine, direzione.normalized * distanzaDebug, coloreDebug, durataDebugScene);
         }
+
 
         return haColpito;
     }
