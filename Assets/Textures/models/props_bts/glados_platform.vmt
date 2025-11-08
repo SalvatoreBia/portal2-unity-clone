@@ -1,0 +1,13 @@
+"VertexLitGeneric"
+{
+	"$baseTexture" "models\props_bts/glados_platform"
+	"envmap" "env_cubemap"
+	"%noportal" 1
+	"$bumpmap"	"models/props_bts/glados_platform_normal"
+        //"$selfillum" 1
+	//phong properties
+	"$phong"	"1"
+	"$phongboost"	"1"
+	"$phongexponenttexture"	"models/props_bts/glados_platform_exponent"
+	"$phongfresnelranges"	"[1 1.5 2]"
+}

@@ -1,0 +1,40 @@
+"VertexLitGeneric"
+{
+	"$basetexture"	"models/props/vert_door/vert_door"
+	"$surfaceprop"	"metal"
+	"$bumpmap"	"models/props/vert_door/vert_door_n"
+	"$selfillum"	1
+	//phong properties
+	"$phong"	"1"
+	"$phongboost"	"1"
+	"$phongexponenttexture"	"models/props/vert_door/vert_door_exp"
+	"$phongfresnelranges"	"[5 1 2]"
+
+
+
+"Proxies"
+{
+"Sine"
+{
+"sineperiod" "2.5"
+"sinemin" ".8"
+"sinemax" "1"
+"resultVar" "$selfillumtint[0]"
+}
+"Sine"
+{
+"sineperiod" "2.5"
+"sinemin" ".2"
+"sinemax" "1"
+"resultVar" "$selfillumtint[1]"
+}
+"Sine"
+{
+"sineperiod" "2.5"
+"sinemin" ".2"
+"sinemax" "1"
+"resultVar" "$selfillumtint[2]"
+}
+}
+
+}
