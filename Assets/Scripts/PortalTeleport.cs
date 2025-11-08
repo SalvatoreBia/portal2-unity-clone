@@ -4,13 +4,8 @@ using System.Collections.Generic;
 
 public class PortalTeleport : MonoBehaviour
 {
-    // Aumentato per un cooldown reale, 0.0002s è troppo poco
-    [SerializeField]
-    private float _teleportCooldown = 0.1f; 
-    
-    // Distanza "prima" del portale per far scattare il teletrasporto
-    [SerializeField]
-    private float _teleportGraceDistance = 0.3f; 
+    [SerializeField] private float _teleportCooldown = 0.1f;  
+    [SerializeField] private float _teleportGraceDistance = 0.3f; 
 
     private float _nextTeleportTime = 0f;
     private PortalLogic _portalLogic;
@@ -97,7 +92,7 @@ public class PortalTeleport : MonoBehaviour
             }
         }
     }
-    
+
     // the telport mechanics changes for plain objects:
     // while the object is making contact with the portal surface,
     // we should make a duplicate of the same object
@@ -122,14 +117,14 @@ public class PortalTeleport : MonoBehaviour
             {
                 // cloneRb.isKinematic = true;
             }
-            
+
             clone.GetComponent<Collider>().enabled = false;
             Collider[] colliders = clone.GetComponentsInChildren<Collider>();
             foreach (Collider col in colliders)
             {
                 col.enabled = false;
             }
-            
+
             _duplicated.Add((objectToTeleport, clone));
         }
         else
@@ -139,22 +134,22 @@ public class PortalTeleport : MonoBehaviour
 
         GameObject fromPortal = _portalLogic.gameObject;
         Vector3 localPosition = fromPortal.transform.InverseTransformPoint(objectToTeleport.transform.position);
-        
+
         Quaternion src = Quaternion.LookRotation(-fromPortal.transform.forward, fromPortal.transform.up);
         Quaternion dst = Quaternion.LookRotation(toPortal.transform.forward, toPortal.transform.up);
         Quaternion delta = dst * Quaternion.Inverse(src);
-        
+
         Vector3 transformedLocalPos = new Vector3(
             -localPosition.x,
             localPosition.y,
             -localPosition.z
         );
-        
+
         Vector3 newPos = toPortal.transform.TransformPoint(transformedLocalPos);
         Quaternion newRotation = delta * objectToTeleport.transform.rotation;
-        
+
         clone.transform.SetPositionAndRotation(newPos, newRotation);
-        
+
         if (localPosition.z < 0f && exists != default)
         {
             Collider[] colliders = clone.GetComponentsInChildren<Collider>();
@@ -162,7 +157,7 @@ public class PortalTeleport : MonoBehaviour
             {
                 col.enabled = true;
             }
-            
+
             Rigidbody cloneRb = clone.GetComponent<Rigidbody>();
             if (cloneRb != null)
             {
@@ -174,13 +169,13 @@ public class PortalTeleport : MonoBehaviour
                     cloneRb.angularVelocity = delta * originalRb.angularVelocity;
                 }
             }
-            
+
             Destroy(objectToTeleport);
             _duplicated.Remove(exists);
         }
     }
 
-
+    /*
     private void Teleport(GameObject objectToTeleport, GameObject toPortal)
     {
         GameObject fromPortal = _portalLogic.gameObject;
@@ -209,6 +204,20 @@ public class PortalTeleport : MonoBehaviour
 
         rb.linearVelocity = delta * rb.linearVelocity;
         rb.angularVelocity = delta * rb.angularVelocity;
+    }
+    */
+
+    private void Teleport(GameObject player, GameObject destPortal)
+    {
+        GameObject srcPortal = _portalLogic.gameObject;
+
+        Quaternion destFlip = Quaternion.AngleAxis(180, destPortal.transform.up);
+
+        Quaternion relativeRotation = Quaternion.Inverse(srcPortal.transform.rotation) * player.transform.rotation;
+
+        Quaternion rotation = destPortal.transform.rotation * destFlip * relativeRotation;
+
+        
     }
     
     public void SetPlayer(GameObject obj)
