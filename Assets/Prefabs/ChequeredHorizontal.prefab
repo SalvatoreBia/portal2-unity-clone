@@ -13,8 +13,8 @@ GameObject:
   - component: {fileID: 6400670745727918374}
   - component: {fileID: 1332518469029647254}
   m_Layer: 0
-  m_Name: ChequeredVertical
-  m_TagString: Untagged
+  m_Name: ChequeredHorizontal
+  m_TagString: PortalSurface
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
@@ -27,9 +27,9 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1266295422744600798}
   serializedVersion: 2
-  m_LocalRotation: {x: 0.7071068, y: 0, z: 0, w: 0.7071068}
-  m_LocalPosition: {x: -9.264703, y: 0.5, z: -0.23501492}
-  m_LocalScale: {x: 3, y: 3, z: 1}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: -0.5, z: 0}
+  m_LocalScale: {x: 30, y: 1, z: 30}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 0}
