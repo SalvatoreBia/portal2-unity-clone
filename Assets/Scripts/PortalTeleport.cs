@@ -217,7 +217,15 @@ public class PortalTeleport : MonoBehaviour
 
         Quaternion rotation = destPortal.transform.rotation * destFlip * relativeRotation;
 
-        
+
+        Vector3 localPosition = srcPortal.transform.InverseTransformPoint()
+
+        const float epsilon = 0.05f; 
+        localPosition = new Vector3(
+            -localPosition.x,
+            localPosition.y,
+            -localPosition.z + epsilon
+        );
     }
     
     public void SetPlayer(GameObject obj)
