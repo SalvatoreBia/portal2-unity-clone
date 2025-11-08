@@ -1,10 +1,6 @@
 using UnityEngine;
 
 [RequireComponent(typeof(Rigidbody))]
-/// <summary>
-/// First-person character controller with object pickup and improved jump behaviour.
-/// Handles movement, jumping (with better jump multipliers), and picking up/draging Rigidbody objects.
-/// </summary>
 public class FPSInput : MonoBehaviour
 {
     [Header("Pickup Settings")]
@@ -23,54 +19,182 @@ public class FPSInput : MonoBehaviour
 
     [Header("Jump Parameters")]
     public float jumpForce = 5.0f;
-    [SerializeField] private float groundCheckDistance = 1.1f; // raycast distance from center downwards
+    [SerializeField] private float groundCheckDistance = 1.1f;
 
     [Header("Better Jump")]
     [SerializeField] private float fallMultiplier = 2.5f;
     [SerializeField] private float lowJumpMultiplier = 2.0f;
 
+    // ---------- NUOVO: Parametri interazione pulsante ----------
+    [Header("Button Interaction")]
+    [SerializeField] private float buttonMaxDistance = 2.5f;
+    [SerializeField] private LayerMask buttonMask; // opzionale: layer dei soli "Button"
+    private ButtonTrigger _currentButton;          // bottone attualmente sotto al mirino
+    private bool _buttonHeld;                      // stiamo tenendo premuto il bottone?
+    // Buffer input per E: registriamo down/up/held in Update e processiamo
+    // in LateUpdate dopo che la camera / MouseLook hanno aggiornato la rotazione.
+    private bool _eDownBuffered;
+    private bool _eHeldBuffered;
+    private bool _eUpBuffered;
+
+    // ---------- Interni movimento ----------
     private Rigidbody _rb;
     private float _inputX;
     private float _inputZ;
     private bool _jumpPressed;
     private bool _jumpHeld;
     private bool _isGrounded;
-
     private bool _dead;
 
-    /// <summary>
-    /// Called on object initialization. Caches the Rigidbody and prevents automatic rotation.
-    /// </summary>
     void Start()
     {
         _rb = GetComponent<Rigidbody>();
         _rb.freezeRotation = true;
-
         _dead = false;
+
+        // Se non è impostata la camera dall’Inspector, prova a recuperarla
+        if (!playerCamera) playerCamera = Camera.main;
     }
 
-    /// <summary>
-    /// Polls player input each frame: movement axes, jump input, and pickup/drop key.
-    /// Performs a raycast to detect draggable objects when attempting to pick up.
-    /// </summary>
     void Update()
     {
-
         if (_dead)
         {
             if (Input.GetKeyDown(KeyCode.E)) Resume();
             return;
         }
 
-        // --- Movement input ---
+        // Movimento/jump (input continui)
+        HandleMovementInput();
+        HandleJumpInput();
+
+        // Bufferizziamo l'input del tasto E qui — non eseguiamo ancora
+        // la raycast/interazione: la eseguiamo in LateUpdate, così
+        // la camera ha già aggiornato la rotazione (evita miss mentre si
+        // muove il mouse nello stesso frame del click).
+        _eDownBuffered = Input.GetKeyDown(KeyCode.E);
+        _eHeldBuffered = Input.GetKey(KeyCode.E);
+        _eUpBuffered = Input.GetKeyUp(KeyCode.E);
+    }
+
+    void LateUpdate()
+    {
+        if (_dead) return;
+
+        // 1) Interazione con bottone (prioritaria rispetto al pickup):
+        HandleButtonInteraction();
+
+        // 2) Pickup/Drop oggetti (bloccato se sto premendo un bottone):
+        if (!_buttonHeld) HandlePickupInput();
+
+        // Reset degli eventi one-shot (down/up) dopo l'elaborazione
+        _eDownBuffered = false;
+        _eUpBuffered = false;
+        // _eHeldBuffered rimane aggiornato ogni Update
+    }
+
+    void FixedUpdate()
+    {
+        if (_dead) return;
+
+        GroundCheck();
+
+        ApplyMovement();
+        ApplyJumpForces();
+
+        if (heldObj != null) MoveDraggedObject();
+        _jumpPressed = false;
+    }
+
+    // ===================== INPUT/STATE =====================
+
+    void HandleMovementInput()
+    {
         _inputX = Input.GetAxisRaw("Horizontal");
         _inputZ = Input.GetAxisRaw("Vertical");
-        _jumpHeld = Input.GetButton("Jump");
+    }
 
+    void HandleJumpInput()
+    {
+        _jumpHeld = Input.GetButton("Jump");
         if (Input.GetButtonDown("Jump"))
             _jumpPressed = true;
+    }
 
-        // --- Pickup / drop input ---
+    // ===================== INTERAZIONE BOTTONE =====================
+
+    void HandleButtonInteraction()
+    {
+        // Se sto trasportando un oggetto, NON posso premere il bottone
+        if (heldObj != null)
+        {
+            // se per qualche motivo avevamo un bottone attivo, rilascialo
+            if (_buttonHeld && _currentButton != null)
+                ReleaseButton();
+            return;
+        }
+
+        // Determina se stiamo guardando un ButtonTrigger entro distanza massima
+        ButtonTrigger lookedButton = RaycastButton();
+
+        // Aggiorna riferimento corrente SOLO se non stiamo già tenendo premuto
+        // un bottone: in tal caso dobbiamo mantenere il riferimento al bottone
+        // originariamente premuto così da poter chiamare StopPress su quello.
+        if (!_buttonHeld)
+            _currentButton = lookedButton;
+
+        // Usa i buffer dell'input (set in Update, processati qui in LateUpdate)
+        // PRESS
+        if (_eDownBuffered && lookedButton != null)
+        {
+            lookedButton.Press();
+            _buttonHeld = true;
+        }
+
+        // RELEASE tramite rilascio del tasto
+        if (_buttonHeld && _eUpBuffered)
+        {
+            ReleaseButton();
+            return;
+        }
+
+        // HOLD: se sto tenendo E, ma NON sto più guardando il bottone attivo -> rilascio
+        if (_buttonHeld && _eHeldBuffered)
+        {
+            if (lookedButton == null)
+                ReleaseButton();
+        }
+    }
+
+    ButtonTrigger RaycastButton()
+    {
+        if (!playerCamera) return null;
+
+        Ray ray = new Ray(playerCamera.transform.position, playerCamera.transform.forward);
+        bool hitSomething = (buttonMask.value == 0)
+            ? Physics.Raycast(ray, out RaycastHit hit, buttonMaxDistance)                          // nessun mask: colpisci tutto
+            : Physics.Raycast(ray, out hit, buttonMaxDistance, buttonMask);                       // con mask: solo layer selezionati
+
+        if (!hitSomething) return null;
+
+        // Cerchiamo un ButtonTrigger esattamente sull’oggetto colpito
+        var trigger = hit.collider.GetComponent<ButtonTrigger>();
+        return trigger;
+    }
+
+    void ReleaseButton()
+    {
+        if (_currentButton != null)
+            _currentButton.StopPress();
+
+        _buttonHeld = false;
+    }
+
+    // ===================== PICKUP OGGETTI =====================
+
+    void HandlePickupInput()
+    {
+        // Premi una volta E: pickup o drop
         if (Input.GetKeyDown(KeyCode.E))
         {
             if (heldObj == null)
@@ -86,56 +210,43 @@ public class FPSInput : MonoBehaviour
         }
     }
 
-    /// <summary>
-    /// FixedUpdate performs physics updates: ground check, movement application, jumping and "better jump" modifiers.
-    /// Also moves a held object toward the hold area using physics forces.
-    /// </summary>
-    void FixedUpdate()
+    // ===================== MOVIMENTO/JUMP =====================
+
+    void GroundCheck()
     {
-        if (_dead) return;
-
-        // --- Ground check (raycast from center downward) ---
         _isGrounded = Physics.Raycast(transform.position, Vector3.down, groundCheckDistance);
+    }
 
-        // --- Movement ---
+    void ApplyMovement()
+    {
         Vector3 input = new Vector3(_inputX, 0f, _inputZ);
         input = Vector3.ClampMagnitude(input, 1f);
         float currentSpeed = _isGrounded ? speed : speed * airControl;
 
         Vector3 worldMove = transform.TransformDirection(input) * currentSpeed;
         _rb.linearVelocity = new Vector3(worldMove.x, _rb.linearVelocity.y, worldMove.z);
+    }
 
-        // --- Jump ---
+    void ApplyJumpForces()
+    {
         if (_jumpPressed && _isGrounded)
         {
             _rb.linearVelocity = new Vector3(_rb.linearVelocity.x, 0f, _rb.linearVelocity.z);
             _rb.AddForce(Vector3.up * jumpForce, ForceMode.Impulse);
         }
 
-        // --- Better Jump ---
         if (_rb.linearVelocity.y < 0f)
         {
-            // accelerate falling
             _rb.linearVelocity += Vector3.up * Physics.gravity.y * (fallMultiplier - 1f) * Time.fixedDeltaTime;
         }
         else if (_rb.linearVelocity.y > 0f && !_jumpHeld)
         {
-            // shorter jump when the jump button is released early
             _rb.linearVelocity += Vector3.up * Physics.gravity.y * (lowJumpMultiplier - 1f) * Time.fixedDeltaTime;
         }
-
-        if (heldObj != null)
-            MoveDraggedObject();
-
-        _jumpPressed = false;
     }
 
-    // === PICKUP / DROP ===
-    /// <summary>
-    /// Attempts to pick up the specified GameObject by disabling gravity, increasing damping,
-    /// freezing rotation and parenting it to the configured hold area.
-    /// </summary>
-    /// <param name="pickObj">The GameObject to pick up (expected to have a Rigidbody).</param>
+    // ===================== PICKUP HELPERS =====================
+
     void PickupObject(GameObject pickObj)
     {
         heldObjRb = pickObj.GetComponent<Rigidbody>();
@@ -149,9 +260,6 @@ public class FPSInput : MonoBehaviour
         }
     }
 
-    /// <summary>
-    /// Drops the currently held object, restoring gravity, damping and constraints, and unparenting it.
-    /// </summary>
     void DropObject()
     {
         if (heldObjRb != null)
@@ -165,10 +273,6 @@ public class FPSInput : MonoBehaviour
         }
     }
 
-    /// <summary>
-    /// Applies a force to the held object to pull it toward the hold area. If the object
-    /// is already close enough, no force is applied.
-    /// </summary>
     void MoveDraggedObject()
     {
         if (Vector3.Distance(heldObj.transform.position, holdArea.position) > 0.05f)
@@ -178,9 +282,10 @@ public class FPSInput : MonoBehaviour
         }
     }
 
+    // ===================== DEAD/RESUME =====================
+
     public void Stop()
     {
-        // drop whichever object we are holding
         DropObject();
         _dead = true;
 
@@ -193,10 +298,7 @@ public class FPSInput : MonoBehaviour
         playerCamera.transform.localPosition = newLocalCamPos;
 
         MouseLook[] mls = GetComponentsInChildren<MouseLook>();
-        foreach (MouseLook comp in mls)
-        {
-            comp.Stop();
-        }
+        foreach (MouseLook comp in mls) comp.Stop();
     }
 
     void Resume()
@@ -208,14 +310,10 @@ public class FPSInput : MonoBehaviour
         );
 
         playerCamera.transform.localPosition = newLocalCamPos;
-
         _dead = false;
-        
+
         MouseLook[] mls = GetComponentsInChildren<MouseLook>();
-        foreach (MouseLook comp in mls)
-        {
-            comp.Resume();
-        }
+        foreach (MouseLook comp in mls) comp.Resume();
 
         Vector3 playerPos = new Vector3(0.0f, 1.1f, 0.0f);
         transform.position = playerPos;
