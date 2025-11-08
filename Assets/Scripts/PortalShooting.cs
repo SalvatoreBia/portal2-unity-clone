@@ -568,12 +568,13 @@ public class PortalShooting : MonoBehaviour
     // controlla che le condizioni di spazio di entrambi i lati di uno stesso asse siano soddisfatte
     private bool checkBothConditions(PlacementResult a, PlacementResult b, ref float correctY)
     {
+        // se nessuno dei due lati ha spazio sufficiente
         if (!a.Success && !b.Success)
         {
-            return false; // Not enough vertical space
+            return false; // false
         }
 
-
+        // altrimenti applica la correzione necessaria
         if (a.Success && b.Success)
         {
             correctY = b.Correction;
@@ -589,7 +590,27 @@ public class PortalShooting : MonoBehaviour
 
         return true;
     }
+    
 
+    private float DetermineOffset(PlacementResult checkPos, PlacementResult checkNeg)
+    {
+        if (checkPos.Success && checkNeg.Success)
+        {
+            return 0f;
+        }
+        else if (!checkPos.Success && checkNeg.Success)
+        {
+            return checkPos.Correction;
+        }
+        else if (checkPos.Success && !checkNeg.Success)
+        {
+            return checkNeg.Correction;
+        }
+        else
+        {
+            return float.NaN; // Not enough space
+        }
+    }
 
     private bool PlaceOnWall(RaycastHit hit, Vector3 hitSurfaceNormal, ref Vector3 correctedHitPoint)
     {
@@ -649,25 +670,6 @@ public class PortalShooting : MonoBehaviour
     }
 
 
-    private float DetermineOffset(PlacementResult checkPos, PlacementResult checkNeg)
-    {
-        if (checkPos.Success && checkNeg.Success)
-        {
-            return 0f;
-        }
-        else if (!checkPos.Success && checkNeg.Success)
-        {
-            return checkPos.Correction;
-        }
-        else if (checkPos.Success && !checkNeg.Success)
-        {
-            return checkNeg.Correction;
-        }
-        else
-        {
-            return float.NaN; // Not enough space
-        }
-    }
 
     private void InstantiatePortal(ref GameObject portalRef, Vector3 position, Quaternion rotation, string portalTag, Material portalMaterial, Transform parent)
     {
