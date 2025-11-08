@@ -9,7 +9,7 @@ public class PortalShooting : MonoBehaviour
     private readonly struct PlacementResult
     {
         public readonly bool Success;
-        public readonly float CorrectionOffset; 
+        public readonly float CorrectionOffset;
 
         public PlacementResult(bool success, float correctionOffset = 0f)
         {
@@ -66,8 +66,24 @@ public class PortalShooting : MonoBehaviour
     private const float SURFACE_OFFSET_BUFFER = 0.02f;
     private const float PLANE_THRESHOLD = 0.5f;
     private const float PARALLEL_DOT_THRESHOLD = 0.99f;
+    private const float PERPENDICULAR_DOT_THRESHOLD = 0.1f;
     private const float EDGE_CHECK_DISTANCE = 0.3f;
     private const float MIN_PORTAL_SPACING = 0.3f;
+
+
+    
+    private bool areVectorsParallel(Vector3 a, Vector3 b)
+    {
+        float dot = Vector3.Dot(a.normalized, b.normalized);
+        return Mathf.Abs(dot) > PARALLEL_DOT_THRESHOLD;
+    }
+
+    private bool areVectorsPerpendicular(Vector3 a, Vector3 b)
+    {
+        float dot = Vector3.Dot(a.normalized, b.normalized);
+        return Mathf.Abs(dot) < PERPENDICULAR_DOT_THRESHOLD;
+    }
+
 
 
     void Start()
@@ -141,78 +157,61 @@ public class PortalShooting : MonoBehaviour
         Vector3 point = new Vector3(_camera.pixelWidth * 0.5f, _camera.pixelHeight * 0.5f, 0);
         Ray ray = _camera.ScreenPointToRay(point);
 
-        // se non hitta nulla esci
         if (!LanciaRaycastVisivo(ray.origin, ray.direction, out RaycastHit hit, 700.0f, hitMask, QueryTriggerInteraction.Collide, Color.white))
         {
             return;
         }
 
-        // se hitta una superficie diversa da PortableSurface esci
         if (!IsPortableSurface(hit.transform))
         {
             return;
         }
 
         Vector3 hitSurfaceNormal = hit.normal;
-        float dotProduct = Mathf.Abs(Vector3.Dot(hitSurfaceNormal, Vector3.up)); // prodotto scalare tra normale superficie hittata e up del mondo
-        bool isWall = dotProduct < 0.1f; // se è vicino a 0 sono perpendicolari (una parete), se è vicino a 1 sono parallele (soffitto o pavimento)
-
-        float correctY = hit.point.y;
-        float correctX = hit.point.x;
+        bool isWall = areVectorsPerpendicular(hitSurfaceNormal, Vector3.up);
 
         Vector3 correctedHitPoint = hit.point;
-
-
-        // tocca calcolare portalUp e portalRight per i check di posizionamento de pefforza
         Vector3 portalUp, portalRight;
-        if (isWall) // per i muri è ez, up del mondo e prodotto vettoriale col normale della surface
+
+        if (isWall)
         {
             portalUp = Vector3.up;
             portalRight = Vector3.Cross(Vector3.up, hitSurfaceNormal).normalized;
         }
-        else // per pavimenti e soffitti è un panico, Up è la proiezione del forward del player sulla superficie, 
+        else
         {
             portalUp = Vector3.ProjectOnPlane(this.transform.forward, hitSurfaceNormal).normalized;
-            
-            // Fallback se guardiamo perfettamente perpendicolare alla superficie
             if (portalUp.sqrMagnitude < 1e-4f)
             {
                 portalUp = Vector3.ProjectOnPlane(this.transform.up, hitSurfaceNormal).normalized;
             }
-            
-            // Ora il cross product funzionerà sempre perché portalUp non è mai zero
             portalRight = Vector3.Cross(hitSurfaceNormal, portalUp).normalized;
         }
 
-        // Chiamata unificata
+        // Primo tentativo di piazzamento nel punto mirato
         if (!TryFitPortalOnSurface(hit.point, hitSurfaceNormal, portalUp, portalRight, ref correctedHitPoint))
         {
             return;
         }
 
+        Vector3 finalPos = correctedHitPoint + hitSurfaceNormal * surfaceOffset;
         Quaternion rotation = Quaternion.LookRotation(hitSurfaceNormal, portalUp);
 
-        // Usa il surfaceOffset calcolato automaticamente dal pivot del prefab
-        Vector3 position = correctedHitPoint + hitSurfaceNormal * surfaceOffset;
-
-        // Applica lo snapping se c'è un conflitto con l'altro portale
+        // Gestione Conflitti (Sovrapposizione con l'altro portale)
         GameObject otherPortal = (portalTag == "BluePortalTag") ? _orangePortal : _bluePortal;
-        var (hasConflict, snappedPosition) = ApplyPortalSnapping(position, rotation, otherPortal);
-
-        if (hasConflict)
+        
+        if (CheckPortalOverlap(finalPos, rotation, otherPortal))
         {
-            Debug.Log($"Snapping applicato! Posizione originale: {position}, Nuova posizione: {snappedPosition}");
-            position = snappedPosition;
-
-            // Questo controllo ora dovrebbe funzionare grazie al SNAP_BUFFER
-            if (CheckPortalOverlap(position, rotation, otherPortal))
+            if (ResolveOverlap(hitSurfaceNormal, portalUp, portalRight, rotation, otherPortal, ref finalPos))
             {
-                Debug.LogWarning("Anche dopo lo snapping c'è sovrapposizione. Piazzamento annullato.");
-                return;
+            }
+            else
+            {
+                return; 
             }
         }
 
-        InstantiatePortal(ref portalRef, position, rotation, portalTag, portalMaterial, hit.transform);
+        InstantiatePortal(ref portalRef, finalPos, rotation, portalTag, portalMaterial, hit.transform);
     }
 
 
@@ -257,7 +256,6 @@ public class PortalShooting : MonoBehaviour
 
                 if (!hasLoggedHit && !string.IsNullOrEmpty(sideName))
                 {
-                     // Debug.Log($"lato {sideName} ha colpito {hit.collider.gameObject.name} a distanza {hit.distance}");
                     hasLoggedHit = true;
                 }
             }
@@ -287,12 +285,10 @@ public class PortalShooting : MonoBehaviour
         // Calcolo dell'offset di correzione necessario.
         // Se directionSign è 1 (stiamo controllando UP/RIGHT), dobbiamo spostarci in direzione opposta (negativa).
         // Se directionSign è -1 (stiamo controllando DOWN/LEFT), dobbiamo spostarci in direzione positiva.
-        // Formula: (DistanzaNecessaria - DistanzaOstacolo) * -SegnoDirezione
         float requiredOffset = (checkDistance - minObstacleDistance) * -directionSign;
         
         return new PlacementResult(false, requiredOffset);
     }
-
 
 
     private (bool, Vector3) ApplyPortalSnapping(Vector3 newPosition, Quaternion newRotation, GameObject existingPortal)
@@ -308,8 +304,7 @@ public class PortalShooting : MonoBehaviour
         Vector3 existingForward = existingRot * Vector3.forward;
         Vector3 newForward = newRotation * Vector3.forward;
 
-        float parallelDot = Vector3.Dot(existingForward, newForward);
-        if (Mathf.Abs(parallelDot) < PARALLEL_DOT_THRESHOLD)
+        if (!areVectorsParallel(existingForward, newForward))
         {
             return (false, newPosition);
         }
@@ -383,8 +378,90 @@ public class PortalShooting : MonoBehaviour
         return (true, snappedPosition);
     }
 
-    /// Usa 9 punti di controllo: centro, 4 angoli (diagonali) e 4 punti medi dei lati.
-    /// NOTA: Questa funzione è mantenuta per compatibilità ma ora usiamo ApplyPortalSnapping
+
+    private bool ResolveOverlap(Vector3 surfaceNormal, Vector3 portalUp, Vector3 portalRight, Quaternion newRot, GameObject existingPortal, ref Vector3 proposedPos)
+    {
+        if (existingPortal == null) return false;
+
+        Transform existingTr = existingPortal.transform;
+        Vector3 existingForward = existingTr.forward;
+
+        // Se non sono sullo stesso piano (o quasi), non proviamo nemmeno a snappare.
+        if (!areVectorsParallel(existingForward, newRot * Vector3.forward)) return false;
+        if (Mathf.Abs(Vector3.Dot(proposedPos - existingTr.position, existingForward)) > PLANE_THRESHOLD) return false;
+
+        Vector3 existingUp = existingTr.up;
+        Vector3 existingRight = existingTr.right;
+        Vector3 delta = proposedPos - existingTr.position;
+
+        float deltaX = Vector3.Dot(delta, existingRight);
+        float deltaY = Vector3.Dot(delta, existingUp);
+        float deltaZ = Vector3.Dot(delta, existingForward); // Dovrebbe essere vicino a 0
+
+        float requiredDistX = portalWidth + MIN_PORTAL_SPACING;
+        float requiredDistY = portalHeight + MIN_PORTAL_SPACING;
+
+        float penetrationX = requiredDistX - Mathf.Abs(deltaX);
+        float penetrationY = requiredDistY - Mathf.Abs(deltaY);
+
+        // Calcoliamo le due potenziali posizioni di snap (Orizzontale e Verticale)
+        float signX = (Mathf.Abs(deltaX) < 0.001f) ? 1f : Mathf.Sign(deltaX);
+        Vector3 snapPosH = existingTr.position + (existingRight * (signX * requiredDistX)) + (existingUp * deltaY) + (existingForward * deltaZ);
+
+        float signY = (Mathf.Abs(deltaY) < 0.001f) ? 1f : Mathf.Sign(deltaY);
+        Vector3 snapPosV = existingTr.position + (existingRight * deltaX) + (existingUp * (signY * requiredDistY)) + (existingForward * deltaZ);
+
+        // Decidiamo quale provare per primo in base alla penetrazione minore
+        bool tryHorizontalFirst = penetrationX < penetrationY;
+
+        Vector3 bestPos = Vector3.zero;
+        bool foundValid = false;
+
+        // Funzione locale per testare una posizione
+        bool TryPosition(Vector3 testRawPos, out Vector3 fittedPos)
+        {
+            // IMPORTANTE: riportiamo il punto sulla superficie prima del fit, rimuovendo l'offset
+            Vector3 testHitPoint = testRawPos - (surfaceNormal * surfaceOffset);
+            
+            // Verifica preliminare: il punto è dentro un muro? (Evita che TryFit parta dall'interno di un collider)
+            // Usiamo una piccola sfera appena sopra la superficie presunta
+            if (Physics.CheckSphere(testHitPoint + (surfaceNormal * 0.05f), 0.01f, hitMask, QueryTriggerInteraction.Collide))
+            {
+                 fittedPos = testRawPos;
+                 return false;
+            }
+
+            if (TryFitPortalOnSurface(testHitPoint, surfaceNormal, portalUp, portalRight, ref testHitPoint))
+            {
+                fittedPos = testHitPoint + (surfaceNormal * surfaceOffset);
+                // Dopo il fit, dobbiamo assicurarci di non essere rientrati nel portale originale!
+                if (!CheckPortalOverlap(fittedPos, newRot, existingPortal))
+                {
+                    return true;
+                }
+            }
+            fittedPos = testRawPos;
+            return false;
+        }
+
+        // Tentativo 1 (Preferito)
+        if (TryPosition(tryHorizontalFirst ? snapPosH : snapPosV, out bestPos))
+        {
+            proposedPos = bestPos;
+            return true;
+        }
+
+        // Tentativo 2 (Fallback)
+        if (TryPosition(tryHorizontalFirst ? snapPosV : snapPosH, out bestPos))
+        {
+            proposedPos = bestPos;
+            return true;
+        }
+
+        return false;
+    }
+
+
     private bool CheckPortalOverlap(Vector3 newPosition, Quaternion newRotation, GameObject existingPortal)
     {
         if (existingPortal == null)

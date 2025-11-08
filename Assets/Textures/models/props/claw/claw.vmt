@@ -1,0 +1,6 @@
+"VertexLitGeneric"
+{
+	"$basetexture"	"models/props/claw/claw"
+	"$surfaceprop"	"metal"
+	"$bumpmap"	"models/props/claw/claw_n"
+}
