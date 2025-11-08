@@ -307,7 +307,10 @@ public class PortalShooting : MonoBehaviour
         Vector3 surfaceNormal, Vector3 axisDirection,
         float halfDimension, float correctionMultiplier, string sideName = "")
     {
+        float portalDimension = isVertical ? portalHeight : portalWidth;
+        float halfDimension = portalDimension / 2.0f;
         float checkDistance = halfDimension + TOLERANCE;
+
         Vector3 vectorTowardsSurface = -surfaceNormal;
         Vector3 originOfCheck = hitpoint + (surfaceNormal * SURFACE_OFFSET_BUFFER);
 
@@ -624,10 +627,10 @@ public class PortalShooting : MonoBehaviour
         float halfHeight = portalHeight * 0.5f;
         float halfWidth = portalWidth * 0.5f;
 
-        var checkDown = CheckSpaceOnPlane(hit.point, Color.red, hitSurfaceNormal, down, halfHeight, -1.0f, "basso");
-        var checkUp = CheckSpaceOnPlane(hit.point, Color.green, hitSurfaceNormal, up, halfHeight, 1.0f, "alto");
-        var checkLeft = CheckSpaceOnPlane(hit.point, Color.blue, hitSurfaceNormal, left, halfWidth, -1.0f, "sinistra");
-        var checkRight = CheckSpaceOnPlane(hit.point, Color.yellow, hitSurfaceNormal, right, halfWidth, 1.0f, "destra");
+        var checkDown = CheckSpaceOnPlane(hit.point, Color.red, hitSurfaceNormal, down, true, -1.0f, "basso");
+        var checkUp = CheckSpaceOnPlane(hit.point, Color.green, hitSurfaceNormal, up, true, 1.0f, "alto");
+        var checkLeft = CheckSpaceOnPlane(hit.point, Color.blue, hitSurfaceNormal, left, false, -1.0f, "sinistra");
+        var checkRight = CheckSpaceOnPlane(hit.point, Color.yellow, hitSurfaceNormal, right, false, 1.0f, "destra");
 
         // Determine offset along U axis
         float offsetAlongU = DetermineOffset(checkUp, checkDown);
