@@ -164,9 +164,12 @@ public class PortalShooting : MonoBehaviour
         float correctY = hit.point.y;
         float correctX = hit.point.x;
 
+        Vector3 correctedHitPoint = hit.point;
+
+
         if (isWall)
         {
-            if (!PlaceOnWall(hit, hitSurfaceNormal, ref correctY, ref correctX))
+            if (!PlaceOnWall(hit, hitSurfaceNormal, ref correctedHitPoint))
             {
                 return;
             }
@@ -174,7 +177,7 @@ public class PortalShooting : MonoBehaviour
         }
         else
         {
-            if (!PlaceOnHorizontalSurface(hit, hitSurfaceNormal, ref correctY, ref correctX))
+            if (!PlaceOnHorizontalSurface(hit, hitSurfaceNormal, ref correctedHitPoint))
             {
                 return;
             }
@@ -182,11 +185,6 @@ public class PortalShooting : MonoBehaviour
         }
 
         Quaternion rotation = Quaternion.LookRotation(hitSurfaceNormal, up);
-
-        Vector3 correctedHitPoint = hit.point;
-        correctedHitPoint.y = correctY;
-        correctedHitPoint.x = correctX;
-
 
         // Usa il surfaceOffset calcolato automaticamente dal pivot del prefab
         Vector3 position = correctedHitPoint + hitSurfaceNormal * surfaceOffset;
@@ -590,58 +588,63 @@ public class PortalShooting : MonoBehaviour
     }
 
 
-    private bool PlaceOnWall(RaycastHit hit, Vector3 hitSurfaceNormal, ref float correctY, ref float correctX)
+    private bool PlaceOnWall(RaycastHit hit, Vector3 hitSurfaceNormal, ref Vector3 correctedHitPoint)
     {
         // prodotto vettoriale tra up del mondo e normale superficie hittata per ottenere direzioni orizzontali sulla parete, la positiva è destra, la negativa sinistra
-        Vector3 wallRight = Vector3.Cross(Vector3.up, hitSurfaceNormal).normalized;
-        Vector3 wallLeft = -wallRight;
+        Vector3 right = Vector3.Cross(Vector3.up, hitSurfaceNormal).normalized;
+        Vector3 left = -right;
+        Vector3 up = Vector3.up;
+        Vector3 down = -up;
 
-        
-        var checkDown = CheckSpace(hit.point, Color.red, hitSurfaceNormal, Vector3.down, -1.0f, true, "basso");
-        var checkUp = CheckSpace(hit.point, Color.green, hitSurfaceNormal, Vector3.up, 1.0f, true, "alto");
-        var checkLeft = CheckSpace(hit.point, Color.blue, hitSurfaceNormal, wallLeft, -1.0f, false, "sinistra");
-        var checkRight = CheckSpace(hit.point, Color.yellow, hitSurfaceNormal, wallRight, 1.0f, false, "destra");
+        var checkDown = CheckSpace(hit.point, Color.red, hitSurfaceNormal, down, -1.0f, true, "basso");
+        var checkUp = CheckSpace(hit.point, Color.green, hitSurfaceNormal, up, 1.0f, true, "alto");
+        var checkLeft = CheckSpace(hit.point, Color.blue, hitSurfaceNormal, left, -1.0f, false, "sinistra");
+        var checkRight = CheckSpace(hit.point, Color.yellow, hitSurfaceNormal, right, 1.0f, false, "destra");
 
-        checkBothConditions(checkUp, checkDown, ref correctY);
-        checkBothConditions(checkLeft, checkRight, ref correctX);
+        checkBothConditions(checkUp, checkDown, ref correctedHitPoint.y);
+        checkBothConditions(checkLeft, checkRight, ref correctedHitPoint.x);
 
         return true;
     }
 
-    private bool PlaceOnHorizontalSurface(RaycastHit hit, Vector3 hitSurfaceNormal, ref float correctY, ref float correctX)
+   private bool PlaceOnHorizontalSurface(RaycastHit hit, Vector3 hitSurfaceNormal, ref Vector3 correctedHitPoint)
     {
-        Vector3 uAxis = Vector3.ProjectOnPlane(this.transform.forward, hitSurfaceNormal);
-        if (uAxis.sqrMagnitude < 1e-4f)
+        Vector3 up = Vector3.ProjectOnPlane(this.transform.forward, hitSurfaceNormal);
+        if (up.sqrMagnitude < 1e-4f)
         {
-            uAxis = Vector3.ProjectOnPlane(this.transform.right, hitSurfaceNormal);
+            up = Vector3.ProjectOnPlane(this.transform.right, hitSurfaceNormal);
         }
-        uAxis = uAxis.normalized;
+        up = up.normalized;
 
-        Vector3 rAxis = Vector3.Cross(hitSurfaceNormal, uAxis).normalized;
+        Vector3 right = Vector3.Cross(hitSurfaceNormal, up).normalized;
+
+        Vector3 down = -up;
+        Vector3 left = -right;
 
         float halfHeight = portalHeight * 0.5f;
         float halfWidth = portalWidth * 0.5f;
 
-        var checkUNeg = CheckSpaceOnPlane(hit.point, Color.red, hitSurfaceNormal, -uAxis, halfHeight, -1.0f, "indietro (U-)");
-        var checkUPos = CheckSpaceOnPlane(hit.point, Color.green, hitSurfaceNormal, uAxis, halfHeight, 1.0f, "avanti (U+)");
-        var checkRNeg = CheckSpaceOnPlane(hit.point, Color.blue, hitSurfaceNormal, -rAxis, halfWidth, -1.0f, "sinistra (R-)");
-        var checkRPos = CheckSpaceOnPlane(hit.point, Color.yellow, hitSurfaceNormal, rAxis, halfWidth, 1.0f, "destra (R+)");
+        var checkDown = CheckSpaceOnPlane(hit.point, Color.red, hitSurfaceNormal, down, halfHeight, -1.0f, "basso");
+        var checkUp = CheckSpaceOnPlane(hit.point, Color.green, hitSurfaceNormal, up, halfHeight, 1.0f, "alto");
+        var checkLeft = CheckSpaceOnPlane(hit.point, Color.blue, hitSurfaceNormal, left, halfWidth, -1.0f, "sinistra");
+        var checkRight = CheckSpaceOnPlane(hit.point, Color.yellow, hitSurfaceNormal, right, halfWidth, 1.0f, "destra");
 
         // Determine offset along U axis
-        float offsetAlongU = DetermineOffset(checkUPos, checkUNeg);
+        float offsetAlongU = DetermineOffset(checkUp, checkDown);
         if (float.IsNaN(offsetAlongU)) return false;
 
         // Determine offset along R axis
-        float offsetAlongR = DetermineOffset(checkRPos, checkRNeg);
+        float offsetAlongR = DetermineOffset(checkRight, checkLeft);
         if (float.IsNaN(offsetAlongR)) return false;
 
-        Vector3 correctedOnPlane = hit.point + (uAxis * offsetAlongU) + (rAxis * offsetAlongR);
-        correctY = correctedOnPlane.y;
-        correctX = correctedOnPlane.x;
+        Vector3 correctedOnPlane = hit.point + (up * offsetAlongU) + (right * offsetAlongR);
+        correctedHitPoint.y = correctedOnPlane.y;
+        correctedHitPoint.x = correctedOnPlane.x;
         hit.point = correctedOnPlane;
 
         return true;
     }
+
 
     private float DetermineOffset(PlacementResult checkPos, PlacementResult checkNeg)
     {
