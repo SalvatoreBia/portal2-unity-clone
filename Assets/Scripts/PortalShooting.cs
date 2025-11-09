@@ -588,6 +588,22 @@ public class PortalShooting : MonoBehaviour
             Debug.Log("Portal fits without offsets.");
         }
 
+        Vector3 UpLeft = correctedHitPoint + (portalUp * (portalHeight / 2f)) - (portalRight * (portalWidth / 2f));
+        Vector3 UpRight = correctedHitPoint + (portalUp * (portalHeight / 2f)) + (portalRight * (portalWidth / 2f));
+        Vector3 DownLeft = correctedHitPoint - (portalUp * (portalHeight / 2f)) - (portalRight * (portalWidth / 2f));
+        Vector3 DownRight = correctedHitPoint - (portalUp * (portalHeight / 2f)) + (portalRight * (portalWidth / 2f));
+
+        bool hitUpperLeft = LanciaRaycastVisivo(UpLeft + surfaceNormal * SURFACE_OFFSET_BUFFER, -surfaceNormal, out RaycastHit hitUL, 10.0f, hitMask, QueryTriggerInteraction.Collide, Color.cyan);
+        bool hitUpperRight = LanciaRaycastVisivo(UpRight + surfaceNormal * SURFACE_OFFSET_BUFFER, -surfaceNormal, out RaycastHit hitUR, 10.0f, hitMask, QueryTriggerInteraction.Collide, Color.cyan);
+        bool hitDownLeft = LanciaRaycastVisivo(DownLeft + surfaceNormal * SURFACE_OFFSET_BUFFER, -surfaceNormal, out RaycastHit hitDL, 10.0f, hitMask, QueryTriggerInteraction.Collide, Color.cyan);
+        bool hitDownRight = LanciaRaycastVisivo(DownRight + surfaceNormal * SURFACE_OFFSET_BUFFER, -surfaceNormal, out RaycastHit hitDR, 10.0f, hitMask, QueryTriggerInteraction.Collide, Color.cyan);
+
+        if (! (hitUpperLeft && hitUpperRight && hitDownLeft && hitDownRight))
+        {
+            Debug.Log("Portal does not fit properly.");
+            return false;
+        }
+
         return true;
     }
 
