@@ -588,25 +588,83 @@ public class PortalShooting : MonoBehaviour
             Debug.Log("Portal fits without offsets.");
         }
 
-        Vector3 UpLeft = correctedHitPoint + (portalUp * (portalHeight / 2f)) - (portalRight * (portalWidth / 2f));
-        Vector3 UpRight = correctedHitPoint + (portalUp * (portalHeight / 2f)) + (portalRight * (portalWidth / 2f));
-        Vector3 DownLeft = correctedHitPoint - (portalUp * (portalHeight / 2f)) - (portalRight * (portalWidth / 2f));
-        Vector3 DownRight = correctedHitPoint - (portalUp * (portalHeight / 2f)) + (portalRight * (portalWidth / 2f));
-
-        bool hitUpperLeft = LanciaRaycastVisivo(UpLeft + surfaceNormal * SURFACE_OFFSET_BUFFER, -surfaceNormal, out RaycastHit hitUL, 0.3f, hitMask, QueryTriggerInteraction.Collide, Color.cyan);
-        bool hitUpperRight = LanciaRaycastVisivo(UpRight + surfaceNormal * SURFACE_OFFSET_BUFFER, -surfaceNormal, out RaycastHit hitUR, 0.3f, hitMask, QueryTriggerInteraction.Collide, Color.cyan);
-        bool hitDownLeft = LanciaRaycastVisivo(DownLeft + surfaceNormal * SURFACE_OFFSET_BUFFER, -surfaceNormal, out RaycastHit hitDL, 0.3f, hitMask, QueryTriggerInteraction.Collide, Color.cyan);
-        bool hitDownRight = LanciaRaycastVisivo(DownRight + surfaceNormal * SURFACE_OFFSET_BUFFER, -surfaceNormal, out RaycastHit hitDR, 0.3f, hitMask, QueryTriggerInteraction.Collide, Color.cyan);
-
-        if (! (hitUpperLeft && hitUpperRight && hitDownLeft && hitDownRight))
+        // Verifica finale rigorosa sul perimetro
+        if (!IsPortalFullySupported(correctedHitPoint, surfaceNormal, portalUp, portalRight))
         {
-            Debug.Log("Portal does not fit properly.");
+            Debug.Log("Portal placement failed: surface not fully supportive.");
             return false;
         }
 
         return true;
     }
 
+    private bool IsPortalFullySupported(Vector3 center, Vector3 surfaceNormal, Vector3 portalUp, Vector3 portalRight)
+    {
+        float halfHeight = portalHeight / 2f;
+        float halfWidth = portalWidth / 2f;
+
+        // Calcoliamo i 4 vertici nello spazio
+        Vector3 topLeft = center + (portalUp * halfHeight) - (portalRight * halfWidth);
+        Vector3 topRight = center + (portalUp * halfHeight) + (portalRight * halfWidth);
+        Vector3 bottomLeft = center - (portalUp * halfHeight) - (portalRight * halfWidth);
+        Vector3 bottomRight = center - (portalUp * halfHeight) + (portalRight * halfWidth);
+
+        // Definiamo le direzioni di controllo (verso la superficie)
+        Vector3 checkDirection = -surfaceNormal;
+        float checkDistance = EDGE_CHECK_DISTANCE + SURFACE_OFFSET_BUFFER; // Un po' più profondo per sicurezza
+        
+        // Offset per partire leggermente staccati dalla superficie ed evitare auto-collisioni strane
+        Vector3 rayOriginOffset = surfaceNormal * SURFACE_OFFSET_BUFFER;
+
+        // Colore per il debug visivo di questa fase
+        Color supportCheckColor = Color.cyan;
+
+        // 1. Controlla i lati orizzontali (Superiore e Inferiore)
+        for (int i = 0; i < raysPerSide; i++)
+        {
+            float t = (float)i / (raysPerSide - 1); // Va da 0 a 1
+
+            // Lato superiore
+            Vector3 topPoint = Vector3.Lerp(topLeft, topRight, t) + rayOriginOffset;
+            if (!CheckSupportPoint(topPoint, checkDirection, checkDistance, supportCheckColor)) return false;
+
+            // Lato inferiore
+            Vector3 bottomPoint = Vector3.Lerp(bottomLeft, bottomRight, t) + rayOriginOffset;
+            if (!CheckSupportPoint(bottomPoint, checkDirection, checkDistance, supportCheckColor)) return false;
+        }
+
+        // 2. Controlla i lati verticali (Sinistro e Destro)
+        // Nota: possiamo saltare i vertici estremi perché già controllati nel loop orizzontale, 
+        // ma per semplicità e robustezza li ricontrolliamo o partiamo da indice 1 a raysPerSide-2.
+        // Qui li ricontrollo per massima sicurezza.
+        for (int i = 0; i < raysPerSide; i++)
+        {
+            float t = (float)i / (raysPerSide - 1);
+
+            // Lato sinistro
+            Vector3 leftPoint = Vector3.Lerp(bottomLeft, topLeft, t) + rayOriginOffset;
+            if (!CheckSupportPoint(leftPoint, checkDirection, checkDistance, supportCheckColor)) return false;
+
+            // Lato destro
+            Vector3 rightPoint = Vector3.Lerp(bottomRight, topRight, t) + rayOriginOffset;
+            if (!CheckSupportPoint(rightPoint, checkDirection, checkDistance, supportCheckColor)) return false;
+        }
+
+        return true;
+    }
+
+    // Metodo helper per non ripetere la logica del raycast
+    private bool CheckSupportPoint(Vector3 origin, Vector3 direction, float distance, Color debugColor)
+    {
+        if (LanciaRaycastVisivo(origin, direction, out RaycastHit hit, distance, hitMask, QueryTriggerInteraction.Collide, debugColor))
+        {
+            if (IsPortableSurface(hit.transform))
+            {
+                return true;
+            }
+        }
+        return false;
+    }
 
     private void InstantiatePortal(ref GameObject portalRef, Vector3 position, Quaternion rotation, string portalTag, Material portalMaterial, Transform parent)
     {
