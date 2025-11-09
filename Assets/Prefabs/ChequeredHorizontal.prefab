@@ -14,7 +14,7 @@ GameObject:
   - component: {fileID: 1332518469029647254}
   m_Layer: 0
   m_Name: ChequeredHorizontal
-  m_TagString: PortalSurface
+  m_TagString: PortableSurface
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
