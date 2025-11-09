@@ -197,7 +197,7 @@ public class PortalShooting : MonoBehaviour
 
         // Gestione Conflitti (Sovrapposizione con l'altro portale)
         GameObject otherPortal = (portalTag == "BluePortalTag") ? _orangePortal : _bluePortal;
-        
+
         if (CheckPortalOverlap(finalPos, rotation, otherPortal))
         {
             if (ResolveOverlap(hitSurfaceNormal, portalUp, portalRight, rotation, otherPortal, ref finalPos))
@@ -205,7 +205,7 @@ public class PortalShooting : MonoBehaviour
             }
             else
             {
-                return; 
+                return;
             }
         }
 
@@ -337,8 +337,6 @@ public class PortalShooting : MonoBehaviour
             return (false, newPosition);
         }
 
-        Debug.Log($"Conflitto rilevato! PenetrationX={penetrationX:F3}, PenetrationY={penetrationY:F3}, DeltaX={deltaX:F3}, DeltaY={deltaY:F3}");
-
         Vector3 snappedPosition;
 
         // Snap lungo l'asse di minima penetrazione
@@ -354,8 +352,6 @@ public class PortalShooting : MonoBehaviour
                              (existingRight * correctedDeltaX) +
                              (existingUp * deltaY) +
                              (existingForward * deltaZ);
-
-            Debug.Log($"Snap orizzontale: signX={signX}, correctedDeltaX={correctedDeltaX:F3}");
         }
         else
         {
@@ -369,8 +365,6 @@ public class PortalShooting : MonoBehaviour
                              (existingRight * deltaX) +
                              (existingUp * correctedDeltaY) +
                              (existingForward * deltaZ);
-
-            Debug.Log($"Snap verticale: signY={signY}, correctedDeltaY={correctedDeltaY:F3}");
         }
 
         return (true, snappedPosition);
@@ -585,6 +579,15 @@ public class PortalShooting : MonoBehaviour
         // Applica gli offset calcolati al punto originale lungo i vettori locali forniti
         correctedHitPoint = hitPoint + (portalUp * offsetY) + (portalRight * offsetX);
 
+        if (correctedHitPoint != hitPoint)
+        {
+            Debug.Log($"Portal fitted with offsets - X: {offsetX}, Y: {offsetY}");
+        }
+        else
+        {
+            Debug.Log("Portal fits without offsets.");
+        }
+
         return true;
     }
 
@@ -614,7 +617,6 @@ public class PortalShooting : MonoBehaviour
     {
         if (_portalPrefab == null)
         {
-            Debug.LogError("Portal Prefab not assigned in PortalShooting!");
             SetDefaultPortalDimensions();
             return;
         }
@@ -634,10 +636,6 @@ public class PortalShooting : MonoBehaviour
         }
 
         CalculateFrameThickness(collider, prefabScale);
-
-        Debug.Log($"Portal dimensions - H:{portalHeight:F3} W:{portalWidth:F3} D:{portalDepth:F3}");
-        Debug.Log($"Portal frame thickness - X:{portalFrameThicknessX:F3} Y:{portalFrameThicknessY:F3} Z:{portalFrameThicknessZ:F3}");
-        Debug.Log($"Surface offset calculated: {surfaceOffset:F3}");
     }
 
     private void SetDefaultPortalDimensions()
@@ -700,12 +698,9 @@ public class PortalShooting : MonoBehaviour
 
             const float SURFACE_BUFFER = 0.01f;
             surfaceOffset = backFaceOffset + SURFACE_BUFFER;
-
-            Debug.Log($"Pivot analysis - Center offset: {pivotOffset:F3}, Back face: {backFaceOffset:F3}, Surface offset: {surfaceOffset:F3}");
         }
-        catch (Exception e)
+        catch (Exception)
         {
-            Debug.LogWarning("Unable to measure prefab renderers: " + e.Message);
             CalculateDefaultSurfaceOffset();
         }
         finally
