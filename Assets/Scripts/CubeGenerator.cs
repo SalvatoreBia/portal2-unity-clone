@@ -30,10 +30,10 @@ public class CubeGenerator : MonoBehaviour
             Destroy(companionCube.gameObject);
         }
 
-        // Instanzia il CompanionCube alla stessa posizione e rotazione del generatore
-        GameObject instance = Instantiate(companionCubePrefab, transform.position, transform.rotation);
+        Vector3 newPosition = transform.position + new Vector3(0, -1.5f, 0);
 
-        // Assicurati che l'istanza NON sia figlia del generatore (radice della scena)
+        GameObject instance = Instantiate(companionCubePrefab, newPosition, transform.rotation);
+
         instance.transform.SetParent(null);
         // Ottieni il componente CompanionCube dall'istanza generata
         companionCube = instance.GetComponent<CompanionCube>();
