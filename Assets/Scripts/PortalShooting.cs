@@ -593,10 +593,10 @@ public class PortalShooting : MonoBehaviour
         Vector3 DownLeft = correctedHitPoint - (portalUp * (portalHeight / 2f)) - (portalRight * (portalWidth / 2f));
         Vector3 DownRight = correctedHitPoint - (portalUp * (portalHeight / 2f)) + (portalRight * (portalWidth / 2f));
 
-        bool hitUpperLeft = LanciaRaycastVisivo(UpLeft + surfaceNormal * SURFACE_OFFSET_BUFFER, -surfaceNormal, out RaycastHit hitUL, 10.0f, hitMask, QueryTriggerInteraction.Collide, Color.cyan);
-        bool hitUpperRight = LanciaRaycastVisivo(UpRight + surfaceNormal * SURFACE_OFFSET_BUFFER, -surfaceNormal, out RaycastHit hitUR, 10.0f, hitMask, QueryTriggerInteraction.Collide, Color.cyan);
-        bool hitDownLeft = LanciaRaycastVisivo(DownLeft + surfaceNormal * SURFACE_OFFSET_BUFFER, -surfaceNormal, out RaycastHit hitDL, 10.0f, hitMask, QueryTriggerInteraction.Collide, Color.cyan);
-        bool hitDownRight = LanciaRaycastVisivo(DownRight + surfaceNormal * SURFACE_OFFSET_BUFFER, -surfaceNormal, out RaycastHit hitDR, 10.0f, hitMask, QueryTriggerInteraction.Collide, Color.cyan);
+        bool hitUpperLeft = LanciaRaycastVisivo(UpLeft + surfaceNormal * SURFACE_OFFSET_BUFFER, -surfaceNormal, out RaycastHit hitUL, 0.3f, hitMask, QueryTriggerInteraction.Collide, Color.cyan);
+        bool hitUpperRight = LanciaRaycastVisivo(UpRight + surfaceNormal * SURFACE_OFFSET_BUFFER, -surfaceNormal, out RaycastHit hitUR, 0.3f, hitMask, QueryTriggerInteraction.Collide, Color.cyan);
+        bool hitDownLeft = LanciaRaycastVisivo(DownLeft + surfaceNormal * SURFACE_OFFSET_BUFFER, -surfaceNormal, out RaycastHit hitDL, 0.3f, hitMask, QueryTriggerInteraction.Collide, Color.cyan);
+        bool hitDownRight = LanciaRaycastVisivo(DownRight + surfaceNormal * SURFACE_OFFSET_BUFFER, -surfaceNormal, out RaycastHit hitDR, 0.3f, hitMask, QueryTriggerInteraction.Collide, Color.cyan);
 
         if (! (hitUpperLeft && hitUpperRight && hitDownLeft && hitDownRight))
         {
