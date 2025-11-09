@@ -413,7 +413,6 @@ public class PortalShooting : MonoBehaviour
         bool tryHorizontalFirst = penetrationX < penetrationY;
 
         Vector3 bestPos = Vector3.zero;
-        bool foundValid = false;
 
         // Funzione locale per testare una posizione
         bool TryPosition(Vector3 testRawPos, out Vector3 fittedPos)
