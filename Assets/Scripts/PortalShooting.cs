@@ -84,8 +84,6 @@ public class PortalShooting : MonoBehaviour
         return Mathf.Abs(dot) < PERPENDICULAR_DOT_THRESHOLD;
     }
 
-
-
     void Start()
     {
         _camera = GetComponentInChildren<Camera>();
