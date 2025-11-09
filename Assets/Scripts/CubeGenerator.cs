@@ -4,9 +4,9 @@ using UnityEngine;
 public class CubeGenerator : MonoBehaviour
 {
     [Header("Generator")]
-    // The WeightedCube prefab to instantiate
-    public GameObject weightedCubePrefab;
-    private WeightedCube weightedCube;
+    // The companionCube prefab to instantiate
+    public GameObject companionCubePrefab;
+    private CompanionCube companionCube;
     // Start is called once before the first execution of Update after the MonoBehaviour is created
     void Start()
     {
@@ -25,17 +25,17 @@ public class CubeGenerator : MonoBehaviour
     // </summary>
     public void GenerateCube()
     {
-        if (weightedCube != null)
+        if (companionCube != null)
         {
-            Destroy(weightedCube.gameObject);
+            Destroy(companionCube.gameObject);
         }
 
-        // Instanzia il WeightedCube alla stessa posizione e rotazione del generatore
-        GameObject instance = Instantiate(weightedCubePrefab, transform.position, transform.rotation);
+        // Instanzia il CompanionCube alla stessa posizione e rotazione del generatore
+        GameObject instance = Instantiate(companionCubePrefab, transform.position, transform.rotation);
 
         // Assicurati che l'istanza NON sia figlia del generatore (radice della scena)
         instance.transform.SetParent(null);
-        // Ottieni il componente WeightedCube dall'istanza generata
-        weightedCube = instance.GetComponent<WeightedCube>();
+        // Ottieni il componente CompanionCube dall'istanza generata
+        companionCube = instance.GetComponent<CompanionCube>();
     }
 }
