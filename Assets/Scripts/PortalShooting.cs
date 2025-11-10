@@ -553,12 +553,32 @@ public class PortalShooting : MonoBehaviour
     }
 
 
-    private float DetermineOffset(PlacementResult checkPos, PlacementResult checkNeg)
+    private float DetermineOffset(PlacementResult checkPos, PlacementResult checkNeg, string axisName = "")
     {
-        if (checkPos.Success && checkNeg.Success) return 0f;
-        if (!checkPos.Success && checkNeg.Success) return checkPos.CorrectionOffset;
-        if (checkPos.Success && !checkNeg.Success) return checkNeg.CorrectionOffset;
-        return float.NaN; // Nessuno dei due lati ha spazio
+        // Caso 1: Spazio libero da entrambi i lati → nessuno snapping necessario
+        if (checkPos.Success && checkNeg.Success)
+        {
+            Debug.Log($"[{axisName}] Spazio libero da entrambi i lati - Offset: 0");
+            return 0f;
+        }
+        
+        // Caso 2: Ostacolo solo in direzione positiva → snap in direzione negativa
+        if (!checkPos.Success && checkNeg.Success)
+        {
+            Debug.Log($"[{axisName}] Ostacolo rilevato in direzione positiva - Snapping con offset: {checkPos.CorrectionOffset}");
+            return checkPos.CorrectionOffset;
+        }
+        
+        // Caso 3: Ostacolo solo in direzione negativa → snap in direzione positiva
+        if (checkPos.Success && !checkNeg.Success)
+        {
+            Debug.Log($"[{axisName}] Ostacolo rilevato in direzione negativa - Snapping con offset: {checkNeg.CorrectionOffset}");
+            return checkNeg.CorrectionOffset;
+        }
+        
+        // Caso 4: Ostacoli da ENTRAMBI i lati → piazzamento impossibile
+        Debug.LogWarning($"[{axisName}] Ostacoli rilevati da ENTRAMBI i lati - Piazzamento NON possibile!");
+        return float.NaN;
     }
 
 
@@ -570,28 +590,36 @@ public class PortalShooting : MonoBehaviour
         var checkLeft = CheckSpaceUnified(hitPoint, Color.blue, surfaceNormal, -portalRight, -1.0f, false, "sinistra");
         var checkRight = CheckSpaceUnified(hitPoint, Color.yellow, surfaceNormal, portalRight, 1.0f, false, "destra");
 
-        float offsetY = DetermineOffset(checkUp, checkDown);
-        if (float.IsNaN(offsetY)) return false;
+        float offsetY = DetermineOffset(checkUp, checkDown, "Asse Verticale (Y)");
+        if (float.IsNaN(offsetY))
+        {
+            Debug.LogWarning("❌ Piazzamento FALLITO: ostacoli sia sopra che sotto");
+            return false;
+        }
 
-        float offsetX = DetermineOffset(checkRight, checkLeft);
-        if (float.IsNaN(offsetX)) return false;
+        float offsetX = DetermineOffset(checkRight, checkLeft, "Asse Orizzontale (X)");
+        if (float.IsNaN(offsetX))
+        {
+            Debug.LogWarning("❌ Piazzamento FALLITO: ostacoli sia a destra che a sinistra");
+            return false;
+        }
 
         // Applica gli offset calcolati al punto originale lungo i vettori locali forniti
         correctedHitPoint = hitPoint + (portalUp * offsetY) + (portalRight * offsetX);
 
         if (correctedHitPoint != hitPoint)
         {
-            Debug.Log($"Portal fitted with offsets - X: {offsetX}, Y: {offsetY}");
+            Debug.Log($"✅ Portal snapping applicato - Offset X: {offsetX:F3}, Offset Y: {offsetY:F3}");
         }
         else
         {
-            Debug.Log("Portal fits without offsets.");
+            Debug.Log("✅ Portal si adatta perfettamente senza snapping.");
         }
 
         // Verifica finale rigorosa sul perimetro
         if (!IsPortalFullySupported(correctedHitPoint, surfaceNormal, portalUp, portalRight))
         {
-            Debug.Log("Portal placement failed: surface not fully supportive.");
+            Debug.LogWarning("❌ Piazzamento FALLITO: superficie non completamente supportata");
             return false;
         }
 
