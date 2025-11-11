@@ -205,6 +205,9 @@ public class PortalTeleport : MonoBehaviour
         Quaternion destFullRotation = dest.transform.rotation;
         Quaternion portalDelta = destFullRotation * Quaternion.AngleAxis(180f, dest.transform.up) * Quaternion.Inverse(srcFullRotation);
 
+    bool forceUpwardExit = cameraTransform != null && ShouldFlipCameraUp(src.transform, dest.transform, cameraWorldRotation);
+    bool forceDownwardExit = !forceUpwardExit && cameraTransform != null && ShouldFlipCameraDown(src.transform, dest.transform, cameraWorldRotation);
+
         float srcY = src.transform.eulerAngles.y;
         float destY = dest.transform.eulerAngles.y;
         float playerY = player.transform.eulerAngles.y;
@@ -238,6 +241,19 @@ public class PortalTeleport : MonoBehaviour
         if (cameraTransform != null)
         {
             Quaternion desiredCameraWorldRotation = portalDelta * cameraWorldRotation;
+            bool overridePitch = false;
+            float pitchOverride = 0f;
+
+            if (forceUpwardExit)
+            {
+                overridePitch = true;
+                pitchOverride = -90f;
+            }
+            else if (forceDownwardExit)
+            {
+                overridePitch = true;
+                pitchOverride = 90f;
+            }
 
             Vector3 flatForward = Vector3.ProjectOnPlane(desiredCameraWorldRotation * Vector3.forward, Vector3.up);
             if (flatForward.sqrMagnitude > 1e-4f)
@@ -248,10 +264,26 @@ public class PortalTeleport : MonoBehaviour
                 player.transform.rotation = yawOnly;
                 Physics.SyncTransforms();
             }
+            else
+            {
+                Vector3 fallback = Vector3.ProjectOnPlane(player.transform.forward, Vector3.up);
+                if (fallback.sqrMagnitude > 1e-4f)
+                {
+                    fallback.Normalize();
+                    float bodyYaw = Mathf.Atan2(fallback.x, fallback.z) * Mathf.Rad2Deg;
+                    Quaternion yawOnly = Quaternion.Euler(0f, bodyYaw, 0f);
+                    player.transform.rotation = yawOnly;
+                    Physics.SyncTransforms();
+                }
+            }
 
             Quaternion desiredCameraLocalRotation = Quaternion.Inverse(player.transform.rotation) * desiredCameraWorldRotation;
             Vector3 desiredLocalEuler = desiredCameraLocalRotation.eulerAngles;
             float pitch = NormalizeAngle(desiredLocalEuler.x);
+            if (overridePitch)
+            {
+                pitch = pitchOverride;
+            }
 
             if (cameraMouseLook != null)
             {
@@ -297,6 +329,40 @@ public class PortalTeleport : MonoBehaviour
         }
     }
     
+    private bool ShouldFlipCameraUp(Transform srcPortal, Transform destPortal, Quaternion cameraWorldRotation)
+    {
+        const float HORIZONTAL_DOT_THRESHOLD = 0.85f;
+        const float LOOK_DOWN_ANGLE_THRESHOLD = 15f;
+
+        Vector3 srcForward = srcPortal.forward;
+        Vector3 destForward = destPortal.forward;
+
+        if (Mathf.Abs(Vector3.Dot(srcForward, Vector3.up)) < HORIZONTAL_DOT_THRESHOLD) return false;
+        if (Mathf.Abs(Vector3.Dot(destForward, Vector3.up)) < HORIZONTAL_DOT_THRESHOLD) return false;
+
+        Vector3 camForward = cameraWorldRotation * Vector3.forward;
+        float angleToDown = Vector3.Angle(camForward, -srcForward);
+
+        return angleToDown <= LOOK_DOWN_ANGLE_THRESHOLD;
+    }
+
+    private bool ShouldFlipCameraDown(Transform srcPortal, Transform destPortal, Quaternion cameraWorldRotation)
+    {
+        const float HORIZONTAL_DOT_THRESHOLD = 0.85f;
+        const float LOOK_UP_ANGLE_THRESHOLD = 15f;
+
+        Vector3 srcForward = srcPortal.forward;
+        Vector3 destForward = destPortal.forward;
+
+        if (Mathf.Abs(Vector3.Dot(srcForward, Vector3.up)) < HORIZONTAL_DOT_THRESHOLD) return false;
+        if (Mathf.Abs(Vector3.Dot(destForward, Vector3.up)) < HORIZONTAL_DOT_THRESHOLD) return false;
+
+        Vector3 camForward = cameraWorldRotation * Vector3.forward;
+        float angleToUp = Vector3.Angle(camForward, srcForward);
+
+        return angleToUp <= LOOK_UP_ANGLE_THRESHOLD;
+    }
+
     private static float NormalizeAngle(float angle)
     {
         return Mathf.DeltaAngle(0f, angle);
