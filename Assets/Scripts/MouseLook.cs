@@ -58,6 +58,18 @@ public class MouseLook : MonoBehaviour
 
     }
 
+    public void SetPitch(float pitchDegrees)
+    {
+        if (axes == RotAxis.MouseX) return;
+
+        _rotX = Mathf.Clamp(pitchDegrees, minVert, maxVert);
+
+        Vector3 localEuler = transform.localEulerAngles;
+        localEuler.x = _rotX;
+        localEuler.z = 0f;
+        transform.localEulerAngles = localEuler;
+    }
+
     public void Stop()
     {
         _dead = true;
