@@ -598,68 +598,85 @@ public class PortalShooting : MonoBehaviour
     }
 
 
-    private bool TryFitPortalOnSurface(Vector3 hitPoint, Vector3 surfaceNormal, Vector3 portalUp, Vector3 portalRight, ref Vector3 correctedHitPoint)
+    private bool TryFitPortalOnSurface(
+    Vector3 hitPoint, Vector3 surfaceNormal, 
+    Vector3 portalUp, Vector3 portalRight, 
+    ref Vector3 correctedHitPoint)
     {
-        // Nota: directionSign è 1.0f per le direzioni "positive" (up, right) e -1.0f per le "negative" (down, left)
-        var checkDown = CheckSpaceUnified(hitPoint, Color.red, surfaceNormal, -portalUp, -1.0f, true, "basso");
-        var checkUp = CheckSpaceUnified(hitPoint, Color.green, surfaceNormal, portalUp, 1.0f, true, "alto");
-        var checkLeft = CheckSpaceUnified(hitPoint, Color.blue, surfaceNormal, -portalRight, -1.0f, false, "sinistra");
-        var checkRight = CheckSpaceUnified(hitPoint, Color.yellow, surfaceNormal, portalRight, 1.0f, false, "destra");
+        Vector3 currentHitPoint = hitPoint;
+        const int MAX_ITERATIONS = 3;
+        bool foundStablePosition = false;
 
-        float offsetY = DetermineOffset(checkUp, checkDown, "Asse Verticale (Y)");
-        float offsetX = DetermineOffset(checkRight, checkLeft, "Asse Orizzontale (X)");
-
-        int count = 3;
-        for (int i = 0; i < count; i++)
+        for (int i = 0; i < MAX_ITERATIONS; i++)
         {
-            // se almeno uno dei due è NaN
-            if (float.IsNaN(offsetY) || float.IsNaN(offsetX))
+            // 1. Esegui i controlli dalla posizione ATTUALE
+            var checkDown = CheckSpaceUnified(currentHitPoint, Color.red, surfaceNormal, -portalUp, -1.0f, true, "basso");
+            var checkUp = CheckSpaceUnified(currentHitPoint, Color.green, surfaceNormal, portalUp, 1.0f, true, "alto");
+            var checkLeft = CheckSpaceUnified(currentHitPoint, Color.blue, surfaceNormal, -portalRight, -1.0f, false, "sinistra");
+            var checkRight = CheckSpaceUnified(currentHitPoint, Color.yellow, surfaceNormal, portalRight, 1.0f, false, "destra");
+
+            // 2. Determina gli offset necessari
+            float offsetY = DetermineOffset(checkUp, checkDown, "Asse Verticale (Y)");
+            float offsetX = DetermineOffset(checkRight, checkLeft, "Asse Orizzontale (X)");
+
+            bool isY_Squeezed = float.IsNaN(offsetY);
+            bool isX_Squeezed = float.IsNaN(offsetX);
+
+            // 3. Analisi dei casi
+            
+            // CASO 1
+            // Entrambi gli assi sono "schiacciati" (o su uno spigolo). Non c'è soluzione.
+            if (isY_Squeezed && isX_Squeezed)
             {
-                // se non lo sono entrambi
-                if (!(float.IsNaN(offsetY) && float.IsNaN(offsetX)))
-                {
-                    // controlla quale dei due è NaN
-                    if (float.IsNaN(offsetY) && !float.IsNaN(offsetX))
-                    {
-                        // offsetX è valido, prova a spostare e ricalcolare
-                        // se non va a buon fine  Debug.LogWarning("❌ Piazzamento FALLITO: ostacoli sia sopra che sotto");
-                    }
-
-                    if (!float.IsNaN(offsetY) && float.IsNaN(offsetX))
-                    {
-                        // offsetY è valido, prova a spostare e ricalcolare
-                        // se non va a buon fine  Debug.LogWarning("❌ Piazzamento FALLITO: ostacoli sia a destra che a sinistra");
-                    }
-                }
-                else // se lo sono entrami ti attacchi al cazzp
-                {
-                    Debug.LogWarning("❌ Piazzamento FALLITO: ostacoli sia sopra che sotto e sia a destra che a sinistra");
-                    return false;
-                }
+                return false;
             }
+
+            // CASO 2: 
+            // Nessun asse è schiacciato E entrambi gli offset sono 0.
+            // (Nota: !isY_Squeezed implica che offsetY è un numero, o 0 o un offset)
+            if (!isY_Squeezed && !isX_Squeezed && offsetX == 0f && offsetY == 0f)
+            {
+                foundStablePosition = true;
+                break; // Esci dal loop, abbiamo trovato la posizione
+            }
+
+            // CASO 3: 
+            // Applichiamo qualsiasi offset VALIDO che abbiamo trovato e continuiamo il loop.
+            
+            Vector3 offsetThisIteration = Vector3.zero;
+
+            if (!isY_Squeezed)
+            {
+                offsetThisIteration += portalUp * offsetY;
+            }
+            
+            if (!isX_Squeezed)
+            {
+                offsetThisIteration += portalRight * offsetX;
+            }
+            
+            // Se entrambi erano validi ma != 0, li applichiamo entrambi
+            // Se solo uno era valido, applichiamo solo quello
+            currentHitPoint += offsetThisIteration;
+            
         }
-
-
-        // Applica gli offset calcolati al punto originale lungo i vettori locali forniti
-        correctedHitPoint = hitPoint + (portalUp * offsetY) + (portalRight * offsetX);
-
-        if (correctedHitPoint != hitPoint)
+        
+        // Se siamo usciti dal loop perché 'foundStablePosition' è true,
+        // dobbiamo fare l'ultimo rigoroso controllo di supporto.
+        if (foundStablePosition)
         {
-            Debug.Log($"✅ Portal snapping applicato - Offset X: {offsetX:F3}, Offset Y: {offsetY:F3}");
+            correctedHitPoint = currentHitPoint;
+            if (!IsPortalFullySupported(correctedHitPoint, surfaceNormal, portalUp, portalRight))
+            {
+                return false;
+            }
+            
+            return true;
         }
         else
         {
-            Debug.Log("✅ Portal si adatta perfettamente senza snapping.");
-        }
-
-        // Verifica finale rigorosa sul perimetro
-        if (!IsPortalFullySupported(correctedHitPoint, surfaceNormal, portalUp, portalRight))
-        {
-            Debug.LogWarning("❌ Piazzamento FALLITO: superficie non completamente supportata");
             return false;
         }
-
-        return true;
     }
 
     private bool IsPortalFullySupported(Vector3 center, Vector3 surfaceNormal, Vector3 portalUp, Vector3 portalRight)
