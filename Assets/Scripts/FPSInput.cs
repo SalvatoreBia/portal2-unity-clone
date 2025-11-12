@@ -210,6 +210,11 @@ public class FPSInput : MonoBehaviour
         }
     }
 
+    public GameObject GetHeldObject()
+    {
+        return heldObj;
+    }
+
     // ===================== MOVIMENTO/JUMP =====================
 
     void GroundCheck()

@@ -81,7 +81,10 @@ public class PortalTeleport : MonoBehaviour
             Physics.IgnoreCollision(other.gameObject.GetComponent<Collider>(), GetParentCollider(transform, 2));
             Physics.IgnoreCollision(other.gameObject.GetComponent<Collider>(), GetParentCollider(_portalLogic.GetOtherPortal().transform, 1));
 
-            TeleportObject(other.gameObject, _portalLogic.GetOtherPortal());
+            GameObject root = GetRootParent(other.gameObject.transform);
+            bool isHeld = root.name == "Player";
+
+            TeleportObject(other.gameObject, _portalLogic.GetOtherPortal(), isHeld);
         }
     }
     
@@ -107,7 +110,7 @@ public class PortalTeleport : MonoBehaviour
     // (without collider or rigidbody attached) on the other side,
     // with exact same position and rotation with respect to the entrance portal
     // after
-    private void TeleportObject(GameObject objectToTeleport, GameObject toPortal)
+    private void TeleportObject(GameObject objectToTeleport, GameObject toPortal, bool isHeld)
     {
         // add entry to the list of duplicated object
         // if it dont exist
@@ -179,8 +182,11 @@ public class PortalTeleport : MonoBehaviour
                 }
             }
 
-            Destroy(objectToTeleport);
-            _duplicated.Remove(exists);
+            if (!isHeld)
+            {
+                Destroy(objectToTeleport);
+                _duplicated.Remove(exists);
+            }
         }
     }
 
@@ -188,6 +194,19 @@ public class PortalTeleport : MonoBehaviour
     {
         GameObject src = _portalLogic.gameObject;
         Rigidbody rb = player.GetComponent<Rigidbody>();
+
+        FPSInput input = _player.GetComponent<FPSInput>();
+        GameObject held = input.GetHeldObject();
+        if (held != null)
+        {
+            var exists = _duplicated.Find(p => p.Item1 == held);
+            if (exists != default)
+            {
+                GameObject clone = exists.Item2;
+                _duplicated.Remove(exists);
+                Destroy(clone);
+            }
+        }
 
         Transform cameraTransform = null;
         MouseLook cameraMouseLook = null;
@@ -390,5 +409,15 @@ public class PortalTeleport : MonoBehaviour
         }
 
         return t.GetComponent<Collider>();
+    }
+
+    GameObject GetRootParent(Transform t)
+    {
+        while (t.parent != null)
+        {
+            t = t.parent;
+        }
+
+        return t.gameObject;
     }
 }
