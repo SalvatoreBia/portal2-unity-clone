@@ -1281,8 +1281,8 @@ MonoBehaviour:
   axes: 2
   sensHor: 9
   sensVer: 9
-  minVert: -89
-  maxVert: 89
+  minVert: -85
+  maxVert: 85
 --- !u!114 &1328935300
 MonoBehaviour:
   m_ObjectHideFlags: 0

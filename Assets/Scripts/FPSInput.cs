@@ -210,6 +210,11 @@ public class FPSInput : MonoBehaviour
         }
     }
 
+    public GameObject GetHeldObject()
+    {
+        return heldObj;
+    }
+
     // ===================== MOVIMENTO/JUMP =====================
 
     void GroundCheck()
@@ -221,10 +226,31 @@ public class FPSInput : MonoBehaviour
     {
         Vector3 input = new Vector3(_inputX, 0f, _inputZ);
         input = Vector3.ClampMagnitude(input, 1f);
-        float currentSpeed = _isGrounded ? speed : speed * airControl;
 
-        Vector3 worldMove = transform.TransformDirection(input) * currentSpeed;
-        _rb.linearVelocity = new Vector3(worldMove.x, _rb.linearVelocity.y, worldMove.z);
+        if (_isGrounded)
+        {
+            // A terra: controllo completo della velocità
+            Vector3 worldMove = transform.TransformDirection(input) * speed;
+            _rb.linearVelocity = new Vector3(worldMove.x, _rb.linearVelocity.y, worldMove.z);
+        }
+        else
+        {
+            // In aria: mantieni il momentum e aggiungi controllo ridotto
+            Vector3 worldMove = transform.TransformDirection(input) * speed * airControl;
+            
+            // Calcola la velocità orizzontale attuale
+            Vector3 currentHorizontalVel = new Vector3(_rb.linearVelocity.x, 0f, _rb.linearVelocity.z);
+            
+            // Se c'è input, interpola verso la nuova direzione con airControl
+            // Se non c'è input, mantieni il momentum
+            if (input.sqrMagnitude > 0.01f)
+            {
+                // Aggiungi la forza di controllo aereo interpolando verso la velocità desiderata
+                Vector3 targetVel = Vector3.Lerp(currentHorizontalVel, worldMove, Time.fixedDeltaTime * 10f);
+                _rb.linearVelocity = new Vector3(targetVel.x, _rb.linearVelocity.y, targetVel.z);
+            }
+            // Altrimenti mantieni la velocità orizzontale corrente (momentum)
+        }
     }
 
     void ApplyJumpForces()

@@ -63,7 +63,8 @@ public class PortalTeleport : MonoBehaviour
                 _oldLinearVelocity = rb.linearVelocity;
                 _oldAngularVelocity = rb.angularVelocity;
 
-                StartCoroutine(Teleport(_player, otherPortal));
+                // StartCoroutine(Teleport(_player, otherPortal));
+                Teleport(_player, otherPortal);
 
                 PortalTeleport otherPortalTeleporter = otherPortal.GetComponentInChildren<PortalTeleport>();
                 if (otherPortalTeleporter != null)
@@ -80,7 +81,10 @@ public class PortalTeleport : MonoBehaviour
             Physics.IgnoreCollision(other.gameObject.GetComponent<Collider>(), GetParentCollider(transform, 2));
             Physics.IgnoreCollision(other.gameObject.GetComponent<Collider>(), GetParentCollider(_portalLogic.GetOtherPortal().transform, 1));
 
-            TeleportObject(other.gameObject, _portalLogic.GetOtherPortal());
+            GameObject root = GetRootParent(other.gameObject.transform);
+            bool isHeld = root.name == "Player";
+
+            TeleportObject(other.gameObject, _portalLogic.GetOtherPortal(), isHeld);
         }
     }
     
@@ -106,7 +110,7 @@ public class PortalTeleport : MonoBehaviour
     // (without collider or rigidbody attached) on the other side,
     // with exact same position and rotation with respect to the entrance portal
     // after
-    private void TeleportObject(GameObject objectToTeleport, GameObject toPortal)
+    private void TeleportObject(GameObject objectToTeleport, GameObject toPortal, bool isHeld)
     {
         // add entry to the list of duplicated object
         // if it dont exist
@@ -178,116 +182,211 @@ public class PortalTeleport : MonoBehaviour
                 }
             }
 
-            Destroy(objectToTeleport);
-            _duplicated.Remove(exists);
+            if (!isHeld)
+            {
+                Destroy(objectToTeleport);
+                _duplicated.Remove(exists);
+            }
         }
     }
 
-    private IEnumerator Teleport(GameObject player, GameObject destPortal)
+    private void Teleport(GameObject player, GameObject dest)
     {
-
-        GameObject srcPortal = _portalLogic.gameObject;
+        GameObject src = _portalLogic.gameObject;
         Rigidbody rb = player.GetComponent<Rigidbody>();
-        Debug.Log(rb.linearVelocity);
 
-        Quaternion srcRotation = srcPortal.transform.rotation;
-        Quaternion destRotation = destPortal.transform.rotation;
-        
-        // 180 degree rotation with respect to y axis
-        // because when we exit from a portal, we should exit
-        // from the surface
-        Quaternion flip = Quaternion.AngleAxis(180.0f, destPortal.transform.up);
-        
-        Quaternion delta = destRotation * flip * Quaternion.Inverse(srcRotation);
+        FPSInput input = _player.GetComponent<FPSInput>();
+        GameObject held = input.GetHeldObject();
+        if (held != null)
+        {
+            var exists = _duplicated.Find(p => p.Item1 == held);
+            if (exists != default)
+            {
+                GameObject clone = exists.Item2;
+                _duplicated.Remove(exists);
+                Destroy(clone);
+            }
+        }
 
-        Quaternion physicallyCorrectRotation = delta * player.transform.rotation;
+        Transform cameraTransform = null;
+        MouseLook cameraMouseLook = null;
+        Quaternion cameraWorldRotation = Quaternion.identity;
 
-        Vector3 targetPosition = srcPortal.transform.InverseTransformPoint(player.transform.position);
+        Camera playerCamera = player.GetComponentInChildren<Camera>();
+        if (playerCamera != null)
+        {
+            cameraTransform = playerCamera.transform;
+            cameraWorldRotation = cameraTransform.rotation;
+            cameraMouseLook = playerCamera.GetComponent<MouseLook>();
+        }
 
-        // Usa un offset Z fisso e positivo per spingere il giocatore FUORI dal portale
-        const float exitOffset = 0.1f; 
+        Quaternion srcFullRotation = src.transform.rotation;
+        Quaternion destFullRotation = dest.transform.rotation;
+        Quaternion portalDelta = destFullRotation * Quaternion.AngleAxis(180f, dest.transform.up) * Quaternion.Inverse(srcFullRotation);
+
+    bool forceUpwardExit = cameraTransform != null && ShouldFlipCameraUp(src.transform, dest.transform, cameraWorldRotation);
+    bool forceDownwardExit = !forceUpwardExit && cameraTransform != null && ShouldFlipCameraDown(src.transform, dest.transform, cameraWorldRotation);
+
+        float srcY = src.transform.eulerAngles.y;
+        float destY = dest.transform.eulerAngles.y;
+        float playerY = player.transform.eulerAngles.y;
+
+        Quaternion srcRotation = Quaternion.Euler(0, srcY, 0);
+        Quaternion destRotation = Quaternion.Euler(0, destY, 0);
+
+        Quaternion rotDifference = destRotation * Quaternion.Inverse(srcRotation);
+
+        Quaternion destFlip = Quaternion.Euler(0, 180, 0);
+
+        Quaternion playerRotationY = Quaternion.Euler(0, playerY, 0);
+
+        Quaternion finalRot = rotDifference * playerRotationY * destFlip;
+        finalRot = Quaternion.Euler(0f, finalRot.eulerAngles.y, 0f);
+
+        Vector3 targetPosition = src.transform.InverseTransformPoint(player.transform.position);
+
+        const float exitOffset = 0.05f;
         targetPosition = new Vector3(
             -targetPosition.x,
             targetPosition.y,
             exitOffset
         );
 
-        targetPosition = destPortal.transform.TransformPoint(targetPosition);
+        targetPosition = dest.transform.TransformPoint(targetPosition);
 
-        player.transform.SetPositionAndRotation(targetPosition, physicallyCorrectRotation);
+        player.transform.SetPositionAndRotation(targetPosition, finalRot);
         Physics.SyncTransforms();
 
-        rb.linearVelocity = delta * _oldLinearVelocity;   // rb.linearVelocity;
-        rb.angularVelocity = delta * _oldAngularVelocity; // rb.angularVelocity;
+        if (cameraTransform != null)
+        {
+            Quaternion desiredCameraWorldRotation = portalDelta * cameraWorldRotation;
+            bool overridePitch = false;
+            float pitchOverride = 0f;
 
-        float currentSpeed = rb.linearVelocity.magnitude;
-        if (currentSpeed > 15.0f)
-        {
-            rb.linearVelocity *= 0.85f;
+            if (forceUpwardExit)
+            {
+                overridePitch = true;
+                pitchOverride = -90f;
+            }
+            else if (forceDownwardExit)
+            {
+                overridePitch = true;
+                pitchOverride = 90f;
+            }
+
+            Vector3 flatForward = Vector3.ProjectOnPlane(desiredCameraWorldRotation * Vector3.forward, Vector3.up);
+            if (flatForward.sqrMagnitude > 1e-4f)
+            {
+                flatForward.Normalize();
+                float bodyYaw = Mathf.Atan2(flatForward.x, flatForward.z) * Mathf.Rad2Deg;
+                Quaternion yawOnly = Quaternion.Euler(0f, bodyYaw, 0f);
+                player.transform.rotation = yawOnly;
+                Physics.SyncTransforms();
+            }
+            else
+            {
+                Vector3 fallback = Vector3.ProjectOnPlane(player.transform.forward, Vector3.up);
+                if (fallback.sqrMagnitude > 1e-4f)
+                {
+                    fallback.Normalize();
+                    float bodyYaw = Mathf.Atan2(fallback.x, fallback.z) * Mathf.Rad2Deg;
+                    Quaternion yawOnly = Quaternion.Euler(0f, bodyYaw, 0f);
+                    player.transform.rotation = yawOnly;
+                    Physics.SyncTransforms();
+                }
+            }
+
+            Quaternion desiredCameraLocalRotation = Quaternion.Inverse(player.transform.rotation) * desiredCameraWorldRotation;
+            Vector3 desiredLocalEuler = desiredCameraLocalRotation.eulerAngles;
+            float pitch = NormalizeAngle(desiredLocalEuler.x);
+            if (overridePitch)
+            {
+                pitch = pitchOverride;
+            }
+
+            if (cameraMouseLook != null)
+            {
+                cameraMouseLook.SetPitch(pitch);
+                Vector3 localEuler = cameraTransform.localEulerAngles;
+                localEuler.y = 0f;
+                localEuler.z = 0f;
+                cameraTransform.localEulerAngles = localEuler;
+            }
+            else
+            {
+                cameraTransform.localRotation = Quaternion.Euler(pitch, 0f, 0f);
+            }
         }
-        else if (currentSpeed > 5.0f)
+
+        Quaternion velocityRotation = portalDelta;
+        Vector3 newVelocity = velocityRotation * _oldLinearVelocity;
+
+        float speed = newVelocity.magnitude;
+        if (speed < 2.0f)
         {
-            rb.linearVelocity *= 0.95f;
+            Vector3 pushForward = dest.transform.forward * 2.0f;
+            pushForward.y = newVelocity.y;
+            newVelocity = pushForward;
         }
-        
-        Vector3 destPortalForward = destPortal.transform.forward; 
+
+        rb.linearVelocity = newVelocity;
+        rb.angularVelocity = velocityRotation * _oldAngularVelocity;
+
+        Vector3 destPortalForward = dest.transform.forward;
         float upDot = Vector3.Dot(destPortalForward, Vector3.up);
-        
+
         if (upDot > 0.7f)
         {
             float currentUpwardSpeed = rb.linearVelocity.y;
-            
-            if (currentUpwardSpeed < 2.0f)
+
+            if (currentUpwardSpeed < 0.5f && _oldLinearVelocity.magnitude > 3.0f)
             {
                 Vector3 adjustedVelocity = rb.linearVelocity;
-                adjustedVelocity.y = 4.0f;
+                adjustedVelocity.y = Mathf.Max(currentUpwardSpeed, 10f);
                 rb.linearVelocity = adjustedVelocity;
             }
         }
-
-        // Limita la velocità massima
-        const float maxSpeed = 20.0f;
-        if (rb.linearVelocity.magnitude > maxSpeed)
-        {
-            //rb.linearVelocity = rb.linearVelocity.normalized * maxSpeed;
-        }
-        
-        Vector3 transformedForward = physicallyCorrectRotation * Vector3.forward;
-        Vector3 projectedForward = Vector3.ProjectOnPlane(transformedForward, Vector3.up).normalized;
-        
-        if (projectedForward.sqrMagnitude < 0.01f)
-        {
-            Vector3 transformedRight = physicallyCorrectRotation * Vector3.right;
-            projectedForward = Vector3.ProjectOnPlane(transformedRight, Vector3.up).normalized;
-        }
-        
-        Quaternion gravityAlignedRotation = Quaternion.LookRotation(projectedForward, Vector3.up);
-
-        float angleDifference = Quaternion.Angle(physicallyCorrectRotation, gravityAlignedRotation);
-        
-        if (angleDifference > 5.0f)
-        {
-            float alignDuration = 0.3f;
-            float timer = 0.0f;
-
-            Quaternion startRotation = physicallyCorrectRotation; 
-
-            while (timer < alignDuration)
-            {
-                float t = timer / alignDuration;
-                t = t * t * (3f - 2f * t);
-
-                player.transform.rotation = Quaternion.Slerp(startRotation, gravityAlignedRotation, t);
-
-                timer += Time.deltaTime;
-                
-                yield return null; 
-            }
-        }
-
-        player.transform.rotation = gravityAlignedRotation;
     }
     
+    private bool ShouldFlipCameraUp(Transform srcPortal, Transform destPortal, Quaternion cameraWorldRotation)
+    {
+        const float HORIZONTAL_DOT_THRESHOLD = 0.85f;
+        const float LOOK_DOWN_ANGLE_THRESHOLD = 15f;
+
+        Vector3 srcForward = srcPortal.forward;
+        Vector3 destForward = destPortal.forward;
+
+        if (Mathf.Abs(Vector3.Dot(srcForward, Vector3.up)) < HORIZONTAL_DOT_THRESHOLD) return false;
+        if (Mathf.Abs(Vector3.Dot(destForward, Vector3.up)) < HORIZONTAL_DOT_THRESHOLD) return false;
+
+        Vector3 camForward = cameraWorldRotation * Vector3.forward;
+        float angleToDown = Vector3.Angle(camForward, -srcForward);
+
+        return angleToDown <= LOOK_DOWN_ANGLE_THRESHOLD;
+    }
+
+    private bool ShouldFlipCameraDown(Transform srcPortal, Transform destPortal, Quaternion cameraWorldRotation)
+    {
+        const float HORIZONTAL_DOT_THRESHOLD = 0.85f;
+        const float LOOK_UP_ANGLE_THRESHOLD = 15f;
+
+        Vector3 srcForward = srcPortal.forward;
+        Vector3 destForward = destPortal.forward;
+
+        if (Mathf.Abs(Vector3.Dot(srcForward, Vector3.up)) < HORIZONTAL_DOT_THRESHOLD) return false;
+        if (Mathf.Abs(Vector3.Dot(destForward, Vector3.up)) < HORIZONTAL_DOT_THRESHOLD) return false;
+
+        Vector3 camForward = cameraWorldRotation * Vector3.forward;
+        float angleToUp = Vector3.Angle(camForward, srcForward);
+
+        return angleToUp <= LOOK_UP_ANGLE_THRESHOLD;
+    }
+
+    private static float NormalizeAngle(float angle)
+    {
+        return Mathf.DeltaAngle(0f, angle);
+    }
+
     public void SetPlayer(GameObject obj)
     {
         _player = obj;
@@ -310,5 +409,15 @@ public class PortalTeleport : MonoBehaviour
         }
 
         return t.GetComponent<Collider>();
+    }
+
+    GameObject GetRootParent(Transform t)
+    {
+        while (t.parent != null)
+        {
+            t = t.parent;
+        }
+
+        return t.gameObject;
     }
 }
