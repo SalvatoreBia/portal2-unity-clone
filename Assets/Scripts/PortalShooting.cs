@@ -202,6 +202,7 @@ public class PortalShooting : MonoBehaviour
         {
             if (ResolveOverlap(hitSurfaceNormal, portalUp, portalRight, rotation, otherPortal, ref finalPos))
             {
+                
             }
             else
             {
@@ -213,7 +214,7 @@ public class PortalShooting : MonoBehaviour
     }
 
 
-    private PlacementResult CheckSpaceUnified(
+        private PlacementResult CheckSpaceUnified(
         Vector3 origin, Color raycastColor,
         Vector3 surfaceNormal, Vector3 checkDirection,
         float directionSign, bool isVerticalAxis, string sideName = "")
@@ -233,9 +234,11 @@ public class PortalShooting : MonoBehaviour
         Vector3 vectorTowardsSurface = -surfaceNormal;
 
         float minObstacleDistance = float.MaxValue;
+        float maxObstacleDistance = 0f;
+        float requiredOffset = 0f;
         bool hasObstacle = false;
-        int validEdgeChecks = 0;
         bool hasLoggedHit = false;
+        bool hasWall = true;
 
         for (int i = 0; i < raysPerSide; i++)
         {
@@ -259,32 +262,45 @@ public class PortalShooting : MonoBehaviour
             }
             else
             {
+                // se non ha hittato nulla nelle varie direzioni allora lancia un nuovo raycast verso il muro di supporto 
                 Vector3 edgePoint = rayOrigin + (checkDirection * checkDistance);
-                if (LanciaRaycastVisivo(edgePoint, vectorTowardsSurface, out RaycastHit edgeHit, EDGE_CHECK_DISTANCE, hitMask, QueryTriggerInteraction.Collide, raycastColor))
+                if (!LanciaRaycastVisivo(edgePoint, vectorTowardsSurface, out RaycastHit edgeHit, EDGE_CHECK_DISTANCE, hitMask, QueryTriggerInteraction.Collide, raycastColor))
                 {
-                    if (IsPortableSurface(edgeHit.transform))
+                    hasWall = false;
+                    Vector3 checkDistanceFromBorder = edgePoint + (vectorTowardsSurface * EDGE_CHECK_DISTANCE);
+                    LanciaRaycastVisivo(checkDistanceFromBorder, -checkDirection, out RaycastHit borderHit, checkDistance, hitMask, QueryTriggerInteraction.Collide, raycastColor);
+                    if (borderHit.distance > maxObstacleDistance)
                     {
-                        validEdgeChecks++;
+                        maxObstacleDistance = borderHit.distance;
                     }
                 }
             }
         }
 
-        if (!hasObstacle)
+        // se non ha hittato nessun ostacolo
+        if (!hasObstacle && hasWall)
         {
-            if (validEdgeChecks >= raysPerSide * 0.7f)
-            {
-                return new PlacementResult(true, 0f);
-            }
-            // Non c'è muro, ma non c'è nemmeno superficie valida (es. spigolo nel vuoto)
-            return new PlacementResult(false, 0f); // Offset 0 potrebbe non essere corretto qui, ma mantiene la logica originale di "fallimento"
+            Debug.Log($"[{sideName}] ESCE DA QUA.");
+            return new PlacementResult(true, 0f);
+            //
+            //return new PlacementResult(false, 0f); 
         }
+
 
         // Calcolo dell'offset di correzione necessario.
         // Se directionSign è 1 (stiamo controllando UP/RIGHT), dobbiamo spostarci in direzione opposta (negativa).
         // Se directionSign è -1 (stiamo controllando DOWN/LEFT), dobbiamo spostarci in direzione positiva.
-        float requiredOffset = (checkDistance - minObstacleDistance) * -directionSign;
-        
+        if (hasObstacle)
+        {
+            Debug.Log($"[{sideName}] HA TROVATO UN OSTACOLO.");
+            requiredOffset = (checkDistance - minObstacleDistance) * -directionSign;
+        }
+        if (!hasWall)
+        {
+            Debug.Log($"[{sideName}] NON C'È UN MURO DI SUPPORTO.");
+            requiredOffset = maxObstacleDistance * -directionSign;
+        }
+
         return new PlacementResult(false, requiredOffset);
     }
 
@@ -591,18 +607,38 @@ public class PortalShooting : MonoBehaviour
         var checkRight = CheckSpaceUnified(hitPoint, Color.yellow, surfaceNormal, portalRight, 1.0f, false, "destra");
 
         float offsetY = DetermineOffset(checkUp, checkDown, "Asse Verticale (Y)");
-        if (float.IsNaN(offsetY))
+        float offsetX = DetermineOffset(checkRight, checkLeft, "Asse Orizzontale (X)");
+
+        int count = 3;
+        for (int i = 0; i < count; i++)
         {
-            Debug.LogWarning("❌ Piazzamento FALLITO: ostacoli sia sopra che sotto");
-            return false;
+            // se almeno uno dei due è NaN
+            if (float.IsNaN(offsetY) || float.IsNaN(offsetX))
+            {
+                // se non lo sono entrambi
+                if (!(float.IsNaN(offsetY) && float.IsNaN(offsetX)))
+                {
+                    // controlla quale dei due è NaN
+                    if (float.IsNaN(offsetY) && !float.IsNaN(offsetX))
+                    {
+                        // offsetX è valido, prova a spostare e ricalcolare
+                        // se non va a buon fine  Debug.LogWarning("❌ Piazzamento FALLITO: ostacoli sia sopra che sotto");
+                    }
+
+                    if (!float.IsNaN(offsetY) && float.IsNaN(offsetX))
+                    {
+                        // offsetY è valido, prova a spostare e ricalcolare
+                        // se non va a buon fine  Debug.LogWarning("❌ Piazzamento FALLITO: ostacoli sia a destra che a sinistra");
+                    }
+                }
+                else // se lo sono entrami ti attacchi al cazzp
+                {
+                    Debug.LogWarning("❌ Piazzamento FALLITO: ostacoli sia sopra che sotto e sia a destra che a sinistra");
+                    return false;
+                }
+            }
         }
 
-        float offsetX = DetermineOffset(checkRight, checkLeft, "Asse Orizzontale (X)");
-        if (float.IsNaN(offsetX))
-        {
-            Debug.LogWarning("❌ Piazzamento FALLITO: ostacoli sia a destra che a sinistra");
-            return false;
-        }
 
         // Applica gli offset calcolati al punto originale lungo i vettori locali forniti
         correctedHitPoint = hitPoint + (portalUp * offsetY) + (portalRight * offsetX);
