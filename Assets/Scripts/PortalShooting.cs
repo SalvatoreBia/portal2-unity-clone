@@ -38,7 +38,7 @@ public class PortalShooting : MonoBehaviour
     [Tooltip("Mostra il raycast di piazzamento nella Scene View")]
     public bool visualizzaRaycast = true;
     [Tooltip("Durata in secondi per la linea in Scene View")]
-    public float durataDebugScene = 1.0f;
+    public float durataDebugScene = 1.0f/2.0f;
 
 
     private float portalHeight;
@@ -606,32 +606,37 @@ public class PortalShooting : MonoBehaviour
         Vector3 currentHitPoint = hitPoint;
         const int MAX_ITERATIONS = 3;
         bool foundStablePosition = false;
+        bool su, giu, sinistra, destra;
+
+        PlacementResult checkDown, checkUp, checkLeft, checkRight;
+
+        // 2. Determina gli offset necessari
+        float offsetY, offsetX;
+        bool isY_Squeezed, isX_Squeezed;
+
 
         for (int i = 0; i < MAX_ITERATIONS; i++)
         {
+            Debug.Log($"--- Iterazione {i + 1} di {MAX_ITERATIONS} ---");
             // 1. Esegui i controlli dalla posizione ATTUALE
-            var checkDown = CheckSpaceUnified(currentHitPoint, Color.red, surfaceNormal, -portalUp, -1.0f, true, "basso");
-            var checkUp = CheckSpaceUnified(currentHitPoint, Color.green, surfaceNormal, portalUp, 1.0f, true, "alto");
-            var checkLeft = CheckSpaceUnified(currentHitPoint, Color.blue, surfaceNormal, -portalRight, -1.0f, false, "sinistra");
-            var checkRight = CheckSpaceUnified(currentHitPoint, Color.yellow, surfaceNormal, portalRight, 1.0f, false, "destra");
+            checkDown = CheckSpaceUnified(currentHitPoint, Color.red, surfaceNormal, -portalUp, -1.0f, true, "basso");
+            checkUp = CheckSpaceUnified(currentHitPoint, Color.green, surfaceNormal, portalUp, 1.0f, true, "alto");
+            checkLeft = CheckSpaceUnified(currentHitPoint, Color.blue, surfaceNormal, -portalRight, -1.0f, false, "sinistra");
+            checkRight = CheckSpaceUnified(currentHitPoint, Color.yellow, surfaceNormal, portalRight, 1.0f, false, "destra");
 
             // 2. Determina gli offset necessari
-            float offsetY = DetermineOffset(checkUp, checkDown, "Asse Verticale (Y)");
-            float offsetX = DetermineOffset(checkRight, checkLeft, "Asse Orizzontale (X)");
+            offsetY = DetermineOffset(checkUp, checkDown, "Asse Verticale (Y)");
+            offsetX = DetermineOffset(checkRight, checkLeft, "Asse Orizzontale (X)");
 
-            bool isY_Squeezed = float.IsNaN(offsetY);
-            bool isX_Squeezed = float.IsNaN(offsetX);
+            isY_Squeezed = float.IsNaN(offsetY);
+            isX_Squeezed = float.IsNaN(offsetX);
+            Vector3 offsetThisIteration = Vector3.zero;
+            Vector3 puntoDiPartenza;
+            Vector3 puntoDiPartenzaSu, puntoDiPartenzaGiu, puntoDiPartenzaSinistra, puntoDiPartenzaDestra;
 
             // 3. Analisi dei casi
-            
-            // CASO 1
-            // Entrambi gli assi sono "schiacciati" (o su uno spigolo). Non c'è soluzione.
-            if (isY_Squeezed && isX_Squeezed)
-            {
-                return false;
-            }
 
-            // CASO 2: 
+            // CASO 1: 
             // Nessun asse è schiacciato E entrambi gli offset sono 0.
             // (Nota: !isY_Squeezed implica che offsetY è un numero, o 0 o un offset)
             if (!isY_Squeezed && !isX_Squeezed && offsetX == 0f && offsetY == 0f)
@@ -639,12 +644,57 @@ public class PortalShooting : MonoBehaviour
                 foundStablePosition = true;
                 break; // Esci dal loop, abbiamo trovato la posizione
             }
+            
+            // CASO 2 
+            // // TODO CREDO SIA QUA L'UNICO ERRORE
+            // Entrambi gli assi sono "schiacciati" (o su uno spigolo). Non c'è soluzione.
+            if (isY_Squeezed && isX_Squeezed)
+            {
+                Debug.Log($"--- Iterazione {i + 1} di {MAX_ITERATIONS} -- BOTH SQUEEZED ---");
+                // lancia un raycast in tutte e 4 le direzioni, verso il muro di supporto, a partire dai 4 punti medi dei lati del portaleLanciaRaycastVisivo
+                puntoDiPartenzaSu = currentHitPoint + portalUp * (portalHeight / 2f);
+                puntoDiPartenzaGiu = currentHitPoint - portalUp * (portalHeight / 2f);
+                puntoDiPartenzaSinistra = currentHitPoint - portalRight * (portalWidth / 2f);
+                puntoDiPartenzaDestra = currentHitPoint + portalRight * (portalWidth / 2f);
+                su = LanciaRaycastVisivoConDurataDoppia(puntoDiPartenzaSu, -surfaceNormal, out _, EDGE_CHECK_DISTANCE, hitMask, QueryTriggerInteraction.Collide, Color.magenta);
+                giu = LanciaRaycastVisivoConDurataDoppia(puntoDiPartenzaGiu, -surfaceNormal, out _, EDGE_CHECK_DISTANCE, hitMask, QueryTriggerInteraction.Collide, Color.magenta);
+                sinistra = LanciaRaycastVisivoConDurataDoppia(puntoDiPartenzaSinistra, -surfaceNormal, out _, EDGE_CHECK_DISTANCE, hitMask, QueryTriggerInteraction.Collide, Color.magenta);
+                destra = LanciaRaycastVisivoConDurataDoppia(puntoDiPartenzaDestra, -surfaceNormal, out _, EDGE_CHECK_DISTANCE, hitMask, QueryTriggerInteraction.Collide, Color.magenta);
+
+
+                if (su)
+                {
+                    puntoDiPartenza = puntoDiPartenzaSu + (-surfaceNormal * EDGE_CHECK_DISTANCE);
+                    LanciaRaycastVisivoConDurataDoppia(puntoDiPartenza, portalUp, out RaycastHit hitGiu, EDGE_CHECK_DISTANCE, hitMask, QueryTriggerInteraction.Collide, Color.magenta);
+                    offsetThisIteration += portalUp * hitGiu.distance;
+                    Debug.Log($"Offset modificato di {portalUp * hitGiu.distance} verso l'alto.");
+                }
+                if (giu)
+                {
+                    puntoDiPartenza = puntoDiPartenzaGiu + (-surfaceNormal * EDGE_CHECK_DISTANCE);
+                    LanciaRaycastVisivoConDurataDoppia(puntoDiPartenza, -portalUp, out RaycastHit hitSu, EDGE_CHECK_DISTANCE, hitMask, QueryTriggerInteraction.Collide, Color.magenta);
+                    offsetThisIteration += -portalUp * hitSu.distance;
+                    Debug.Log($"Offset modificato di {-portalUp * hitSu.distance} verso il basso.");
+                }
+                if (sinistra)
+                {
+                    puntoDiPartenza = puntoDiPartenzaSinistra + (-surfaceNormal * EDGE_CHECK_DISTANCE);
+                    LanciaRaycastVisivoConDurataDoppia(puntoDiPartenza, -portalRight, out RaycastHit hitDestra, EDGE_CHECK_DISTANCE, hitMask, QueryTriggerInteraction.Collide, Color.magenta);
+                    offsetThisIteration += -portalRight * hitDestra.distance;
+                    Debug.Log($"Offset modificato di {-portalRight * hitDestra.distance} verso sinistra.");
+                }
+                if (destra)
+                {
+                    puntoDiPartenza = puntoDiPartenzaDestra + (-surfaceNormal * EDGE_CHECK_DISTANCE);
+                    LanciaRaycastVisivoConDurataDoppia(puntoDiPartenza, portalRight, out RaycastHit hitSinistra, EDGE_CHECK_DISTANCE, hitMask, QueryTriggerInteraction.Collide, Color.magenta);
+                    offsetThisIteration += portalRight * hitSinistra.distance;
+                    Debug.Log($"Offset modificato di {portalRight * hitSinistra.distance} verso destra.");
+                }
+            }
+
 
             // CASO 3: 
             // Applichiamo qualsiasi offset VALIDO che abbiamo trovato e continuiamo il loop.
-            
-            Vector3 offsetThisIteration = Vector3.zero;
-
             if (!isY_Squeezed)
             {
                 offsetThisIteration += portalUp * offsetY;
@@ -734,7 +784,6 @@ public class PortalShooting : MonoBehaviour
         return true;
     }
 
-    // Metodo helper per non ripetere la logica del raycast
     private bool CheckSupportPoint(Vector3 origin, Vector3 direction, float distance, Color debugColor)
     {
         if (LanciaRaycastVisivo(origin, direction, out RaycastHit hit, distance, hitMask, QueryTriggerInteraction.Collide, debugColor))
@@ -914,6 +963,23 @@ public class PortalShooting : MonoBehaviour
             float distanzaDebug = haColpito ? infoColpo.distance : (float.IsInfinity(distanza) ? 1000f : distanza);
 
             Debug.DrawRay(origine, direzione.normalized * distanzaDebug, coloreDebug, durataDebugScene);
+        }
+
+
+        return haColpito;
+    }
+
+    // raycast con durata doppia
+        public bool LanciaRaycastVisivoConDurataDoppia(Vector3 origine, Vector3 direzione, out RaycastHit infoColpo, float distanza, LayerMask maschera, QueryTriggerInteraction queryTriggerInteraction, Color coloreRaycast)
+    {
+        bool haColpito = Physics.Raycast(origine, direzione, out infoColpo, distanza, maschera, queryTriggerInteraction);
+
+        if (visualizzaRaycast)
+        {
+            Color coloreDebug = haColpito ? coloreRaycast : new Color(coloreRaycast.r * 0.5f, coloreRaycast.g * 0.5f, coloreRaycast.b * 0.5f, 0.5f);
+            float distanzaDebug = haColpito ? infoColpo.distance : (float.IsInfinity(distanza) ? 1000f : distanza);
+
+            Debug.DrawRay(origine, direzione.normalized * distanzaDebug, coloreDebug, durataDebugScene*2);
         }
 
 
