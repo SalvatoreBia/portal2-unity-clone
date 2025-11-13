@@ -10,7 +10,7 @@ public class FPSInput : MonoBehaviour
     private Rigidbody heldObjRb;
 
     [Header("Physics Parameters")]
-    [SerializeField] private float pickupRange = 5.0f;
+    [SerializeField] private float pickupRange = 2.5f;
     [SerializeField] private float pickupForce = 150.0f;
 
     [Header("Movement Parameters")]
@@ -25,14 +25,15 @@ public class FPSInput : MonoBehaviour
     [SerializeField] private float fallMultiplier = 2.5f;
     [SerializeField] private float lowJumpMultiplier = 2.0f;
 
+    [SerializeField] private LayerMask draggableMask; // <-- AGGIUNGI QUESTA
+
     // ---------- NUOVO: Parametri interazione pulsante ----------
     [Header("Button Interaction")]
     [SerializeField] private float buttonMaxDistance = 2.5f;
     [SerializeField] private LayerMask buttonMask; // opzionale: layer dei soli "Button"
     private ButtonTrigger _currentButton;          // bottone attualmente sotto al mirino
     private bool _buttonHeld;                      // stiamo tenendo premuto il bottone?
-    // Buffer input per E: registriamo down/up/held in Update e processiamo
-    // in LateUpdate dopo che la camera / MouseLook hanno aggiornato la rotazione.
+    
     private bool _eDownBuffered;
     private bool _eHeldBuffered;
     private bool _eUpBuffered;
@@ -200,10 +201,13 @@ public class FPSInput : MonoBehaviour
             if (heldObj == null)
             {
                 Ray ray = new Ray(playerCamera.transform.position, playerCamera.transform.forward);
-                if (Physics.Raycast(ray, out RaycastHit hit, pickupRange))
+
+                // MODIFICA: Usa la LayerMask specifica per il pickup!
+                if (Physics.Raycast(ray, out RaycastHit hit, pickupRange, draggableMask))
                 {
-                    if (hit.transform.gameObject.CompareTag("Draggable"))
-                        PickupObject(hit.transform.gameObject);
+                    // Non c'è più bisogno di controllare il Tag, 
+                    // perché il raycast colpirà SOLO gli oggetti su draggableMask
+                    PickupObject(hit.transform.gameObject);
                 }
             }
             else DropObject();
