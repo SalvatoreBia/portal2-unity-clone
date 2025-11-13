@@ -239,6 +239,10 @@ PrefabInstance:
       propertyPath: m_Name
       value: CompanionCube
       objectReference: {fileID: 0}
+    - target: {fileID: 4366218707897636118, guid: 6a0f3143bf0ff3c418f8399a4141f213, type: 3}
+      propertyPath: m_Layer
+      value: 0
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
@@ -1614,7 +1618,7 @@ MonoBehaviour:
   _portalPrefab: {fileID: 8987598917091189853, guid: 92d56e7b8a5445c99aeff871c6d143b9, type: 3}
   hitMask:
     serializedVersion: 2
-    m_Bits: 55
+    m_Bits: 51
   raysPerSide: 10
   _blueMaterial: {fileID: 2100000, guid: a724ea0681490757e83b4d5606f97289, type: 2}
   _orangeMaterial: {fileID: 2100000, guid: 30832ca5391312da99fce69f184ef99e, type: 2}
