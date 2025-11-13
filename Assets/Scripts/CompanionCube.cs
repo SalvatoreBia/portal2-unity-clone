@@ -2,21 +2,20 @@ using UnityEngine;
 
 public class CompanionCube : MonoBehaviour
 {
-    // Start is called once before the first execution of Update after the MonoBehaviour is created
-    void Start()
-    {
+    private CubeGenerator _gen = null;
 
-    }
-
-    // Update is called once per frame
-    void Update()
-    {
-
-    }
-
-    // This method is called when the object is destroyed
     void OnDestroy()
     {
         Debug.Log("WeightedCube destroyed");
+    }
+
+    public void SetCubeGenerator(CubeGenerator gen)
+    {
+        _gen = gen;
+    }
+
+    public CubeGenerator GetCubeGenerator()
+    {
+        return _gen;
     }
 }
