@@ -130,7 +130,7 @@ PrefabInstance:
     - target: {fileID: 5269858554231773957, guid: 026a6a0d7b4a5c24093c707745eb1e00, type: 3}
       propertyPath: companionCubePrefab
       value: 
-      objectReference: {fileID: 948069315}
+      objectReference: {fileID: 4366218707897636118, guid: 6a0f3143bf0ff3c418f8399a4141f213, type: 3}
     - target: {fileID: 5269858554231773957, guid: 026a6a0d7b4a5c24093c707745eb1e00, type: 3}
       propertyPath: cubeGeneratorPrefab
       value: 
@@ -284,7 +284,7 @@ BoxCollider:
     serializedVersion: 2
     m_Bits: 0
   m_LayerOverridePriority: 0
-  m_IsTrigger: 0
+  m_IsTrigger: 1
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
@@ -680,11 +680,6 @@ BoxCollider:
 Transform:
   m_CorrespondingSourceObject: {fileID: 3907632326021035379, guid: c708c3d0e58ca415db8103170e5c25e3, type: 3}
   m_PrefabInstance: {fileID: 1655944606}
-  m_PrefabAsset: {fileID: 0}
---- !u!1 &948069315 stripped
-GameObject:
-  m_CorrespondingSourceObject: {fileID: 4366218707897636118, guid: 6a0f3143bf0ff3c418f8399a4141f213, type: 3}
-  m_PrefabInstance: {fileID: 24614845}
   m_PrefabAsset: {fileID: 0}
 --- !u!1 &948608440
 GameObject:

@@ -7,18 +7,6 @@ public class CubeGenerator : MonoBehaviour
     // The companionCube prefab to instantiate
     public GameObject companionCubePrefab;
     private CompanionCube companionCube;
-    // Start is called once before the first execution of Update after the MonoBehaviour is created
-    void Start()
-    {
-
-    }
-
-    // Update is called once per frame
-    void Update()
-    {
-
-    }
-
 
     // <summary>
     // Generates a cube instance from the specified prefab at the generator's position and rotation.
@@ -35,7 +23,12 @@ public class CubeGenerator : MonoBehaviour
         GameObject instance = Instantiate(companionCubePrefab, newPosition, transform.rotation);
 
         instance.transform.SetParent(null);
-        // Ottieni il componente CompanionCube dall'istanza generata
         companionCube = instance.GetComponent<CompanionCube>();
+        companionCube.SetCubeGenerator(this);
+    }
+
+    public void UpdateCubeReference(CompanionCube cube)
+    {
+        companionCube = cube;
     }
 }

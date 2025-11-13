@@ -15,7 +15,7 @@ public class PortalTeleport : MonoBehaviour
     private GameObject _player;
     private Vector3 _lastPlayerPosition;
 
-    static private List<(GameObject, GameObject)> _duplicated;
+    static private List<(GameObject, GameObject)> _duplicated = new();
 
     private Vector3 _oldLinearVelocity;
     private Vector3 _oldAngularVelocity;
@@ -30,8 +30,6 @@ public class PortalTeleport : MonoBehaviour
             Debug.LogError("PortalTeleport: Cannot find PortalLogic component in parents!", this);
             enabled = false;
         }
-
-        _duplicated = new List<(GameObject, GameObject)>();
     }
 
     void LateUpdate()
@@ -75,12 +73,16 @@ public class PortalTeleport : MonoBehaviour
         }
         else
         {
+            // se l'oggetto che sta entrando è il duplicato di un altro, allora
+            // non dobbiamo fare niente
             var isAlreadyDup = _duplicated.Find(p => p.Item2 == other.gameObject);
             if (isAlreadyDup != default) return;
 
-            Physics.IgnoreCollision(other.gameObject.GetComponent<Collider>(), GetParentCollider(transform, 2));
-            Physics.IgnoreCollision(other.gameObject.GetComponent<Collider>(), GetParentCollider(_portalLogic.GetOtherPortal().transform, 1));
+            // disattiviamo la collisione col muro dove il portale è piazzato
+            Collider wallCollider = GetParentCollider(_portalLogic.gameObject.transform, 1);
+            Physics.IgnoreCollision(other.gameObject.GetComponent<Collider>(), wallCollider);
 
+            // se il player tiene l'oggetto in mano, la logica in TeleportObject deve cambiare
             GameObject root = GetRootParent(other.gameObject.transform);
             bool isHeld = root.name == "Player";
 
@@ -104,30 +106,22 @@ public class PortalTeleport : MonoBehaviour
         }
     }
 
-    // the telport mechanics changes for plain objects:
-    // while the object is making contact with the portal surface,
-    // we should make a duplicate of the same object
-    // (without collider or rigidbody attached) on the other side,
-    // with exact same position and rotation with respect to the entrance portal
-    // after
     private void TeleportObject(GameObject objectToTeleport, GameObject toPortal, bool isHeld)
     {
-        // add entry to the list of duplicated object
-        // if it dont exist
         var exists = _duplicated.Find(p => p.Item1 == objectToTeleport);
-        var isAlreadyDup = _duplicated.Find(p => p.Item2 == objectToTeleport);
-        if (isAlreadyDup != default) return;
 
         GameObject clone;
+        
+        // creiamo il duplicato se non esiste
         if (exists == default)
         {
             clone = Instantiate(objectToTeleport);
-            clone.name = objectToTeleport.name + "_";
-            Rigidbody cloneRb = clone.GetComponent<Rigidbody>();
-            if (cloneRb != null)
+            if (objectToTeleport.name.EndsWith("_"))
             {
-                // cloneRb.isKinematic = true;
+                objectToTeleport.name = objectToTeleport.name.Remove(objectToTeleport.name.Length - 1);
             }
+            clone.name = objectToTeleport.name + "_";
+
 
             clone.GetComponent<Collider>().enabled = false;
             Collider[] colliders = clone.GetComponentsInChildren<Collider>();
@@ -184,6 +178,19 @@ public class PortalTeleport : MonoBehaviour
 
             if (!isHeld)
             {
+                objectToTeleport.TryGetComponent(out CompanionCube cube);
+                if (cube != null)
+                {
+                    CubeGenerator gen = cube.GetCubeGenerator();
+                    if (gen != null)
+                    {
+                        CompanionCube cloneCube = clone.GetComponent<CompanionCube>();
+                        cloneCube.SetCubeGenerator(gen);
+
+                        gen.UpdateCubeReference(cloneCube);
+                    }
+                }
+
                 Destroy(objectToTeleport);
                 _duplicated.Remove(exists);
             }
@@ -224,8 +231,8 @@ public class PortalTeleport : MonoBehaviour
         Quaternion destFullRotation = dest.transform.rotation;
         Quaternion portalDelta = destFullRotation * Quaternion.AngleAxis(180f, dest.transform.up) * Quaternion.Inverse(srcFullRotation);
 
-    bool forceUpwardExit = cameraTransform != null && ShouldFlipCameraUp(src.transform, dest.transform, cameraWorldRotation);
-    bool forceDownwardExit = !forceUpwardExit && cameraTransform != null && ShouldFlipCameraDown(src.transform, dest.transform, cameraWorldRotation);
+        bool forceUpwardExit = cameraTransform != null && ShouldFlipCameraUp(src.transform, dest.transform, cameraWorldRotation);
+        bool forceDownwardExit = !forceUpwardExit && cameraTransform != null && ShouldFlipCameraDown(src.transform, dest.transform, cameraWorldRotation);
 
         float srcY = src.transform.eulerAngles.y;
         float destY = dest.transform.eulerAngles.y;
