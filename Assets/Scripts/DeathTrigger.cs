@@ -1,6 +1,6 @@
 using UnityEngine;
 
-public class Goo : MonoBehaviour
+public class DeathTrigger : MonoBehaviour
 {
 
     void OnTriggerEnter(Collider other)

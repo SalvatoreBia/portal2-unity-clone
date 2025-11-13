@@ -14,18 +14,18 @@ public class FPSInput : MonoBehaviour
     [SerializeField] private float pickupForce = 150.0f;
 
     [Header("Movement Parameters")]
-    public float speed = 6.0f;
-    [Range(0f, 1f)] public float airControl = 0.6f;
+    public float speed = 5.0f;
+    [Range(0f, 1f)] public float airControl = 0.7f;
 
     [Header("Jump Parameters")]
-    public float jumpForce = 5.0f;
+    public float jumpForce = 4.0f;
     [SerializeField] private float groundCheckDistance = 1.1f;
 
     [Header("Better Jump")]
     [SerializeField] private float fallMultiplier = 2.5f;
-    [SerializeField] private float lowJumpMultiplier = 2.0f;
+    [SerializeField] private float lowJumpMultiplier = 3.0f;
 
-    [SerializeField] private LayerMask draggableMask; // <-- AGGIUNGI QUESTA
+    [SerializeField] private LayerMask draggableMask;
 
     // ---------- NUOVO: Parametri interazione pulsante ----------
     [Header("Button Interaction")]
@@ -269,10 +269,6 @@ public class FPSInput : MonoBehaviour
         {
             _rb.linearVelocity += Vector3.up * Physics.gravity.y * (fallMultiplier - 1f) * Time.fixedDeltaTime;
         }
-        else if (_rb.linearVelocity.y > 0f && !_jumpHeld)
-        {
-            _rb.linearVelocity += Vector3.up * Physics.gravity.y * (lowJumpMultiplier - 1f) * Time.fixedDeltaTime;
-        }
     }
 
     // ===================== PICKUP HELPERS =====================
@@ -347,5 +343,8 @@ public class FPSInput : MonoBehaviour
 
         Vector3 playerPos = new Vector3(0.0f, 1.1f, 0.0f);
         transform.position = playerPos;
+
+        _rb.linearVelocity = Vector3.zero;;
+        _rb.angularVelocity = Vector3.zero;
     }
 }

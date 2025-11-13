@@ -241,7 +241,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 4366218707897636118, guid: 6a0f3143bf0ff3c418f8399a4141f213, type: 3}
       propertyPath: m_Layer
-      value: 0
+      value: 7
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -1493,7 +1493,7 @@ CapsuleCollider:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1425841684}
-  m_Material: {fileID: 0}
+  m_Material: {fileID: 13400000, guid: ba29143efe7475e28831f7ca2ccea4d5, type: 2}
   m_IncludeLayers:
     serializedVersion: 2
     m_Bits: 0
@@ -1629,7 +1629,7 @@ SphereCollider:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1425841684}
-  m_Material: {fileID: 0}
+  m_Material: {fileID: 13400000, guid: ba29143efe7475e28831f7ca2ccea4d5, type: 2}
   m_IncludeLayers:
     serializedVersion: 2
     m_Bits: 0
@@ -1637,7 +1637,7 @@ SphereCollider:
     serializedVersion: 2
     m_Bits: 0
   m_LayerOverridePriority: 0
-  m_IsTrigger: 1
+  m_IsTrigger: 0
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
@@ -1686,12 +1686,15 @@ MonoBehaviour:
   playerCamera: {fileID: 1328935298}
   pickupRange: 5
   pickupForce: 150
-  speed: 6
-  airControl: 0.6
-  jumpForce: 5
+  speed: 5
+  airControl: 0.7
+  jumpForce: 4
   groundCheckDistance: 1.1
   fallMultiplier: 2.5
-  lowJumpMultiplier: 2
+  lowJumpMultiplier: 3
+  draggableMask:
+    serializedVersion: 2
+    m_Bits: 128
   buttonMaxDistance: 2.5
   buttonMask:
     serializedVersion: 2
@@ -1937,6 +1940,63 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: c708c3d0e58ca415db8103170e5c25e3, type: 3}
+--- !u!1001 &1899649573
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 0}
+    m_Modifications:
+    - target: {fileID: 1266295422744600798, guid: 594a06a65ba4119d98f7fd4a00bf3be2, type: 3}
+      propertyPath: m_Name
+      value: ChequeredHorizontal (1)
+      objectReference: {fileID: 0}
+    - target: {fileID: 7488737494702204796, guid: 594a06a65ba4119d98f7fd4a00bf3be2, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7488737494702204796, guid: 594a06a65ba4119d98f7fd4a00bf3be2, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 12.89
+      objectReference: {fileID: 0}
+    - target: {fileID: 7488737494702204796, guid: 594a06a65ba4119d98f7fd4a00bf3be2, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7488737494702204796, guid: 594a06a65ba4119d98f7fd4a00bf3be2, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 7488737494702204796, guid: 594a06a65ba4119d98f7fd4a00bf3be2, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7488737494702204796, guid: 594a06a65ba4119d98f7fd4a00bf3be2, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7488737494702204796, guid: 594a06a65ba4119d98f7fd4a00bf3be2, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7488737494702204796, guid: 594a06a65ba4119d98f7fd4a00bf3be2, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 90
+      objectReference: {fileID: 0}
+    - target: {fileID: 7488737494702204796, guid: 594a06a65ba4119d98f7fd4a00bf3be2, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7488737494702204796, guid: 594a06a65ba4119d98f7fd4a00bf3be2, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: 594a06a65ba4119d98f7fd4a00bf3be2, type: 3}
 --- !u!4 &1931156601 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 3907632326021035379, guid: c708c3d0e58ca415db8103170e5c25e3, type: 3}
@@ -2454,6 +2514,7 @@ SceneRoots:
   - {fileID: 1552055620}
   - {fileID: 1360547853}
   - {fileID: 1593509523}
+  - {fileID: 1899649573}
   - {fileID: 2051105221}
   - {fileID: 24614845}
   - {fileID: 7855380}
