@@ -651,44 +651,83 @@ public class PortalShooting : MonoBehaviour
                 puntoDiPartenzaGiu = currentHitPoint - portalUp * (portalHeight / 2f);
                 puntoDiPartenzaSinistra = currentHitPoint - portalRight * (portalWidth / 2f);
                 puntoDiPartenzaDestra = currentHitPoint + portalRight * (portalWidth / 2f);
+                
                 su = LanciaRaycastVisivoConDurataDoppia(puntoDiPartenzaSu, -surfaceNormal, out _, EDGE_CHECK_DISTANCE, hitMask, QueryTriggerInteraction.Collide, Color.magenta);
                 giu = LanciaRaycastVisivoConDurataDoppia(puntoDiPartenzaGiu, -surfaceNormal, out _, EDGE_CHECK_DISTANCE, hitMask, QueryTriggerInteraction.Collide, Color.magenta);
                 sinistra = LanciaRaycastVisivoConDurataDoppia(puntoDiPartenzaSinistra, -surfaceNormal, out _, EDGE_CHECK_DISTANCE, hitMask, QueryTriggerInteraction.Collide, Color.magenta);
                 destra = LanciaRaycastVisivoConDurataDoppia(puntoDiPartenzaDestra, -surfaceNormal, out _, EDGE_CHECK_DISTANCE, hitMask, QueryTriggerInteraction.Collide, Color.magenta);
 
 
-                /*
-
                 if (su)
                 {
-                    puntoDiPartenza = puntoDiPartenzaSu + (-surfaceNormal * EDGE_CHECK_DISTANCE);
-                    LanciaRaycastVisivoConDurataDoppia(puntoDiPartenza, portalUp, out RaycastHit hitGiu, EDGE_CHECK_DISTANCE, hitMask, QueryTriggerInteraction.Collide, Color.magenta);
-                    offsetThisIteration += portalUp * hitGiu.distance;
-                    Debug.Log($"Offset modificato di {portalUp * hitGiu.distance} verso l'alto.");
+                    Debug.Log("MURO DI SUPPORTO SU - TRUE");
                 }
-                if (giu)
+                else
                 {
-                    puntoDiPartenza = puntoDiPartenzaGiu + (-surfaceNormal * EDGE_CHECK_DISTANCE);
-                    LanciaRaycastVisivoConDurataDoppia(puntoDiPartenza, -portalUp, out RaycastHit hitSu, EDGE_CHECK_DISTANCE, hitMask, QueryTriggerInteraction.Collide, Color.magenta);
-                    offsetThisIteration += -portalUp * hitSu.distance;
-                    Debug.Log($"Offset modificato di {-portalUp * hitSu.distance} verso il basso.");
-                }
-                if (sinistra)
-                {
-                    puntoDiPartenza = puntoDiPartenzaSinistra + (-surfaceNormal * EDGE_CHECK_DISTANCE);
-                    LanciaRaycastVisivoConDurataDoppia(puntoDiPartenza, -portalRight, out RaycastHit hitDestra, EDGE_CHECK_DISTANCE, hitMask, QueryTriggerInteraction.Collide, Color.magenta);
-                    offsetThisIteration += -portalRight * hitDestra.distance;
-                    Debug.Log($"Offset modificato di {-portalRight * hitDestra.distance} verso sinistra.");
-                }
-                if (destra)
-                {
-                    puntoDiPartenza = puntoDiPartenzaDestra + (-surfaceNormal * EDGE_CHECK_DISTANCE);
-                    LanciaRaycastVisivoConDurataDoppia(puntoDiPartenza, portalRight, out RaycastHit hitSinistra, EDGE_CHECK_DISTANCE, hitMask, QueryTriggerInteraction.Collide, Color.magenta);
-                    offsetThisIteration += portalRight * hitSinistra.distance;
-                    Debug.Log($"Offset modificato di {portalRight * hitSinistra.distance} verso destra.");
+                    Debug.Log("MURO DI SUPPORTO SU - FALSE");
                 }
 
-                */
+
+                if (giu)
+                {
+                    Debug.Log("MURO DI SUPPORTO GIU - TRUE");
+                }
+                else
+                {
+                    Debug.Log("MURO DI SUPPORTO GIU - FALSE");
+                }
+
+                if (sinistra)
+                {
+                    Debug.Log("MURO DI SUPPORTO SINISTRA - TRUE");
+                }
+                else
+                {
+                    Debug.Log("MURO DI SUPPORTO SINISTRA - FALSE");
+                }
+
+                if (destra)
+                {
+                    Debug.Log("MURO DI SUPPORTO DESTRA - TRUE");
+                }
+                else
+                {
+                    Debug.Log("MURO DI SUPPORTO DESTRA - FALSE");
+                }
+
+
+
+
+
+                if (!su)
+                {
+                    puntoDiPartenza = puntoDiPartenzaSu + (-surfaceNormal * EDGE_CHECK_DISTANCE);
+                    LanciaRaycastVisivoConDurataDoppia(puntoDiPartenza, -portalUp, out RaycastHit hitGiu, 2.0f, hitMask, QueryTriggerInteraction.Collide, Color.magenta);
+                    offsetThisIteration += portalUp * hitGiu.distance;
+                    Debug.Log($"Offset modificato di {-portalUp * hitGiu.distance} verso l'alto.");
+                }
+                if (!giu)
+                {
+                    puntoDiPartenza = puntoDiPartenzaGiu + (-surfaceNormal * EDGE_CHECK_DISTANCE);
+                    LanciaRaycastVisivoConDurataDoppia(puntoDiPartenza, portalUp, out RaycastHit hitSu, 2.0f, hitMask, QueryTriggerInteraction.Collide, Color.magenta);
+                    offsetThisIteration += -portalUp * hitSu.distance;
+                    Debug.Log($"Offset modificato di {portalUp * hitSu.distance} verso il basso.");
+                }
+                if (!sinistra)
+                {
+                    puntoDiPartenza = puntoDiPartenzaSinistra + (-surfaceNormal * EDGE_CHECK_DISTANCE);
+                    LanciaRaycastVisivoConDurataDoppia(puntoDiPartenza, portalRight, out RaycastHit hitDestra, 2.0f, hitMask, QueryTriggerInteraction.Collide, Color.magenta);
+                    offsetThisIteration += -portalRight * hitDestra.distance;
+                    Debug.Log($"Offset modificato di {portalRight * hitDestra.distance} verso sinistra.");
+                }
+                if (!destra)
+                {
+                    puntoDiPartenza = puntoDiPartenzaDestra + (-surfaceNormal * EDGE_CHECK_DISTANCE);
+                    LanciaRaycastVisivoConDurataDoppia(puntoDiPartenza, -portalRight, out RaycastHit hitSinistra, 2.0f, hitMask, QueryTriggerInteraction.Collide, Color.magenta);
+                    offsetThisIteration += portalRight * hitSinistra.distance;
+                    Debug.Log($"Offset modificato di {-portalRight * hitSinistra.distance} verso destra.");
+                }
+
 
 
             }
