@@ -605,14 +605,13 @@ public class PortalShooting : MonoBehaviour
 
         PlacementResult checkDown, checkUp, checkLeft, checkRight;
 
-        // 2. Determina gli offset necessari
         float offsetY, offsetX;
         bool isY_Squeezed, isX_Squeezed;
 
 
         for (int i = 0; i < MAX_ITERATIONS; i++)
         {
-            Debug.Log($"--- Iterazione {i + 1} di {MAX_ITERATIONS} ---");
+            // Debug.Log($"--- Iterazione {i + 1} di {MAX_ITERATIONS} ---");
             // 1. Esegui i controlli dalla posizione ATTUALE
             checkDown = CheckSpaceUnified(currentHitPoint, Color.red, surfaceNormal, -portalUp, -1.0f, true, "basso");
             checkUp = CheckSpaceUnified(currentHitPoint, Color.green, surfaceNormal, portalUp, 1.0f, true, "alto");
@@ -632,109 +631,69 @@ public class PortalShooting : MonoBehaviour
             // 3. Analisi dei casi
 
             // CASO 1: 
-            // Nessun asse è schiacciato E entrambi gli offset sono 0.
-            // (Nota: !isY_Squeezed implica che offsetY è un numero, o 0 o un offset)
+            // Posizione stabile trovata (spazio libero o già corretto in iterazioni prec.)
             if (!isY_Squeezed && !isX_Squeezed && offsetX == 0f && offsetY == 0f)
             {
                 foundStablePosition = true;
                 break; // Esci dal loop, abbiamo trovato la posizione
             }
             
-            // CASO 2 
-            // // TODO CREDO SIA QUA L'UNICO ERRORE
-            // Entrambi gli assi sono "schiacciati" (o su uno spigolo). Non c'è soluzione.
+            // CASO 2: SPIGOLO
+            // Entrambi gli assi sono "schiacciati". Usiamo la logica del tuo script 1.
             if (isY_Squeezed && isX_Squeezed)
             {
-                Debug.Log($"--- Iterazione {i + 1} di {MAX_ITERATIONS} -- BOTH SQUEEZED ---");
-                // lancia un raycast in tutte e 4 le direzioni, verso il muro di supporto, a partire dai 4 punti medi dei lati del portaleLanciaRaycastVisivo
+                Debug.Log($"--- Iterazione {i + 1} di {MAX_ITERATIONS} -- BOTH SQUEEZED (Corner Snap) ---");
+                
+                // *** INIZIO BLOCCO DA SCRIPT 1 (FUNZIONANTE PER ANGOLI) ***
                 puntoDiPartenzaSu = currentHitPoint + portalUp * (portalHeight / 2f);
                 puntoDiPartenzaGiu = currentHitPoint - portalUp * (portalHeight / 2f);
                 puntoDiPartenzaSinistra = currentHitPoint - portalRight * (portalWidth / 2f);
                 puntoDiPartenzaDestra = currentHitPoint + portalRight * (portalWidth / 2f);
                 
-                su = LanciaRaycastVisivoConDurataDoppia(puntoDiPartenzaSu, -surfaceNormal, out _, EDGE_CHECK_DISTANCE, hitMask, QueryTriggerInteraction.Collide, Color.magenta);
-                giu = LanciaRaycastVisivoConDurataDoppia(puntoDiPartenzaGiu, -surfaceNormal, out _, EDGE_CHECK_DISTANCE, hitMask, QueryTriggerInteraction.Collide, Color.magenta);
-                sinistra = LanciaRaycastVisivoConDurataDoppia(puntoDiPartenzaSinistra, -surfaceNormal, out _, EDGE_CHECK_DISTANCE, hitMask, QueryTriggerInteraction.Collide, Color.magenta);
-                destra = LanciaRaycastVisivoConDurataDoppia(puntoDiPartenzaDestra, -surfaceNormal, out _, EDGE_CHECK_DISTANCE, hitMask, QueryTriggerInteraction.Collide, Color.magenta);
-
-
-                if (su)
-                {
-                    Debug.Log("MURO DI SUPPORTO SU - TRUE");
-                }
-                else
-                {
-                    Debug.Log("MURO DI SUPPORTO SU - FALSE");
-                }
-
-
-                if (giu)
-                {
-                    Debug.Log("MURO DI SUPPORTO GIU - TRUE");
-                }
-                else
-                {
-                    Debug.Log("MURO DI SUPPORTO GIU - FALSE");
-                }
-
-                if (sinistra)
-                {
-                    Debug.Log("MURO DI SUPPORTO SINISTRA - TRUE");
-                }
-                else
-                {
-                    Debug.Log("MURO DI SUPPORTO SINISTRA - FALSE");
-                }
-
-                if (destra)
-                {
-                    Debug.Log("MURO DI SUPPORTO DESTRA - TRUE");
-                }
-                else
-                {
-                    Debug.Log("MURO DI SUPPORTO DESTRA - FALSE");
-                }
-
-
-
+                su = LanciaRaycastVisivoConDurataDoppia(puntoDiPartenzaSu, -surfaceNormal, out _, 0.5f, hitMask, QueryTriggerInteraction.Collide, Color.magenta);
+                giu = LanciaRaycastVisivoConDurataDoppia(puntoDiPartenzaGiu, -surfaceNormal, out _, 0.5f, hitMask, QueryTriggerInteraction.Collide, Color.magenta);
+                sinistra = LanciaRaycastVisivoConDurataDoppia(puntoDiPartenzaSinistra, -surfaceNormal, out _, 0.5f, hitMask, QueryTriggerInteraction.Collide, Color.magenta);
+                destra = LanciaRaycastVisivoConDurataDoppia(puntoDiPartenzaDestra, -surfaceNormal, out _, 0.5f, hitMask, QueryTriggerInteraction.Collide, Color.magenta);
 
 
                 if (!su)
                 {
                     puntoDiPartenza = puntoDiPartenzaSu + (-surfaceNormal * EDGE_CHECK_DISTANCE);
                     LanciaRaycastVisivoConDurataDoppia(puntoDiPartenza, -portalUp, out RaycastHit hitGiu, 2.0f, hitMask, QueryTriggerInteraction.Collide, Color.magenta);
-                    offsetThisIteration += portalUp * hitGiu.distance;
+                    offsetThisIteration += -portalUp * hitGiu.distance; // <-- Segno corretto (dal tuo codice 1)
                     Debug.Log($"Offset modificato di {-portalUp * hitGiu.distance} verso l'alto.");
                 }
                 if (!giu)
                 {
                     puntoDiPartenza = puntoDiPartenzaGiu + (-surfaceNormal * EDGE_CHECK_DISTANCE);
                     LanciaRaycastVisivoConDurataDoppia(puntoDiPartenza, portalUp, out RaycastHit hitSu, 2.0f, hitMask, QueryTriggerInteraction.Collide, Color.magenta);
-                    offsetThisIteration += -portalUp * hitSu.distance;
+                    offsetThisIteration += portalUp * hitSu.distance; // <-- Segno corretto (dal tuo codice 1)
                     Debug.Log($"Offset modificato di {portalUp * hitSu.distance} verso il basso.");
                 }
                 if (!sinistra)
                 {
                     puntoDiPartenza = puntoDiPartenzaSinistra + (-surfaceNormal * EDGE_CHECK_DISTANCE);
                     LanciaRaycastVisivoConDurataDoppia(puntoDiPartenza, portalRight, out RaycastHit hitDestra, 2.0f, hitMask, QueryTriggerInteraction.Collide, Color.magenta);
-                    offsetThisIteration += -portalRight * hitDestra.distance;
+                    offsetThisIteration += portalRight * hitDestra.distance; // <-- Segno corretto (dal tuo codice 1)
                     Debug.Log($"Offset modificato di {portalRight * hitDestra.distance} verso sinistra.");
                 }
                 if (!destra)
                 {
                     puntoDiPartenza = puntoDiPartenzaDestra + (-surfaceNormal * EDGE_CHECK_DISTANCE);
                     LanciaRaycastVisivoConDurataDoppia(puntoDiPartenza, -portalRight, out RaycastHit hitSinistra, 2.0f, hitMask, QueryTriggerInteraction.Collide, Color.magenta);
-                    offsetThisIteration += portalRight * hitSinistra.distance;
+                    offsetThisIteration += -portalRight * hitSinistra.distance; // <-- Segno corretto (dal tuo codice 1)
                     Debug.Log($"Offset modificato di {-portalRight * hitSinistra.distance} verso destra.");
                 }
+                // *** FINE BLOCCO DA SCRIPT 1 ***
 
-
-
+                // Applichiamo lo snap all'angolo e interrompiamo il ciclo.
+                currentHitPoint += offsetThisIteration;
+                foundStablePosition = true;
+                break; 
             }
 
-
-            // CASO 3: 
-            // Applichiamo qualsiasi offset VALIDO che abbiamo trovato e continuiamo il loop.
+            // CASO 3: SCORRIMENTO NORMALE (NON angolo)
+            // Applichiamo qualsiasi offset VALIDO e continuiamo il loop.
             if (!isY_Squeezed)
             {
                 offsetThisIteration += portalUp * offsetY;
@@ -745,19 +704,19 @@ public class PortalShooting : MonoBehaviour
                 offsetThisIteration += portalRight * offsetX;
             }
             
-            // Se entrambi erano validi ma != 0, li applichiamo entrambi
-            // Se solo uno era valido, applichiamo solo quello
+            // Applica l'offset di scorrimento e preparati per la prossima iterazione
             currentHitPoint += offsetThisIteration;
             
-        }
+        } // Fine del loop for
         
-        // Se siamo usciti dal loop perché 'foundStablePosition' è true,
-        // dobbiamo fare l'ultimo rigoroso controllo di supporto.
+        // Controllo finale
         if (foundStablePosition)
         {
             correctedHitPoint = currentHitPoint;
+            // Eseguiamo un ultimo controllo di supporto completo sulla posizione finale
             if (!IsPortalFullySupported(correctedHitPoint, surfaceNormal, portalUp, portalRight))
             {
+                Debug.LogWarning("Posizione stabile trovata MA fallito il controllo IsPortalFullySupported.");
                 return false;
             }
             
@@ -765,6 +724,7 @@ public class PortalShooting : MonoBehaviour
         }
         else
         {
+            Debug.LogWarning("Impossibile trovare una posizione stabile dopo le iterazioni.");
             return false;
         }
     }
