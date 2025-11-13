@@ -1139,7 +1139,7 @@ GameObject:
   - component: {fileID: 1328935296}
   - component: {fileID: 1328935299}
   - component: {fileID: 1328935300}
-  m_Layer: 0
+  m_Layer: 7
   m_Name: PlayerCamera
   m_TagString: MainCamera
   m_Icon: {fileID: 0}
@@ -1280,8 +1280,8 @@ MonoBehaviour:
   axes: 2
   sensHor: 9
   sensVer: 9
-  minVert: -85
-  maxVert: 85
+  minVert: -90
+  maxVert: 90
 --- !u!114 &1328935300
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1479,7 +1479,7 @@ GameObject:
   - component: {fileID: 1425841693}
   - component: {fileID: 1425841695}
   - component: {fileID: 1425841696}
-  m_Layer: 0
+  m_Layer: 7
   m_Name: Player
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -1596,8 +1596,8 @@ MonoBehaviour:
   axes: 1
   sensHor: 9
   sensVer: 9
-  minVert: -45
-  maxVert: 45
+  minVert: -90
+  maxVert: 90
 --- !u!114 &1425841692
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -2119,7 +2119,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 2100344077}
-  m_Layer: 0
+  m_Layer: 7
   m_Name: HoldPoint
   m_TagString: Untagged
   m_Icon: {fileID: 0}
