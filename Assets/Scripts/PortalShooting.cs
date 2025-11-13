@@ -126,7 +126,6 @@ public class PortalShooting : MonoBehaviour
         orangeLogic.EnablePortal(true);
     }
 
-
     private void CheckPortalPlacementAtCrosshair()
     {
         Vector3 point = new Vector3(_camera.pixelWidth * 0.5f, _camera.pixelHeight * 0.5f, 0);
@@ -386,7 +385,6 @@ public class PortalShooting : MonoBehaviour
         return (true, snappedPosition);
     }
 
-
     private bool ResolveOverlap(Vector3 surfaceNormal, Vector3 portalUp, Vector3 portalRight, Quaternion newRot, GameObject existingPortal, ref Vector3 proposedPos)
     {
         if (existingPortal == null) return false;
@@ -467,7 +465,6 @@ public class PortalShooting : MonoBehaviour
 
         return false;
     }
-
 
     private bool CheckPortalOverlap(Vector3 newPosition, Quaternion newRotation, GameObject existingPortal)
     {
@@ -568,7 +565,6 @@ public class PortalShooting : MonoBehaviour
         return (Mathf.Abs(localY) <= halfHeight && Mathf.Abs(localX) <= halfWidth);
     }
 
-
     private float DetermineOffset(PlacementResult checkPos, PlacementResult checkNeg, string axisName = "")
     {
         // Caso 1: Spazio libero da entrambi i lati → nessuno snapping necessario
@@ -596,7 +592,6 @@ public class PortalShooting : MonoBehaviour
         Debug.LogWarning($"[{axisName}] Ostacoli rilevati da ENTRAMBI i lati - Piazzamento NON possibile!");
         return float.NaN;
     }
-
 
     private bool TryFitPortalOnSurface(
     Vector3 hitPoint, Vector3 surfaceNormal, 
@@ -662,6 +657,8 @@ public class PortalShooting : MonoBehaviour
                 destra = LanciaRaycastVisivoConDurataDoppia(puntoDiPartenzaDestra, -surfaceNormal, out _, EDGE_CHECK_DISTANCE, hitMask, QueryTriggerInteraction.Collide, Color.magenta);
 
 
+                /*
+
                 if (su)
                 {
                     puntoDiPartenza = puntoDiPartenzaSu + (-surfaceNormal * EDGE_CHECK_DISTANCE);
@@ -690,6 +687,10 @@ public class PortalShooting : MonoBehaviour
                     offsetThisIteration += portalRight * hitSinistra.distance;
                     Debug.Log($"Offset modificato di {portalRight * hitSinistra.distance} verso destra.");
                 }
+
+                */
+
+
             }
 
 
@@ -970,7 +971,7 @@ public class PortalShooting : MonoBehaviour
     }
 
     // raycast con durata doppia
-        public bool LanciaRaycastVisivoConDurataDoppia(Vector3 origine, Vector3 direzione, out RaycastHit infoColpo, float distanza, LayerMask maschera, QueryTriggerInteraction queryTriggerInteraction, Color coloreRaycast)
+    public bool LanciaRaycastVisivoConDurataDoppia(Vector3 origine, Vector3 direzione, out RaycastHit infoColpo, float distanza, LayerMask maschera, QueryTriggerInteraction queryTriggerInteraction, Color coloreRaycast)
     {
         bool haColpito = Physics.Raycast(origine, direzione, out infoColpo, distanza, maschera, queryTriggerInteraction);
 
