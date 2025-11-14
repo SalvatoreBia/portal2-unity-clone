@@ -1617,6 +1617,7 @@ MonoBehaviour:
   raysPerSide: 10
   _blueMaterial: {fileID: 2100000, guid: a724ea0681490757e83b4d5606f97289, type: 2}
   _orangeMaterial: {fileID: 2100000, guid: 30832ca5391312da99fce69f184ef99e, type: 2}
+  rotationSnapAngle: 15
   visualizzaRaycast: 1
   durataDebugScene: 1
   portalFrameThicknessX: 0
@@ -1691,7 +1692,6 @@ MonoBehaviour:
   jumpForce: 4
   groundCheckDistance: 1.1
   fallMultiplier: 2.5
-  lowJumpMultiplier: 3
   draggableMask:
     serializedVersion: 2
     m_Bits: 128
@@ -2192,6 +2192,10 @@ PrefabInstance:
     - target: {fileID: 2332891431401536553, guid: d69caba2f55c1c5ff906e579844f3ef6, type: 3}
       propertyPath: m_Name
       value: Radio
+      objectReference: {fileID: 0}
+    - target: {fileID: 2332891431401536553, guid: d69caba2f55c1c5ff906e579844f3ef6, type: 3}
+      propertyPath: m_Layer
+      value: 7
       objectReference: {fileID: 0}
     - target: {fileID: 7951339279682196119, guid: d69caba2f55c1c5ff906e579844f3ef6, type: 3}
       propertyPath: MaxDistance

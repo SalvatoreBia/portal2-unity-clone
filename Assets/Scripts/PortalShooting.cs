@@ -31,8 +31,14 @@ public class PortalShooting : MonoBehaviour
     [SerializeField] private LayerMask hitMask = ~0;
     [SerializeField, Range(5, 20)] private int raysPerSide = 10;
 
-    [SerializeField] private Material _blueMaterial;
-    [SerializeField] private Material _orangeMaterial;
+    [SerializeField] 
+    private Material _blueMaterial;
+    [SerializeField] 
+    private Material _orangeMaterial;
+
+
+    [SerializeField, Range(1f, 90f)] 
+    private float rotationSnapAngle = 15f;
 
     [Header("Debug")]
     [Tooltip("Mostra il raycast di piazzamento nella Scene View")]
@@ -177,11 +183,32 @@ public class PortalShooting : MonoBehaviour
         }
         else
         {
-            portalUp = Vector3.ProjectOnPlane(this.transform.forward, hitSurfaceNormal).normalized;
-            if (portalUp.sqrMagnitude < 1e-4f)
+            // 1. Ottieni la direzione "su" desiderata dal player (come prima)
+            Vector3 playerProjectedUp = Vector3.ProjectOnPlane(this.transform.forward, hitSurfaceNormal).normalized;
+            if (playerProjectedUp.sqrMagnitude < 1e-4f)
             {
-                portalUp = Vector3.ProjectOnPlane(this.transform.up, hitSurfaceNormal).normalized;
+                playerProjectedUp = Vector3.ProjectOnPlane(this.transform.up, hitSurfaceNormal).normalized;
             }
+
+            // 2. Ottieni una direzione "su" di riferimento stabile (es. Z del mondo)
+            Vector3 referenceUp = Vector3.ProjectOnPlane(Vector3.forward, hitSurfaceNormal).normalized;
+            if (referenceUp.sqrMagnitude < 1e-4f)
+            {
+                // Fallback se Vector3.forward è parallelo alla normale 
+                referenceUp = Vector3.ProjectOnPlane(Vector3.right, hitSurfaceNormal).normalized;
+            }
+
+            // 3. Calcola l'angolo tra il riferimento e la visuale del player
+            // Usiamo SignedAngle per sapere se ruotare a destra o sinistra. L'asse è la normale della superficie.
+            float angle = Vector3.SignedAngle(referenceUp, playerProjectedUp, hitSurfaceNormal);
+
+            // 4. "Snappa" l'angolo all'incremento desiderato (usa la nuova variabile)
+            float snappedAngle = Mathf.Round(angle / rotationSnapAngle) * rotationSnapAngle;
+
+            // 5. Calcola il nuovo vettore portalUp ruotando il riferimento dell'angolo snappato
+            portalUp = Quaternion.AngleAxis(snappedAngle, hitSurfaceNormal) * referenceUp;
+            
+            // 6. Calcola portalRight come prima
             portalRight = Vector3.Cross(hitSurfaceNormal, portalUp).normalized;
         }
 
@@ -687,7 +714,7 @@ public class PortalShooting : MonoBehaviour
                 // *** FINE BLOCCO DA SCRIPT 1 ***
 
                 // Applichiamo lo snap all'angolo e interrompiamo il ciclo.
-                currentHitPoint += offsetThisIteration;
+                currentHitPoint += offsetThisIteration*1.001f;
                 foundStablePosition = true;
                 break; 
             }

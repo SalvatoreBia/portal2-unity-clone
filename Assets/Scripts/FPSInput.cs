@@ -23,7 +23,6 @@ public class FPSInput : MonoBehaviour
 
     [Header("Better Jump")]
     [SerializeField] private float fallMultiplier = 2.5f;
-    [SerializeField] private float lowJumpMultiplier = 3.0f;
 
     [SerializeField] private LayerMask draggableMask;
 
