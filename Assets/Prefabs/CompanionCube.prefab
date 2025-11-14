@@ -69,6 +69,10 @@ PrefabInstance:
       value: CompanionCube
       objectReference: {fileID: 0}
     - target: {fileID: 919132149155446097, guid: 4dbc5ec90dc5f7c4ab24d9acc2d0dfb0, type: 3}
+      propertyPath: m_Layer
+      value: 7
+      objectReference: {fileID: 0}
+    - target: {fileID: 919132149155446097, guid: 4dbc5ec90dc5f7c4ab24d9acc2d0dfb0, type: 3}
       propertyPath: m_TagString
       value: Draggable
       objectReference: {fileID: 0}

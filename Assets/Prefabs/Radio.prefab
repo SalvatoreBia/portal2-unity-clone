@@ -13,6 +13,10 @@ PrefabInstance:
       value: Radio
       objectReference: {fileID: 0}
     - target: {fileID: 100000, guid: ba4536a3cfd05624eb9fd23013674f4b, type: 3}
+      propertyPath: m_Layer
+      value: 7
+      objectReference: {fileID: 0}
+    - target: {fileID: 100000, guid: ba4536a3cfd05624eb9fd23013674f4b, type: 3}
       propertyPath: m_TagString
       value: Draggable
       objectReference: {fileID: 0}
