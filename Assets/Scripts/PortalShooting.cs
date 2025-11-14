@@ -213,7 +213,7 @@ public class PortalShooting : MonoBehaviour
         }
 
         // Primo tentativo di piazzamento nel punto mirato
-        if (!TryFitPortalOnSurface(hit.point, hitSurfaceNormal, portalUp, portalRight, ref correctedHitPoint))
+        if (!TryFitPortalOnSurface(hit.point, hitSurfaceNormal, portalUp, portalRight, ref correctedHitPoint, hit.transform))
         {
             return;
         }
@@ -226,7 +226,7 @@ public class PortalShooting : MonoBehaviour
 
         if (CheckPortalOverlap(finalPos, rotation, otherPortal))
         {
-            if (ResolveOverlap(hitSurfaceNormal, portalUp, portalRight, rotation, otherPortal, ref finalPos))
+            if (ResolveOverlap(hitSurfaceNormal, portalUp, portalRight, rotation, otherPortal, ref finalPos, hit.transform))
             {
                 
             }
@@ -243,7 +243,8 @@ public class PortalShooting : MonoBehaviour
         private PlacementResult CheckSpaceUnified(
         Vector3 origin, Color raycastColor,
         Vector3 surfaceNormal, Vector3 checkDirection,
-        float directionSign, bool isVerticalAxis, string sideName = "")
+        float directionSign, bool isVerticalAxis, 
+        Transform originalSurface, string sideName = "")
     {
         // 1. Determina le dimensioni in base all'asse che stiamo controllando
         float checkDimension = isVerticalAxis ? portalHeight : portalWidth;
@@ -290,7 +291,12 @@ public class PortalShooting : MonoBehaviour
             {
                 // se non ha hittato nulla nelle varie direzioni allora lancia un nuovo raycast verso il muro di supporto 
                 Vector3 edgePoint = rayOrigin + (checkDirection * checkDistance);
-                if (!LanciaRaycastVisivo(edgePoint, vectorTowardsSurface, out RaycastHit edgeHit, EDGE_CHECK_DISTANCE, hitMask, QueryTriggerInteraction.Collide, raycastColor))
+
+                bool hitSupport = LanciaRaycastVisivo(edgePoint, vectorTowardsSurface, out RaycastHit edgeHit, EDGE_CHECK_DISTANCE, hitMask, QueryTriggerInteraction.Collide, raycastColor);
+
+                // CONDIZIONE MODIFICATA:
+                // Il muro manca SE (non colpisce nulla) OPPURE (colpisce un transform DIVERSO dall'originale)
+                if (!hitSupport || edgeHit.transform != originalSurface)
                 {
                     hasWall = false;
                     Vector3 checkDistanceFromBorder = edgePoint + (vectorTowardsSurface * EDGE_CHECK_DISTANCE);
@@ -412,7 +418,7 @@ public class PortalShooting : MonoBehaviour
         return (true, snappedPosition);
     }
 
-    private bool ResolveOverlap(Vector3 surfaceNormal, Vector3 portalUp, Vector3 portalRight, Quaternion newRot, GameObject existingPortal, ref Vector3 proposedPos)
+    private bool ResolveOverlap(Vector3 surfaceNormal, Vector3 portalUp, Vector3 portalRight, Quaternion newRot, GameObject existingPortal, ref Vector3 proposedPos, Transform originalSurface)
     {
         if (existingPortal == null) return false;
 
@@ -463,7 +469,7 @@ public class PortalShooting : MonoBehaviour
                  return false;
             }
 
-            if (TryFitPortalOnSurface(testHitPoint, surfaceNormal, portalUp, portalRight, ref testHitPoint))
+            if (TryFitPortalOnSurface(testHitPoint, surfaceNormal, portalUp, portalRight, ref testHitPoint, originalSurface))
             {
                 fittedPos = testHitPoint + (surfaceNormal * surfaceOffset);
                 // Dopo il fit, dobbiamo assicurarci di non essere rientrati nel portale originale!
@@ -623,7 +629,7 @@ public class PortalShooting : MonoBehaviour
     private bool TryFitPortalOnSurface(
     Vector3 hitPoint, Vector3 surfaceNormal, 
     Vector3 portalUp, Vector3 portalRight, 
-    ref Vector3 correctedHitPoint)
+    ref Vector3 correctedHitPoint, Transform originalSurface)
     {
         Vector3 currentHitPoint = hitPoint;
         const int MAX_ITERATIONS = 3;
@@ -640,10 +646,10 @@ public class PortalShooting : MonoBehaviour
         {
             // Debug.Log($"--- Iterazione {i + 1} di {MAX_ITERATIONS} ---");
             // 1. Esegui i controlli dalla posizione ATTUALE
-            checkDown = CheckSpaceUnified(currentHitPoint, Color.red, surfaceNormal, -portalUp, -1.0f, true, "basso");
-            checkUp = CheckSpaceUnified(currentHitPoint, Color.green, surfaceNormal, portalUp, 1.0f, true, "alto");
-            checkLeft = CheckSpaceUnified(currentHitPoint, Color.blue, surfaceNormal, -portalRight, -1.0f, false, "sinistra");
-            checkRight = CheckSpaceUnified(currentHitPoint, Color.yellow, surfaceNormal, portalRight, 1.0f, false, "destra");
+            checkDown = CheckSpaceUnified(currentHitPoint, Color.red, surfaceNormal, -portalUp, -1.0f, true, originalSurface, "basso");
+            checkUp = CheckSpaceUnified(currentHitPoint, Color.green, surfaceNormal, portalUp, 1.0f, true, originalSurface, "alto");
+            checkLeft = CheckSpaceUnified(currentHitPoint, Color.blue, surfaceNormal, -portalRight, -1.0f, false, originalSurface, "sinistra");
+            checkRight = CheckSpaceUnified(currentHitPoint, Color.yellow, surfaceNormal, portalRight, 1.0f, false, originalSurface, "destra");
 
             // 2. Determina gli offset necessari
             offsetY = DetermineOffset(checkUp, checkDown, "Asse Verticale (Y)");
