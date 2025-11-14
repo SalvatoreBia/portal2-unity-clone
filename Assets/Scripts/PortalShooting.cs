@@ -312,10 +312,7 @@ public class PortalShooting : MonoBehaviour
         // se non ha hittato nessun ostacolo
         if (!hasObstacle && hasWall)
         {
-            Debug.Log($"[{sideName}] ESCE DA QUA.");
             return new PlacementResult(true, 0f);
-            //
-            //return new PlacementResult(false, 0f); 
         }
 
 
@@ -324,12 +321,10 @@ public class PortalShooting : MonoBehaviour
         // Se directionSign è -1 (stiamo controllando DOWN/LEFT), dobbiamo spostarci in direzione positiva.
         if (hasObstacle)
         {
-            Debug.Log($"[{sideName}] HA TROVATO UN OSTACOLO.");
             requiredOffset = (checkDistance - minObstacleDistance) * -directionSign;
         }
         if (!hasWall)
         {
-            Debug.Log($"[{sideName}] NON C'È UN MURO DI SUPPORTO.");
             requiredOffset = maxObstacleDistance * -directionSign;
         }
 
@@ -603,26 +598,22 @@ public class PortalShooting : MonoBehaviour
         // Caso 1: Spazio libero da entrambi i lati → nessuno snapping necessario
         if (checkPos.Success && checkNeg.Success)
         {
-            Debug.Log($"[{axisName}] Spazio libero da entrambi i lati - Offset: 0");
             return 0f;
         }
         
         // Caso 2: Ostacolo solo in direzione positiva → snap in direzione negativa
         if (!checkPos.Success && checkNeg.Success)
         {
-            Debug.Log($"[{axisName}] Ostacolo rilevato in direzione positiva - Snapping con offset: {checkPos.CorrectionOffset}");
             return checkPos.CorrectionOffset;
         }
         
         // Caso 3: Ostacolo solo in direzione negativa → snap in direzione positiva
         if (checkPos.Success && !checkNeg.Success)
         {
-            Debug.Log($"[{axisName}] Ostacolo rilevato in direzione negativa - Snapping con offset: {checkNeg.CorrectionOffset}");
             return checkNeg.CorrectionOffset;
         }
         
         // Caso 4: Ostacoli da ENTRAMBI i lati → piazzamento impossibile
-        Debug.LogWarning($"[{axisName}] Ostacoli rilevati da ENTRAMBI i lati - Piazzamento NON possibile!");
         return float.NaN;
     }
 
@@ -644,7 +635,6 @@ public class PortalShooting : MonoBehaviour
 
         for (int i = 0; i < MAX_ITERATIONS; i++)
         {
-            // Debug.Log($"--- Iterazione {i + 1} di {MAX_ITERATIONS} ---");
             // 1. Esegui i controlli dalla posizione ATTUALE
             checkDown = CheckSpaceUnified(currentHitPoint, Color.red, surfaceNormal, -portalUp, -1.0f, true, originalSurface, "basso");
             checkUp = CheckSpaceUnified(currentHitPoint, Color.green, surfaceNormal, portalUp, 1.0f, true, originalSurface, "alto");
@@ -674,10 +664,7 @@ public class PortalShooting : MonoBehaviour
             // CASO 2: SPIGOLO
             // Entrambi gli assi sono "schiacciati". Usiamo la logica del tuo script 1.
             if (isY_Squeezed && isX_Squeezed)
-            {
-                Debug.Log($"--- Iterazione {i + 1} di {MAX_ITERATIONS} -- BOTH SQUEEZED (Corner Snap) ---");
-                
-                // *** INIZIO BLOCCO DA SCRIPT 1 (FUNZIONANTE PER ANGOLI) ***
+            {                
                 puntoDiPartenzaSu = currentHitPoint + portalUp * (portalHeight / 2f);
                 puntoDiPartenzaGiu = currentHitPoint - portalUp * (portalHeight / 2f);
                 puntoDiPartenzaSinistra = currentHitPoint - portalRight * (portalWidth / 2f);
@@ -693,31 +680,26 @@ public class PortalShooting : MonoBehaviour
                 {
                     puntoDiPartenza = puntoDiPartenzaSu + (-surfaceNormal * EDGE_CHECK_DISTANCE);
                     LanciaRaycastVisivoConDurataDoppia(puntoDiPartenza, -portalUp, out RaycastHit hitGiu, 2.0f, hitMask, QueryTriggerInteraction.Collide, Color.magenta);
-                    offsetThisIteration += -portalUp * hitGiu.distance; // <-- Segno corretto (dal tuo codice 1)
-                    Debug.Log($"Offset modificato di {-portalUp * hitGiu.distance} verso l'alto.");
+                    offsetThisIteration += -portalUp * hitGiu.distance;
                 }
                 if (!giu)
                 {
                     puntoDiPartenza = puntoDiPartenzaGiu + (-surfaceNormal * EDGE_CHECK_DISTANCE);
                     LanciaRaycastVisivoConDurataDoppia(puntoDiPartenza, portalUp, out RaycastHit hitSu, 2.0f, hitMask, QueryTriggerInteraction.Collide, Color.magenta);
-                    offsetThisIteration += portalUp * hitSu.distance; // <-- Segno corretto (dal tuo codice 1)
-                    Debug.Log($"Offset modificato di {portalUp * hitSu.distance} verso il basso.");
+                    offsetThisIteration += portalUp * hitSu.distance;
                 }
                 if (!sinistra)
                 {
                     puntoDiPartenza = puntoDiPartenzaSinistra + (-surfaceNormal * EDGE_CHECK_DISTANCE);
                     LanciaRaycastVisivoConDurataDoppia(puntoDiPartenza, portalRight, out RaycastHit hitDestra, 2.0f, hitMask, QueryTriggerInteraction.Collide, Color.magenta);
-                    offsetThisIteration += portalRight * hitDestra.distance; // <-- Segno corretto (dal tuo codice 1)
-                    Debug.Log($"Offset modificato di {portalRight * hitDestra.distance} verso sinistra.");
+                    offsetThisIteration += portalRight * hitDestra.distance;
                 }
                 if (!destra)
                 {
                     puntoDiPartenza = puntoDiPartenzaDestra + (-surfaceNormal * EDGE_CHECK_DISTANCE);
                     LanciaRaycastVisivoConDurataDoppia(puntoDiPartenza, -portalRight, out RaycastHit hitSinistra, 2.0f, hitMask, QueryTriggerInteraction.Collide, Color.magenta);
-                    offsetThisIteration += -portalRight * hitSinistra.distance; // <-- Segno corretto (dal tuo codice 1)
-                    Debug.Log($"Offset modificato di {-portalRight * hitSinistra.distance} verso destra.");
+                    offsetThisIteration += -portalRight * hitSinistra.distance;
                 }
-                // *** FINE BLOCCO DA SCRIPT 1 ***
 
                 // Applichiamo lo snap all'angolo e interrompiamo il ciclo.
                 currentHitPoint += offsetThisIteration*1.001f;
@@ -749,15 +731,15 @@ public class PortalShooting : MonoBehaviour
             // Eseguiamo un ultimo controllo di supporto completo sulla posizione finale
             if (!IsPortalFullySupported(correctedHitPoint, surfaceNormal, portalUp, portalRight))
             {
-                Debug.LogWarning("Posizione stabile trovata MA fallito il controllo IsPortalFullySupported.");
+                // posizione stabile ma fallito il controllo isPortalFullySupported
                 return false;
             }
-            
+            // Tutto ok
             return true;
         }
         else
         {
-            Debug.LogWarning("Impossibile trovare una posizione stabile dopo le iterazioni.");
+            // Non siamo riusciti a trovare una posizione stabile entro le iterazioni
             return false;
         }
     }
