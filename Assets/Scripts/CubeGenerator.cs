@@ -25,6 +25,8 @@ public class CubeGenerator : MonoBehaviour
         instance.transform.SetParent(null);
         companionCube = instance.GetComponent<CompanionCube>();
         companionCube.SetCubeGenerator(this);
+
+        CheckpointSystem.Instance.RegisterDynamicProp(companionCube.gameObject);
     }
 
     public void UpdateCubeReference(CompanionCube cube)
