@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
+using UnityEngine.Events;
 
 [DisallowMultipleComponent]
 public class PressureButton : MonoBehaviour
@@ -8,6 +9,8 @@ public class PressureButton : MonoBehaviour
     [Header("Impostazioni")]
     [SerializeField] private string animatorBool = "pressed"; // nome del parametro bool nell'Animator
     [SerializeField] private Collider plateTrigger;
+    
+    public UnityEvent OnActivatedEvent;
     private Animator animator;
 
     // Tenere traccia degli oggetti (GameObject) che attivano la piastra
@@ -57,6 +60,7 @@ public class PressureButton : MonoBehaviour
         {
             if (activeObjects.Add(go)) // aggiunge solo se non presente
             {
+                OnActivatedEvent.Invoke();
                 Debug.Log($"[PressureButton] Activated by {go.name} (active count: {activeObjects.Count})");
                 UpdatePressedState();
             }
