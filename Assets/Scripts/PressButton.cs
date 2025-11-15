@@ -7,23 +7,15 @@ public class PressureButton : MonoBehaviour
 {
     [Header("Impostazioni")]
     [SerializeField] private string animatorBool = "pressed"; // nome del parametro bool nell'Animator
-    [SerializeField] private float massThreshold = 10f;       // massa per premere
-    [SerializeField] private float releaseDelta = 1f;         // isteresi: rilascia a (soglia - delta)
-
-    private Transform pressurePlate;
-    private Collider plateTrigger;
+    [SerializeField] private Collider plateTrigger;
     private Animator animator;
 
-    // Per evitare doppi conteggi con più colliders dello stesso Rigidbody
-    private class Entry { public int count; public float mass; }
-    private readonly Dictionary<Rigidbody, Entry> active = new();
-
-    private float totalMass = 0f;
+    // Tenere traccia degli oggetti (GameObject) che attivano la piastra
+    private readonly HashSet<GameObject> activeObjects = new HashSet<GameObject>();
     private bool isPressed = false;
 
     private void Awake()
     {
-        // 1) Animator sul root (PressButton)
         animator = GetComponent<Animator>();
         if (!animator)
         {
@@ -31,35 +23,6 @@ public class PressureButton : MonoBehaviour
             enabled = false; return;
         }
 
-        // 2) Trova PressurePlate per nome
-        pressurePlate = transform.Find("PressurePlate");
-        if (!pressurePlate)
-        {
-            pressurePlate = GetComponentsInChildren<Transform>(true)
-                            .FirstOrDefault(t => t.name == "PressurePlate");
-        }
-        if (!pressurePlate)
-        {
-            Debug.LogError("[PressureButton] 'PressurePlate' non trovata.");
-            enabled = false; return;
-        }
-
-        // 3) Trigger sullo stesso GO della PressurePlate (sopra)
-        plateTrigger = pressurePlate.GetComponents<Collider>()
-                        .FirstOrDefault(c => c.enabled && c.isTrigger);
-        if (!plateTrigger)
-        {
-            Debug.LogError("[PressureButton] Nessun collider trigger trovato su PressurePlate.");
-            enabled = false; return;
-        }
-        plateTrigger.isTrigger = true;
-
-        // 4) Assicura un Rigidbody kinematic sul root (opzionale ma utile per compound)
-        var rb = GetComponent<Rigidbody>();
-        if (!rb) rb = gameObject.AddComponent<Rigidbody>();
-        rb.isKinematic = true; rb.useGravity = false;
-
-        // 5) Attacca un relay sul trigger per ricevere OnTriggerEnter/Exit lì
         var relay = plateTrigger.gameObject.AddComponent<TriggerRelay>();
         relay.Init(this);
     }
@@ -69,44 +32,47 @@ public class PressureButton : MonoBehaviour
         if (isPressed == pressed) return;
         isPressed = pressed;
         animator.SetBool(animatorBool, isPressed);
-        // Debug opzionale:
-        // Debug.Log(isPressed ? "[PressureButton] Premuto" : "[PressureButton] Rilasciato");
     }
 
     private void UpdatePressedState()
     {
-        // Premi a soglia, rilascia sotto soglia - releaseDelta
-        if (!isPressed && totalMass >= massThreshold) SetAnimator(true);
-        else if (isPressed && totalMass <= Mathf.Max(0f, massThreshold - releaseDelta)) SetAnimator(false);
+        // Attiva se c'è almeno un oggetto valido sopra la piastra
+        SetAnimator(activeObjects.Count > 0);
     }
 
-    // Chiamate dal relay del trigger
-    internal void OnRBEnter(Rigidbody rb)
+    // Chiamate dal relay del trigger: riceviamo il Collider e decidiamo se l'oggetto
+    // è un attivatore controllando la presenza del component con nome "ActivatePress".
+    internal void OnColliderEnter(Collider other)
     {
-        if (!rb) return;
-        if (!active.TryGetValue(rb, out var e))
-        {
-            e = new Entry { count = 0, mass = rb.mass };
-            active.Add(rb, e);
-            totalMass += e.mass; // primo ingresso di questo RB
-        }
-        e.count++;
-        UpdatePressedState();
-    }
+        if (other == null) return;
+        // preferiamo associare l'attivatore al GameObject del Rigidbody se presente,
+        // altrimenti al GameObject del collider stesso
+        var go = other.attachedRigidbody != null ? other.attachedRigidbody.gameObject : other.gameObject;
+        if (go == null) return;
 
-    internal void OnRBExit(Rigidbody rb)
-    {
-        if (!rb) return;
-        if (active.TryGetValue(rb, out var e))
+        // Uso GetComponent(string) per evitare di dover conoscere il tipo a compile-time.
+        var hasActivate = go.GetComponent("ActivatePress") != null;
+        Debug.Log($"[PressureButton] OnColliderEnter: {go.name} has ActivatePress={hasActivate}");
+        if (hasActivate)
         {
-            e.count--;
-            if (e.count <= 0)
+            if (activeObjects.Add(go)) // aggiunge solo se non presente
             {
-                totalMass -= e.mass;
-                active.Remove(rb);
+                Debug.Log($"[PressureButton] Activated by {go.name} (active count: {activeObjects.Count})");
+                UpdatePressedState();
             }
-            UpdatePressedState();
         }
+    }
+
+    internal void OnColliderExit(Collider other)
+    {
+        if (other == null) return;
+        var go = other.attachedRigidbody != null ? other.attachedRigidbody.gameObject : other.gameObject;
+        if (go == null) return;
+
+        var removed = activeObjects.Remove(go);
+        Debug.Log($"[PressureButton] OnColliderExit: {go.name} removed={removed} (active count: {activeObjects.Count})");
+        if (removed)
+            UpdatePressedState();
     }
 
     // --- helper annidato che inoltra gli eventi del trigger ---
@@ -123,15 +89,13 @@ public class PressureButton : MonoBehaviour
 
         private void OnTriggerEnter(Collider other)
         {
-            // Conta solo cose con Rigidbody (player/oggetti appoggiati)
-            var rb = other.attachedRigidbody;
-            if (rb != null) owner.OnRBEnter(rb);
+            // Inoltra il collider al proprietario; sarà lui a decidere se attivare
+            owner.OnColliderEnter(other);
         }
 
         private void OnTriggerExit(Collider other)
         {
-            var rb = other.attachedRigidbody;
-            if (rb != null) owner.OnRBExit(rb);
+            owner.OnColliderExit(other);
         }
     }
 }

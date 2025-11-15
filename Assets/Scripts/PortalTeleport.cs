@@ -5,8 +5,8 @@ using System.Collections;
 
 public class PortalTeleport : MonoBehaviour
 {
-    [SerializeField] private float _teleportCooldown = 0.1f;  
-    [SerializeField] private float _teleportGraceDistance = 0.3f; 
+    [SerializeField] private float _teleportCooldown = 0.1f;
+    [SerializeField] private float _teleportGraceDistance = 0.3f;
 
     private float _nextTeleportTime = 0f;
     private PortalLogic _portalLogic;
@@ -89,7 +89,7 @@ public class PortalTeleport : MonoBehaviour
             TeleportObject(other.gameObject, _portalLogic.GetOtherPortal(), isHeld);
         }
     }
-    
+
     void OnTriggerExit(Collider other)
     {
         Rigidbody rb = other.gameObject.GetComponent<Rigidbody>();
@@ -111,7 +111,7 @@ public class PortalTeleport : MonoBehaviour
         var exists = _duplicated.Find(p => p.Item1 == objectToTeleport);
 
         GameObject clone;
-        
+
         // creiamo il duplicato se non esiste
         if (exists == default)
         {
@@ -181,7 +181,7 @@ public class PortalTeleport : MonoBehaviour
                 objectToTeleport.TryGetComponent(out CompanionCube cube);
                 if (cube != null)
                 {
-                    CubeGenerator gen = cube.GetCubeGenerator();
+                    CubeDropper gen = cube.GetCubeGenerator();
                     if (gen != null)
                     {
                         CompanionCube cloneCube = clone.GetComponent<CompanionCube>();
@@ -354,7 +354,7 @@ public class PortalTeleport : MonoBehaviour
             }
         }
     }
-    
+
     private bool ShouldFlipCameraUp(Transform srcPortal, Transform destPortal, Quaternion cameraWorldRotation)
     {
         const float HORIZONTAL_DOT_THRESHOLD = 0.85f;
