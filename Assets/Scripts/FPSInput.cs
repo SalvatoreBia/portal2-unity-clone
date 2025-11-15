@@ -60,7 +60,11 @@ public class FPSInput : MonoBehaviour
     {
         if (_dead)
         {
-            if (Input.GetKeyDown(KeyCode.E)) Resume();
+            if (Input.GetKeyDown(KeyCode.E))
+            {
+                CheckpointSystem.Instance.ResetToLastCheckpoint();
+                Resume();
+            }
             return;
         }
 
@@ -272,7 +276,7 @@ public class FPSInput : MonoBehaviour
 
     // ===================== PICKUP HELPERS =====================
 
-    void PickupObject(GameObject pickObj)
+    public void PickupObject(GameObject pickObj)
     {
         heldObjRb = pickObj.GetComponent<Rigidbody>();
         if (heldObjRb != null)
@@ -339,11 +343,5 @@ public class FPSInput : MonoBehaviour
 
         MouseLook[] mls = GetComponentsInChildren<MouseLook>();
         foreach (MouseLook comp in mls) comp.Resume();
-
-        Vector3 playerPos = new Vector3(0.0f, 1.1f, 0.0f);
-        transform.position = playerPos;
-
-        _rb.linearVelocity = Vector3.zero;;
-        _rb.angularVelocity = Vector3.zero;
     }
 }

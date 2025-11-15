@@ -12,5 +12,4 @@ public class DeathTrigger : MonoBehaviour
             fpsInput.Stop();
         }
     }
-
 }
