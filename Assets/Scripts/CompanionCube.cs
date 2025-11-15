@@ -2,19 +2,19 @@ using UnityEngine;
 
 public class CompanionCube : MonoBehaviour
 {
-    private CubeGenerator _gen = null;
+    private CubeDropper _gen = null;
 
     void OnDestroy()
     {
         Debug.Log("WeightedCube destroyed");
     }
 
-    public void SetCubeGenerator(CubeGenerator gen)
+    public void SetCubeGenerator(CubeDropper gen)
     {
         _gen = gen;
     }
 
-    public CubeGenerator GetCubeGenerator()
+    public CubeDropper GetCubeGenerator()
     {
         return _gen;
     }
