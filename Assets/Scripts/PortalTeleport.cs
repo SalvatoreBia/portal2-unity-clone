@@ -41,6 +41,7 @@ public class PortalTeleport : MonoBehaviour
     void OnTriggerStay(Collider other)
     {
         if (Time.time < _nextTeleportTime) return;
+        Debug.Log(other.name);
         if (!_portalLogic.IsActive()) return;
         if (other.gameObject.GetComponent<Rigidbody>() == null) return;
 
