@@ -62,7 +62,8 @@ public class FPSInput : MonoBehaviour
         {
             if (Input.GetKeyDown(KeyCode.E))
             {
-                CheckpointSystem.Instance.ResetToLastCheckpoint();
+                // CheckpointSystem.Instance.ResetToLastCheckpoint();
+                GetComponent<PlayerCheckpoint>().LoadCheckpointFromJSON();
                 Resume();
             }
             return;

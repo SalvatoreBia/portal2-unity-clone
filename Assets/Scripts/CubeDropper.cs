@@ -50,6 +50,8 @@ public class CubeDropper : MonoBehaviour
         companionCube.transform.SetParent(null, true);
         companionCube.GetComponent<Rigidbody>().isKinematic = false;
 
+        companionCube.SetCubeGenerator(this);
+
         animator.SetBool("open", false);
         GenerateCubeAtGenerator();
     }

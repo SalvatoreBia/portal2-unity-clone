@@ -1,14 +1,23 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 public class CheckpointTrigger : MonoBehaviour
 {
     private bool _triggered = false;
 
-    void OnTriggerEnter()
+    [SerializeField] private GameObject _player;
+    [SerializeField] private List<GameObject> _currentProps;
+
+    void OnTriggerEnter(Collider other)
     {
+        GameObject obj = other.gameObject;
+        if (obj != _player) return;
+
         if (!_triggered)
         {
-            CheckpointSystem.Instance.UpdateLastCheckpoint();
+            PlayerCheckpoint cp = _player.GetComponent<PlayerCheckpoint>();
+            cp.UpdateCheckpoint(_currentProps);
+
             _triggered = true;
         }
     }
