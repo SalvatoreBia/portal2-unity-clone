@@ -1,9 +1,9 @@
 # Portal unity clone
 
 ### NOTES
-The editor version is 6.2 (6000.2.7f2)
+The editor version is 6.2 (6000.0.62f1)
 
-Pirrò Davide
-Spadafora Pierpalo
-Salvamare Biatroie
+Pirrò Davide </br>
+Spadafora Pierpalo </br>
+Salvamare Biatroie </br>
 Galardo Emanuele
