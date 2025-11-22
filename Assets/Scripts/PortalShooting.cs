@@ -36,9 +36,7 @@ public class PortalShooting : MonoBehaviour
     [SerializeField] 
     private Material _orangeMaterial;
 
-
     [SerializeField, Range(1f, 90f)] 
-    private float rotationSnapAngle = 15f;
 
     [Header("Debug")]
     [Tooltip("Mostra il raycast di piazzamento nella Scene View")]

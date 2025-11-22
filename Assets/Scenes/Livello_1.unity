@@ -144,7 +144,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 1400358575156655354, guid: 60e9cd7b0237f04468aff59eb0167242, type: 3}
       propertyPath: m_LocalPosition.y
-      value: 0.06
+      value: -0.15
       objectReference: {fileID: 0}
     - target: {fileID: 1400358575156655354, guid: 60e9cd7b0237f04468aff59eb0167242, type: 3}
       propertyPath: m_LocalPosition.z
@@ -385,7 +385,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 1400358575156655354, guid: 60e9cd7b0237f04468aff59eb0167242, type: 3}
       propertyPath: m_LocalPosition.y
-      value: 0.06
+      value: -0.15
       objectReference: {fileID: 0}
     - target: {fileID: 1400358575156655354, guid: 60e9cd7b0237f04468aff59eb0167242, type: 3}
       propertyPath: m_LocalPosition.z
@@ -1283,7 +1283,6 @@ MonoBehaviour:
   raysPerSide: 10
   _blueMaterial: {fileID: 2100000, guid: a724ea0681490757e83b4d5606f97289, type: 2}
   _orangeMaterial: {fileID: 2100000, guid: 30832ca5391312da99fce69f184ef99e, type: 2}
-  rotationSnapAngle: 15
   visualizzaRaycast: 1
   durataDebugScene: 1
   portalFrameThicknessX: 0
@@ -1832,6 +1831,37 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 643a3874a2aabebfcad5d774e3fc78d0, type: 3}
+--- !u!1 &1859492965
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1859492966}
+  m_Layer: 0
+  m_Name: MAST_Holder
+  m_TagString: MAST_Holder
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1859492966
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1859492965}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1001 &1955895589
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -2110,3 +2140,4 @@ SceneRoots:
   - {fileID: 585077439}
   - {fileID: 568445212}
   - {fileID: 1503680651}
+  - {fileID: 1859492966}
