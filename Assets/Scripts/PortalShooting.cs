@@ -218,7 +218,26 @@ public class PortalShooting : MonoBehaviour
         }
 
         // Primo tentativo di piazzamento nel punto mirato
-        if (!TryFitPortalOnSurface(hit.point, hitSurfaceNormal, portalUp, portalRight, ref correctedHitPoint, hit.transform))
+        bool fitSuccess = TryFitPortalOnSurface(hit.point, hitSurfaceNormal, portalUp, portalRight, ref correctedHitPoint, hit.transform);
+
+        if (!fitSuccess)
+        {
+            // Tentativo con rotazione di 90 gradi
+            // Ruotiamo i vettori di riferimento: Up diventa Right, Right diventa -Up
+            Vector3 rotatedUp = portalRight;
+            Vector3 rotatedRight = -portalUp;
+            Vector3 rotatedHitPoint = hit.point;
+
+            if (TryFitPortalOnSurface(hit.point, hitSurfaceNormal, rotatedUp, rotatedRight, ref rotatedHitPoint, hit.transform))
+            {
+                fitSuccess = true;
+                portalUp = rotatedUp;
+                portalRight = rotatedRight;
+                correctedHitPoint = rotatedHitPoint;
+            }
+        }
+
+        if (!fitSuccess)
         {
             return;
         }
