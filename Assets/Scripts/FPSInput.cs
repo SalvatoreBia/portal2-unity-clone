@@ -62,8 +62,17 @@ public class FPSInput : MonoBehaviour
         {
             if (Input.GetKeyDown(KeyCode.E))
             {
-                CheckpointSystem.Instance.ResetToLastCheckpoint();
-                Resume();
+                // FIX: Controllo di sicurezza prima di chiamare il Singleton
+                if (CheckpointSystem.Instance != null)
+                {
+                    CheckpointSystem.Instance.ResetToLastCheckpoint();
+                    Resume();
+                }
+                else
+                {
+                    Debug.LogError("ERRORE CRITICO: Manca l'oggetto 'CheckpointSystem' nella scena! Aggiungilo alla Hierarchy.");
+                    Resume(); 
+                }
             }
             return;
         }

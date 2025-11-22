@@ -7,15 +7,6 @@ public class EmancipationGrill : MonoBehaviour
     [Header("Impostazioni Iniziali")]
     [SerializeField] private bool enabledAtStart = true;
 
-    private Renderer _renderer;
-    private Collider _collider;
-
-    void Awake()
-    {
-        _renderer = GetComponent<Renderer>();
-        _collider = GetComponent<Collider>();
-    }
-
     void Start()
     {
         // Imposta lo stato iniziale
@@ -25,11 +16,13 @@ public class EmancipationGrill : MonoBehaviour
 
     void OnTriggerEnter(Collider other)
     {
-        // Se la griglia è spenta, non fare nulla (anche se il trigger scattasse per errore)
-        if (!_collider.enabled) return;
+        // Fix Problema 1: Controllo più robusto per il Player
+        // Se l'oggetto ha il tag Player OPPURE ha lo script PortalShooting (o CharacterController), è il player.
+        bool isPlayer = other.CompareTag("Player") 
+                        || other.GetComponentInChildren<PortalShooting>() != null
+                        || other.GetComponent<CharacterController>() != null;
 
-        // Caso 1: È il Player?
-        if (other.CompareTag("Player"))
+        if (isPlayer)
         {
             // Cerca lo script PortalShooting sul player o sui suoi figli (es. Camera)
             PortalShooting ps = other.GetComponentInChildren<PortalShooting>();
@@ -50,13 +43,15 @@ public class EmancipationGrill : MonoBehaviour
     // Questi metodi sono pubblici per essere chiamati dagli UnityEvents del PressureButton
     public void Enable()
     {
-        _renderer.enabled = true;
-        _collider.enabled = true; // Riattiva il muro/trigger
+        // Fix Problema 2: Abilita TUTTI i renderer e collider (inclusi figli) per evitare blocchi invisibili
+        foreach(var r in GetComponentsInChildren<Renderer>()) r.enabled = true;
+        foreach(var c in GetComponentsInChildren<Collider>()) c.enabled = true;
     }
 
     public void Disable()
     {
-        _renderer.enabled = false;
-        _collider.enabled = false; // Disattiva il muro/trigger così ci passi attraverso
+        // Fix Problema 2: Disabilita TUTTI i renderer e collider (inclusi figli)
+        foreach(var r in GetComponentsInChildren<Renderer>()) r.enabled = false;
+        foreach(var c in GetComponentsInChildren<Collider>()) c.enabled = false;
     }
 }
