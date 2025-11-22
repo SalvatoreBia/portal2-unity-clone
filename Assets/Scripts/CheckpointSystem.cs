@@ -11,12 +11,25 @@ public class CheckpointSystem : MonoBehaviour
         public GameObject Obj { get; }
         public Vector3 Pos { get; }
         public Quaternion Rot { get; }
+        public Vector3? LinVelocity { get; }
+        public Vector3? AngVelocity { get; }
+
+        public ObjSnapshot(GameObject o, Rigidbody rb)
+        {
+            Obj = o;
+            Pos = o.transform.position;
+            Rot = o.transform.rotation;
+            LinVelocity = rb != null ? rb.linearVelocity : null;
+            AngVelocity = rb != null ? rb.angularVelocity : null;
+        }
 
         public ObjSnapshot(GameObject o)
         {
             Obj = o;
             Pos = o.transform.position;
             Rot = o.transform.rotation;
+            LinVelocity = null;
+            AngVelocity = null;
         }
     }
 
@@ -38,7 +51,7 @@ public class CheckpointSystem : MonoBehaviour
 
     private CheckPoint _initCheckPoint;
     private CheckPoint _lastCheckPoint;
-    
+
     public GameObject player;
     private GameObject _playerHeldObjLast;
     private PortalShooting _ps;
@@ -55,7 +68,7 @@ public class CheckpointSystem : MonoBehaviour
     [Tooltip("All objects marked as draggable")]
     public List<GameObject> draggables = new();
 
-    
+
     private void Awake()
     {
         if (Instance != null && Instance != this)
@@ -71,7 +84,7 @@ public class CheckpointSystem : MonoBehaviour
         _ps = player.GetComponent<PortalShooting>();
         _fps = player.GetComponent<FPSInput>();
 
-        
+
         _bluePortal = _ps.GetPortal("blue");
         _orangePortal = _ps.GetPortal("orange");
         _blueSnapshot = _bluePortal != null ? new ObjSnapshot(_bluePortal) : default;
@@ -79,21 +92,30 @@ public class CheckpointSystem : MonoBehaviour
 
         _playerHeldObjLast = null;
 
-        
+
         _initCheckPoint = _lastCheckPoint = CreateCheckpointFromSnapshots();
     }
 
-    private ObjSnapshot CreatePlayerSnapshot() => new(player);
+    private ObjSnapshot CreatePlayerSnapshot()
+    {
+        Rigidbody rb = player.GetComponent<Rigidbody>();
+        return new ObjSnapshot(player, rb);
+    }
 
     private void UpdatePortalSnapshots()
     {
-        if (_bluePortal != null)   _blueSnapshot = new ObjSnapshot(_bluePortal);
+        if (_bluePortal != null) _blueSnapshot = new ObjSnapshot(_bluePortal);
         if (_orangePortal != null) _orangeSnapshot = new ObjSnapshot(_orangePortal);
     }
 
     private List<ObjSnapshot> CreatePropsSnapshots()
     {
-        return draggables.Concat(_dynamicProps).Select(o => new ObjSnapshot(o)).ToList();
+        return draggables.Concat(_dynamicProps)
+            .Select(o =>
+            {
+                var rb = o.GetComponent<Rigidbody>();
+                return new ObjSnapshot(o, rb);
+            }).ToList();
     }
 
     private CheckPoint CreateCheckpointFromSnapshots()
@@ -120,19 +142,19 @@ public class CheckpointSystem : MonoBehaviour
             _dynamicProps.Add(obj);
         }
     }
-    
+
     public void ResetToInitialCheckpoint() => ApplyCheckpoint(false);
-    public void ResetToLastCheckpoint()    => ApplyCheckpoint(true);
+    public void ResetToLastCheckpoint() => ApplyCheckpoint(true);
 
     private void ApplyCheckpoint(bool isLastCheckpoint)
     {
         CheckPoint cp = isLastCheckpoint ? _lastCheckPoint : _initCheckPoint;
 
-        
+
         player.transform.SetPositionAndRotation(cp.Player.Pos, cp.Player.Rot);
         ResetRigidbody(player);
 
-        
+
         if (cp.BluePortal.Obj != null)
         {
             cp.BluePortal.Obj.transform.SetPositionAndRotation(cp.BluePortal.Pos, cp.BluePortal.Rot);
@@ -145,7 +167,7 @@ public class CheckpointSystem : MonoBehaviour
             ResetRigidbody(cp.OrangePortal.Obj);
         }
 
-        
+
         foreach (var snap in cp.Props)
         {
             if (snap.Obj != null)
@@ -155,12 +177,12 @@ public class CheckpointSystem : MonoBehaviour
             }
         }
 
-        
+
         if (_playerHeldObjLast != null && _playerHeldObjLast.activeInHierarchy)
         {
             _fps.PickupObject(_playerHeldObjLast);
         }
-        
+
         if (!isLastCheckpoint)
         {
             foreach (var obj in _dynamicProps)
@@ -204,11 +226,11 @@ public class CheckpointSystem : MonoBehaviour
             rb.angularVelocity = Vector3.zero;
         }
     }
-    
+
     public void SaveCheckpointToDisk(string filename = "checkpoint.json")
     {
         string path = System.IO.Path.Combine(Application.persistentDataPath, filename);
-        UpdatePortalSnapshots(); 
+        UpdatePortalSnapshots();
         CheckpointSerializer.Save(path, CreateCheckpointFromSnapshots());
     }
 
@@ -250,13 +272,13 @@ public class CheckpointSystem : MonoBehaviour
         checkpoint = default;
 
         if (!objectMap.TryGetValue(serialized.Player.ID, out GameObject playerObj)) return false;
-        
+
         GameObject blueObj = null;
         GameObject orangeObj = null;
-        
+
         if (!string.IsNullOrEmpty(serialized.BluePortal.ID))
             objectMap.TryGetValue(serialized.BluePortal.ID, out blueObj);
-            
+
         if (!string.IsNullOrEmpty(serialized.OrangePortal.ID))
             objectMap.TryGetValue(serialized.OrangePortal.ID, out orangeObj);
 
@@ -270,8 +292,15 @@ public class CheckpointSystem : MonoBehaviour
         ObjSnapshot blueSnapshot = blueObj != null ? new ObjSnapshot(blueObj) : default;
         ObjSnapshot orangeSnapshot = orangeObj != null ? new ObjSnapshot(orangeObj) : default;
 
-        checkpoint = new CheckPoint(new ObjSnapshot(playerObj), blueSnapshot, orangeSnapshot,
-            propObjs.Select(o => new ObjSnapshot(o)).ToList());
+        Rigidbody playerRb = playerObj != null ? playerObj.GetComponent<Rigidbody>() : null;
+        var propSnaps = propObjs.Select(o => new ObjSnapshot(o, o.GetComponent<Rigidbody>())).ToList();
+
+        checkpoint = new CheckPoint(
+            new ObjSnapshot(playerObj, playerRb),
+            blueSnapshot,
+            orangeSnapshot,
+            propSnaps
+        );
 
         return true;
     }
