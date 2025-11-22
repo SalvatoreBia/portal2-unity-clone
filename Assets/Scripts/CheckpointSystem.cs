@@ -72,8 +72,8 @@ public class CheckpointSystem : MonoBehaviour
         _fps = player.GetComponent<FPSInput>();
 
         
-        _bluePortal = _ps.GetPortal("blue");
-        _orangePortal = _ps.GetPortal("orange");
+        _bluePortal = Managers.Portal.GetPortal("blue");
+        _orangePortal = Managers.Portal.GetPortal("orange");
         _blueSnapshot = _bluePortal != null ? new ObjSnapshot(_bluePortal) : default;
         _orangeSnapshot = _orangePortal != null ? new ObjSnapshot(_orangePortal) : default;
 
