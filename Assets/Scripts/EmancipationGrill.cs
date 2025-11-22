@@ -1,49 +1,62 @@
-using Unity.VisualScripting;
 using UnityEngine;
 
+[RequireComponent(typeof(Collider))]
+[RequireComponent(typeof(Renderer))]
 public class EmancipationGrill : MonoBehaviour
 {
-    [SerializeField] private bool enabledAtStart;
+    [Header("Impostazioni Iniziali")]
+    [SerializeField] private bool enabledAtStart = true;
 
     private Renderer _renderer;
-    private bool _enabled;
+    private Collider _collider;
+
+    void Awake()
+    {
+        _renderer = GetComponent<Renderer>();
+        _collider = GetComponent<Collider>();
+    }
 
     void Start()
     {
-        _renderer = GetComponent<Renderer>();
-        _enabled = enabledAtStart;
-        if (_enabled)
-        {
-            Enable();
-        }
-        else
-        {
-            Disable();
-        }
+        // Imposta lo stato iniziale
+        if (enabledAtStart) Enable();
+        else Disable();
     }
 
     void OnTriggerEnter(Collider other)
     {
-        if (_enabled)
-        {
-            GameObject obj = other.gameObject;
-            if (obj.name != "Player") Destroy(other.gameObject);
+        // Se la griglia è spenta, non fare nulla (anche se il trigger scattasse per errore)
+        if (!_collider.enabled) return;
 
-            PortalShooting ps = obj.GetComponent<PortalShooting>();
-            ps.DestroyPortals();
+        // Caso 1: È il Player?
+        if (other.CompareTag("Player"))
+        {
+            // Cerca lo script PortalShooting sul player o sui suoi figli (es. Camera)
+            PortalShooting ps = other.GetComponentInChildren<PortalShooting>();
+            
+            if (ps != null)
+            {
+                ps.DestroyPortals();
+            }
+        }
+        // Caso 2: È qualcos'altro (es. un cubo)?
+        else
+        {
+            // Vaporizza l'oggetto (puoi aggiungere un effetto particellare qui prima del Destroy)
+            Destroy(other.gameObject);
         }
     }
 
+    // Questi metodi sono pubblici per essere chiamati dagli UnityEvents del PressureButton
     public void Enable()
     {
-        _enabled = true;
         _renderer.enabled = true;
-
+        _collider.enabled = true; // Riattiva il muro/trigger
     }
 
     public void Disable()
     {
-        _enabled = false;
         _renderer.enabled = false;
+        _collider.enabled = false; // Disattiva il muro/trigger così ci passi attraverso
     }
 }

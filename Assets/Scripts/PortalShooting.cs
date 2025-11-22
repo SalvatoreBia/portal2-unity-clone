@@ -183,7 +183,9 @@ public class PortalShooting : MonoBehaviour
         }
         else
         {
-            // 1. Ottieni la direzione "su" desiderata dal player (come prima)
+            // --- INIZIO MODIFICA ---
+
+            // 1. Ottieni la direzione "su" desiderata dal player
             Vector3 playerProjectedUp = Vector3.ProjectOnPlane(this.transform.forward, hitSurfaceNormal).normalized;
             if (playerProjectedUp.sqrMagnitude < 1e-4f)
             {
@@ -194,22 +196,25 @@ public class PortalShooting : MonoBehaviour
             Vector3 referenceUp = Vector3.ProjectOnPlane(Vector3.forward, hitSurfaceNormal).normalized;
             if (referenceUp.sqrMagnitude < 1e-4f)
             {
-                // Fallback se Vector3.forward è parallelo alla normale 
                 referenceUp = Vector3.ProjectOnPlane(Vector3.right, hitSurfaceNormal).normalized;
             }
 
             // 3. Calcola l'angolo tra il riferimento e la visuale del player
-            // Usiamo SignedAngle per sapere se ruotare a destra o sinistra. L'asse è la normale della superficie.
             float angle = Vector3.SignedAngle(referenceUp, playerProjectedUp, hitSurfaceNormal);
 
-            // 4. "Snappa" l'angolo all'incremento desiderato (usa la nuova variabile)
-            float snappedAngle = Mathf.Round(angle / rotationSnapAngle) * rotationSnapAngle;
+            // 4. "Snappa" l'angolo.
+            // MODIFICA CRITICA: Su pavimenti/soffitti, forziamo uno snap a 90 gradi 
+            // per evitare l'effetto "rombo/diagonale" e allinearlo alla griglia del mondo.
+            float floorSnap = 90.0f; 
+            float snappedAngle = Mathf.Round(angle / floorSnap) * floorSnap;
 
             // 5. Calcola il nuovo vettore portalUp ruotando il riferimento dell'angolo snappato
             portalUp = Quaternion.AngleAxis(snappedAngle, hitSurfaceNormal) * referenceUp;
             
-            // 6. Calcola portalRight come prima
+            // 6. Calcola portalRight
             portalRight = Vector3.Cross(hitSurfaceNormal, portalUp).normalized;
+
+            // --- FINE MODIFICA ---
         }
 
         // Primo tentativo di piazzamento nel punto mirato
