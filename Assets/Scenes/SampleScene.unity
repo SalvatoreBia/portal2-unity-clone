@@ -1041,7 +1041,8 @@ GameObject:
   - component: {fileID: 1328935296}
   - component: {fileID: 1328935299}
   - component: {fileID: 1328935300}
-  m_Layer: 7
+  - component: {fileID: 1328935301}
+  m_Layer: 10
   m_Name: PlayerCamera
   m_TagString: MainCamera
   m_Icon: {fileID: 0}
@@ -1196,6 +1197,19 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: c2ba15efe078aefb2824d97d13739bc7, type: 3}
   m_Name: 
   m_EditorClassIdentifier: '::'
+--- !u!114 &1328935301
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1328935294}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 91bb78c84e0944403839192963a3e09b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PortalCameraRenderer
+  recursionLimit: 5
 --- !u!1001 &1360547853
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -1382,7 +1396,7 @@ GameObject:
   - component: {fileID: 1425841695}
   - component: {fileID: 1425841696}
   - component: {fileID: 1425841697}
-  m_Layer: 7
+  m_Layer: 10
   m_Name: Player
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -1893,6 +1907,10 @@ PrefabInstance:
       propertyPath: m_Name
       value: ChequeredHorizontal (1)
       objectReference: {fileID: 0}
+    - target: {fileID: 6400670745727918374, guid: 594a06a65ba4119d98f7fd4a00bf3be2, type: 3}
+      propertyPath: m_Enabled
+      value: 1
+      objectReference: {fileID: 0}
     - target: {fileID: 7488737494702204796, guid: 594a06a65ba4119d98f7fd4a00bf3be2, type: 3}
       propertyPath: m_LocalPosition.x
       value: 0
@@ -2000,15 +2018,15 @@ PrefabInstance:
     m_Modifications:
     - target: {fileID: 2063848275431222844, guid: fafc1598215a49d4da0a48c11db2ba95, type: 3}
       propertyPath: m_LocalPosition.x
-      value: -12.45805
+      value: -11.35
       objectReference: {fileID: 0}
     - target: {fileID: 2063848275431222844, guid: fafc1598215a49d4da0a48c11db2ba95, type: 3}
       propertyPath: m_LocalPosition.y
-      value: 1.03
+      value: 1.59
       objectReference: {fileID: 0}
     - target: {fileID: 2063848275431222844, guid: fafc1598215a49d4da0a48c11db2ba95, type: 3}
       propertyPath: m_LocalPosition.z
-      value: -11.03433
+      value: -13.55
       objectReference: {fileID: 0}
     - target: {fileID: 2063848275431222844, guid: fafc1598215a49d4da0a48c11db2ba95, type: 3}
       propertyPath: m_LocalRotation.w
@@ -2056,7 +2074,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 2100344077}
-  m_Layer: 7
+  m_Layer: 10
   m_Name: HoldPoint
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -2193,7 +2211,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 777593095893164810, guid: 2ca75b07a71793b4285475cf97feeb60, type: 3}
       propertyPath: m_LocalPosition.z
-      value: -12.304268
+      value: -14.61
       objectReference: {fileID: 0}
     - target: {fileID: 777593095893164810, guid: 2ca75b07a71793b4285475cf97feeb60, type: 3}
       propertyPath: m_LocalRotation.w

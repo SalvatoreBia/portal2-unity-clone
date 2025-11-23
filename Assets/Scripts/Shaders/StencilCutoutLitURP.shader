@@ -103,5 +103,5 @@ Shader "Custom/StencilCutoutLitURP"
     FallBack "Universal Render Pipeline/Lit"
     
     // This makes the shader use the ShadowCaster pass from the fallback
-    CustomEditor "UnityEditor.Rendering.Universal.ShaderGUI.LitShader"
+    //CustomEditor "UnityEditor.Rendering.Universal.ShaderGUI.LitShader"
 }
