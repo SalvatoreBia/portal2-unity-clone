@@ -13,6 +13,7 @@ public class PortalLogic : MonoBehaviour
 
     private bool _isActive;
     private GameObject _otherPortal;
+    private Material _portalMaterial;
 
     private Matrix4x4 _originalProjection;
     private Material _otherPortalMaterial;
@@ -21,6 +22,11 @@ public class PortalLogic : MonoBehaviour
     private float triggerScaleFactorX = 1f;
     private float triggerScaleFactorY = 1.5f;
 
+    public void ResetSurfaceMaterial()
+    {
+        _surface.GetComponent<Renderer>().material = _portalMaterial;
+    }
+
     public void SetOtherPortal(GameObject p, Material m)
     {
         _otherPortal = p;
@@ -28,7 +34,7 @@ public class PortalLogic : MonoBehaviour
         if (renderTexture != null)
         {
             _otherPortalMaterial.SetTexture("_MainTex", renderTexture);
-            _otherPortalMaterial.SetInt("displayMask", 1);
+            _otherPortalMaterial.SetColor("_InactiveColour", new Color(1,1,1,1));
         }
     }
 
@@ -40,6 +46,11 @@ public class PortalLogic : MonoBehaviour
     public void AssignColor(Material m)
     {
         var renderer = _frame.GetComponent<Renderer>();
+        if (_otherPortal == null)
+        {
+            _portalMaterial = _surface.GetComponent<Renderer>().material;
+            _surface.GetComponent<Renderer>().material = m;
+        }
         if (renderer == null)
         {
             Debug.LogWarning("Portal frame has no Renderer!", this);
@@ -91,8 +102,8 @@ public class PortalLogic : MonoBehaviour
         // Assign the new RenderTexture to the '_MainTex' property of our portal shader.
         if (_otherPortalMaterial != null)
         {
-            //_otherPortalMaterial.SetTexture("_MainTex", renderTexture);
-            //_otherPortalMaterial.SetInt("displayMask", 1);
+            _otherPortalMaterial.SetTexture("_MainTex", renderTexture);
+            _otherPortalMaterial.SetInt("displayMask", 1);
         }
 
     }
@@ -227,6 +238,10 @@ public class PortalLogic : MonoBehaviour
     public void EnablePortal(bool b)
     {
         _isActive = b;
+        if (_isActive && _otherPortal != null)
+        {
+            _otherPortal.GetComponent<PortalLogic>().ResetSurfaceMaterial();
+        }
     }
 
     public bool IsActive()
