@@ -34,7 +34,7 @@ public class PortalLogic : MonoBehaviour
         if (renderTexture != null)
         {
             _otherPortalMaterial.SetTexture("_MainTex", renderTexture);
-            _otherPortalMaterial.SetColor("_InactiveColour", new Color(1,1,1,1));
+            _otherPortalMaterial.SetInt("displayMask", 1);
         }
     }
 
