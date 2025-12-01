@@ -286,6 +286,12 @@ public class FPSInput : MonoBehaviour
             heldObjRb.constraints = RigidbodyConstraints.FreezeRotation;
             heldObjRb.transform.parent = holdArea;
             heldObj = pickObj;
+
+            TeleportableObject teleportable = heldObj.GetComponent<TeleportableObject>();
+            if (teleportable != null)
+            {
+                teleportable.isHeld = true;
+            }
         }
     }
 
@@ -293,6 +299,15 @@ public class FPSInput : MonoBehaviour
     {
         if (heldObjRb != null)
         {
+            if (heldObj != null)
+            {
+                TeleportableObject teleportable = heldObj.GetComponent<TeleportableObject>();
+                if (teleportable != null)
+                {
+                    teleportable.isHeld = false;
+                }
+            }
+
             heldObjRb.useGravity = true;
             heldObjRb.linearDamping = 0.1f;
             heldObjRb.constraints = RigidbodyConstraints.None;

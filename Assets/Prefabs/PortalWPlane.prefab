@@ -372,7 +372,7 @@ MonoBehaviour:
   m_RequiresDepthTexture: 0
   m_RequiresColorTexture: 0
   m_TaaSettings:
-    m_Quality: 3
+    m_Quality: 4
     m_FrameInfluence: 0.1
     m_JitterScale: 1
     m_MipBias: 0
@@ -746,9 +746,9 @@ Transform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
-  - {fileID: 8877305366932799766}
   - {fileID: 5980302080654110001}
   - {fileID: 4000796714976289767}
+  - {fileID: 8877305366932799766}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &3897009029146175226
@@ -845,6 +845,10 @@ PrefabInstance:
     - target: {fileID: -8679921383154817045, guid: 8c2ab9df41c77690885c0d42f0f3f11a, type: 3}
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -7511558181221131132, guid: 8c2ab9df41c77690885c0d42f0f3f11a, type: 3}
+      propertyPath: m_Enabled
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: -7511558181221131132, guid: 8c2ab9df41c77690885c0d42f0f3f11a, type: 3}
       propertyPath: m_Materials.Array.size

@@ -823,11 +823,8 @@ public class PortalShooting : MonoBehaviour
         // portalRef.tag = portalColor; // is this needed????
 
         PortalLogic logic = portalRef.GetComponent<PortalLogic>();
-        PortalTeleport tp = portalRef.GetComponentInChildren<PortalTeleport>();
 
         logic.AssignColor(portalMaterial);
-        logic.SetPlayer(this.gameObject);
-        tp.SetPlayer(this.gameObject);
 
         portalRef.transform.SetParent(parent, true);
         logic.AdjustTriggerSize();

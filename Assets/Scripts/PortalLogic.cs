@@ -5,9 +5,6 @@ using UnityEngine.UIElements;
 public class PortalLogic : MonoBehaviour
 {
     private Camera _camera;
-
-    private GameObject _player;
-
     [SerializeField] private GameObject _frame;
     [SerializeField] private GameObject _surface;
 
@@ -21,6 +18,7 @@ public class PortalLogic : MonoBehaviour
 
     private float triggerScaleFactorX = 1f;
     private float triggerScaleFactorY = 1.5f;
+    private float triggerZExpansion = 0.5f;
 
     public void ResetSurfaceMaterial()
     {
@@ -117,7 +115,8 @@ public class PortalLogic : MonoBehaviour
 
     void Update()
     {
-        if (_player == null || _otherPortal == null || !_isActive) return;
+        GameObject player = Managers.Player.GetPlayer();
+        if (player == null || _otherPortal == null || !_isActive) return;
 
         // Get the camera from the other portal.
         Camera otherCamera = _otherPortal.GetComponentInChildren<Camera>();
@@ -153,6 +152,12 @@ public class PortalLogic : MonoBehaviour
         // After positioning the camera, set up the clipping plane.
         SetupObliqueClipPlane(otherCamera);
     }
+    void OnTriggerEnter(Collider other)
+    {
+        if (!_isActive) return;
+        IgnoreWallCollision(other, true);
+    }
+
     void OnTriggerStay(Collider other)
     {
         if (!_isActive) return;
@@ -165,13 +170,25 @@ public class PortalLogic : MonoBehaviour
         IgnoreWallCollision(other, false);
     }
 
+    public void OnPlayerTeleported(GameObject player)
+    {
+        Collider playerCollider = player.GetComponent<Collider>();
+        if (playerCollider != null)
+        {
+            IgnoreWallCollision(playerCollider, true);
+        }
+    }
+
     // this method can enable / disable the collider of the 
     // portable surface where the portal is currently placed
     private void IgnoreWallCollision(Collider other, bool enable)
     {
         GameObject parentSurface = this.gameObject.transform.parent.gameObject;
         Collider parentCollider = parentSurface.GetComponent<Collider>();
-        Physics.IgnoreCollision(other, parentCollider, enable);
+        if (parentCollider != null)
+        {
+            Physics.IgnoreCollision(other, parentCollider, enable);
+        }
     }
     
     void SetupObliqueClipPlane(Camera cam)
@@ -249,11 +266,6 @@ public class PortalLogic : MonoBehaviour
         return _isActive;
     }
 
-    public void SetPlayer(GameObject obj)
-    {
-        _player = obj;
-    }
-
     public void AdjustTriggerSize()
     {
         BoxCollider trigger = GetComponent<BoxCollider>();
@@ -266,7 +278,7 @@ public class PortalLogic : MonoBehaviour
         trigger.size = new Vector3(
             oldSize.x - (triggerScaleFactorX * dot),
             oldSize.y - (triggerScaleFactorY * dot),
-            oldSize.z
+            oldSize.z + triggerZExpansion
         );
 
         trigger.center = newCenter;
