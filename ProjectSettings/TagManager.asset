@@ -9,6 +9,7 @@ TagManager:
   - OrangePortalTag
   - PortalSurface
   - Draggable
+  - MAST_Holder
   layers:
   - Default
   - TransparentFX

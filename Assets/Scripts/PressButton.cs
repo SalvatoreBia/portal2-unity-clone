@@ -1,16 +1,19 @@
 using System.Collections.Generic;
-using System.Linq;
 using UnityEngine;
+using UnityEngine.Events; // NUOVO: Necessario per gli eventi
 
 [DisallowMultipleComponent]
 public class PressureButton : MonoBehaviour
 {
     [Header("Impostazioni")]
-    [SerializeField] private string animatorBool = "pressed"; // nome del parametro bool nell'Animator
+    [SerializeField] private string animatorBool = "pressed";
     [SerializeField] private Collider plateTrigger;
-    private Animator animator;
+    
+    [Header("Eventi")] // NUOVO
+    public UnityEvent OnPressed;  // NUOVO: Evento quando si attiva
+    public UnityEvent OnReleased; // NUOVO: Evento quando si disattiva
 
-    // Tenere traccia degli oggetti (GameObject) che attivano la piastra
+    private Animator animator;
     private readonly HashSet<GameObject> activeObjects = new HashSet<GameObject>();
     private bool isPressed = false;
 
@@ -27,37 +30,44 @@ public class PressureButton : MonoBehaviour
         relay.Init(this);
     }
 
-    private void SetAnimator(bool pressed)
+    private void SetPressedState(bool pressed)
     {
-        if (isPressed == pressed) return;
+        if (isPressed == pressed) return; // Se lo stato non cambia, non fare nulla
+
         isPressed = pressed;
         animator.SetBool(animatorBool, isPressed);
+
+        // NUOVO: Invoca gli eventi
+        if (isPressed)
+        {
+            Debug.Log("[PressureButton] Evento OnPressed invocato");
+            OnPressed?.Invoke();
+        }
+        else
+        {
+            Debug.Log("[PressureButton] Evento OnReleased invocato");
+            OnReleased?.Invoke();
+        }
     }
 
     private void UpdatePressedState()
     {
-        // Attiva se c'è almeno un oggetto valido sopra la piastra
-        SetAnimator(activeObjects.Count > 0);
+        SetPressedState(activeObjects.Count > 0);
     }
 
-    // Chiamate dal relay del trigger: riceviamo il Collider e decidiamo se l'oggetto
-    // è un attivatore controllando la presenza del component con nome "ActivatePress".
     internal void OnColliderEnter(Collider other)
     {
         if (other == null) return;
-        // preferiamo associare l'attivatore al GameObject del Rigidbody se presente,
-        // altrimenti al GameObject del collider stesso
         var go = other.attachedRigidbody != null ? other.attachedRigidbody.gameObject : other.gameObject;
         if (go == null) return;
 
-        // Uso GetComponent(string) per evitare di dover conoscere il tipo a compile-time.
+        // Cerca il componente per nome, come nel tuo script originale
         var hasActivate = go.GetComponent("ActivatePress") != null;
-        Debug.Log($"[PressureButton] OnColliderEnter: {go.name} has ActivatePress={hasActivate}");
+        
         if (hasActivate)
         {
-            if (activeObjects.Add(go)) // aggiunge solo se non presente
+            if (activeObjects.Add(go))
             {
-                Debug.Log($"[PressureButton] Activated by {go.name} (active count: {activeObjects.Count})");
                 UpdatePressedState();
             }
         }
@@ -69,13 +79,12 @@ public class PressureButton : MonoBehaviour
         var go = other.attachedRigidbody != null ? other.attachedRigidbody.gameObject : other.gameObject;
         if (go == null) return;
 
-        var removed = activeObjects.Remove(go);
-        Debug.Log($"[PressureButton] OnColliderExit: {go.name} removed={removed} (active count: {activeObjects.Count})");
-        if (removed)
+        if (activeObjects.Remove(go))
+        {
             UpdatePressedState();
+        }
     }
 
-    // --- helper annidato che inoltra gli eventi del trigger ---
     private class TriggerRelay : MonoBehaviour
     {
         private PressureButton owner;
@@ -87,15 +96,7 @@ public class PressureButton : MonoBehaviour
             if (col) col.isTrigger = true;
         }
 
-        private void OnTriggerEnter(Collider other)
-        {
-            // Inoltra il collider al proprietario; sarà lui a decidere se attivare
-            owner.OnColliderEnter(other);
-        }
-
-        private void OnTriggerExit(Collider other)
-        {
-            owner.OnColliderExit(other);
-        }
+        private void OnTriggerEnter(Collider other) => owner.OnColliderEnter(other);
+        private void OnTriggerExit(Collider other) => owner.OnColliderExit(other);
     }
 }
