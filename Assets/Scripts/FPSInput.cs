@@ -293,7 +293,6 @@ public class FPSInput : MonoBehaviour
             heldObjRb.useGravity = false;
             heldObjRb.linearDamping = 10f;
             heldObjRb.constraints = RigidbodyConstraints.FreezeRotation;
-            heldObjRb.transform.parent = holdArea;
             heldObj = pickObj;
         }
     }
@@ -318,6 +317,10 @@ public class FPSInput : MonoBehaviour
             Vector3 toTarget = (holdArea.position - heldObj.transform.position);
             heldObjRb.AddForce(toTarget * pickupForce, ForceMode.Acceleration);
         }
+
+        // Ruota l'oggetto verso la direzione della camera con un Lerp
+        Quaternion targetRot = (playerCamera != null) ? playerCamera.transform.rotation : holdArea.rotation;
+        heldObjRb.MoveRotation(Quaternion.Lerp(heldObj.transform.rotation, targetRot, Time.fixedDeltaTime * 10f));
     }
 
     // ===================== DEAD/RESUME =====================
