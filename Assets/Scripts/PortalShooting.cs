@@ -36,7 +36,8 @@ public class PortalShooting : MonoBehaviour
     [SerializeField] 
     private Material _orangeMaterial;
 
-    [SerializeField, Range(1f, 90f)] 
+    [SerializeField, Range(1f, 90f)]
+    private float rotationSnapAngle = 15f;
 
     [Header("Debug")]
     [Tooltip("Mostra il raycast di piazzamento nella Scene View")]
@@ -60,8 +61,6 @@ public class PortalShooting : MonoBehaviour
 
 
     private Camera _camera;
-    private GameObject _bluePortal;
-    private GameObject _orangePortal;
 
     // Crosshair state
     private bool _canPlacePortal = false;
@@ -100,11 +99,11 @@ public class PortalShooting : MonoBehaviour
 
         if (Input.GetMouseButtonDown(0))
         {
-            TryPlace(ref _bluePortal, _blueMaterial, "BluePortalTag");
+            TryPlace(_blueMaterial, "blue");
         }
         else if (Input.GetMouseButtonDown(1))
         {
-            TryPlace(ref _orangePortal, _orangeMaterial, "OrangePortalTag");
+            TryPlace(_orangeMaterial, "orange");
         }
 
         UpdatePortalLinks();
@@ -118,13 +117,15 @@ public class PortalShooting : MonoBehaviour
 
     private void UpdatePortalLinks()
     {
-        if (_bluePortal == null || _orangePortal == null) return;
+        GameObject bluePortal = Managers.Portal.GetPortal("blue");
+        GameObject orangePortal = Managers.Portal.GetPortal("orange");
+        if (bluePortal == null || orangePortal == null) return;
 
-        PortalLogic blueLogic = _bluePortal.GetComponent<PortalLogic>();
-        PortalLogic orangeLogic = _orangePortal.GetComponent<PortalLogic>();
+        PortalLogic blueLogic = bluePortal.GetComponent<PortalLogic>();
+        PortalLogic orangeLogic = orangePortal.GetComponent<PortalLogic>();
 
-        blueLogic.SetOtherPortal(_orangePortal, orangeLogic.GetSurfaceMaterial());
-        orangeLogic.SetOtherPortal(_bluePortal, blueLogic.GetSurfaceMaterial());
+        blueLogic.SetOtherPortal(orangePortal, orangeLogic.GetSurfaceMaterial());
+        orangeLogic.SetOtherPortal(bluePortal, blueLogic.GetSurfaceMaterial());
 
         blueLogic.EnablePortal(true);
         orangeLogic.EnablePortal(true);
@@ -153,7 +154,7 @@ public class PortalShooting : MonoBehaviour
         _canPlacePortal = true;
     }
 
-    void TryPlace(ref GameObject portalRef, Material portalMaterial, string portalTag)
+    void TryPlace(Material portalMaterial, string portalColor)
     {
         Vector3 point = new Vector3(_camera.pixelWidth * 0.5f, _camera.pixelHeight * 0.5f, 0);
         Ray ray = _camera.ScreenPointToRay(point);
@@ -181,38 +182,25 @@ public class PortalShooting : MonoBehaviour
         }
         else
         {
-            // --- INIZIO MODIFICA ---
-
-            // 1. Ottieni la direzione "su" desiderata dal player
             Vector3 playerProjectedUp = Vector3.ProjectOnPlane(this.transform.forward, hitSurfaceNormal).normalized;
             if (playerProjectedUp.sqrMagnitude < 1e-4f)
             {
                 playerProjectedUp = Vector3.ProjectOnPlane(this.transform.up, hitSurfaceNormal).normalized;
             }
 
-            // 2. Ottieni una direzione "su" di riferimento stabile (es. Z del mondo)
             Vector3 referenceUp = Vector3.ProjectOnPlane(Vector3.forward, hitSurfaceNormal).normalized;
             if (referenceUp.sqrMagnitude < 1e-4f)
             {
                 referenceUp = Vector3.ProjectOnPlane(Vector3.right, hitSurfaceNormal).normalized;
             }
 
-            // 3. Calcola l'angolo tra il riferimento e la visuale del player
             float angle = Vector3.SignedAngle(referenceUp, playerProjectedUp, hitSurfaceNormal);
 
-            // 4. "Snappa" l'angolo.
-            // MODIFICA CRITICA: Su pavimenti/soffitti, forziamo uno snap a 90 gradi 
-            // per evitare l'effetto "rombo/diagonale" e allinearlo alla griglia del mondo.
-            float floorSnap = 90.0f; 
-            float snappedAngle = Mathf.Round(angle / floorSnap) * floorSnap;
+            float snappedAngle = Mathf.Round(angle / rotationSnapAngle) * rotationSnapAngle;
 
-            // 5. Calcola il nuovo vettore portalUp ruotando il riferimento dell'angolo snappato
             portalUp = Quaternion.AngleAxis(snappedAngle, hitSurfaceNormal) * referenceUp;
             
-            // 6. Calcola portalRight
             portalRight = Vector3.Cross(hitSurfaceNormal, portalUp).normalized;
-
-            // --- FINE MODIFICA ---
         }
 
         // Primo tentativo di piazzamento nel punto mirato
@@ -243,8 +231,7 @@ public class PortalShooting : MonoBehaviour
         Vector3 finalPos = correctedHitPoint + hitSurfaceNormal * surfaceOffset;
         Quaternion rotation = Quaternion.LookRotation(hitSurfaceNormal, portalUp);
 
-        // Gestione Conflitti (Sovrapposizione con l'altro portale)
-        GameObject otherPortal = (portalTag == "BluePortalTag") ? _orangePortal : _bluePortal;
+        GameObject otherPortal = (portalColor == "blue") ? Managers.Portal.GetPortal("orange") : Managers.Portal.GetPortal("blue");
 
         if (CheckPortalOverlap(finalPos, rotation, otherPortal))
         {
@@ -258,7 +245,7 @@ public class PortalShooting : MonoBehaviour
             }
         }
 
-        InstantiatePortal(ref portalRef, finalPos, rotation, portalTag, portalMaterial, hit.transform);
+        InstantiatePortal(finalPos, rotation, portalColor, portalMaterial, hit.transform);
     }
 
 
@@ -833,25 +820,24 @@ public class PortalShooting : MonoBehaviour
         return false;
     }
 
-    private void InstantiatePortal(ref GameObject portalRef, Vector3 position, Quaternion rotation, string portalTag, Material portalMaterial, Transform parent)
+    private void InstantiatePortal(Vector3 position, Quaternion rotation, string portalColor, Material portalMaterial, Transform parent)
     {
+        GameObject portalRef = Managers.Portal.GetPortal(portalColor);
         if (portalRef != null)
         {
             Destroy(portalRef);
         }
 
         portalRef = Instantiate(_portalPrefab, position, rotation);
-        portalRef.tag = portalTag;
+        // portalRef.tag = portalColor; // is this needed????
 
         PortalLogic logic = portalRef.GetComponent<PortalLogic>();
-        PortalTeleport tp = portalRef.GetComponentInChildren<PortalTeleport>();
 
         logic.AssignColor(portalMaterial);
-        logic.SetPlayer(this.gameObject);
-        tp.SetPlayer(this.gameObject);
 
         portalRef.transform.SetParent(parent, true);
         logic.AdjustTriggerSize();
+        Managers.Portal.SetPortal(portalRef, portalColor);
     }
 
     private void GetPortalDimensionsFromPrefab()
@@ -959,22 +945,19 @@ public class PortalShooting : MonoBehaviour
         surfaceOffset = (portalDepth * 0.5f) + SURFACE_BUFFER;
     }
 
-    public GameObject GetPortal(string which)
-    {
-        return which == "blue" ? _bluePortal : (which == "orange") ? _orangePortal : null;
-    }
-
     public void DestroyPortals()
     {
-        if (_bluePortal != null)
+        GameObject bluePortal = Managers.Portal.GetPortal("blue");
+        if (bluePortal != null)
         {
-            Destroy(_bluePortal);
-            _bluePortal = null;
+            Destroy(bluePortal);
+            Managers.Portal.SetPortal(null, "blue");
         }
-        if (_orangePortal != null)
+        GameObject orangePortal = Managers.Portal.GetPortal("orange");
+        if (orangePortal != null)
         {
-            Destroy(_orangePortal);
-            _orangePortal = null;
+            Destroy(orangePortal);
+            Managers.Portal.SetPortal(null, "orange");
         }
     }
 

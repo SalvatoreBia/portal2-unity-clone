@@ -5,14 +5,12 @@ using UnityEngine.UIElements;
 public class PortalLogic : MonoBehaviour
 {
     private Camera _camera;
-
-    private GameObject _player;
-
     [SerializeField] private GameObject _frame;
     [SerializeField] private GameObject _surface;
 
     private bool _isActive;
     private GameObject _otherPortal;
+    private Material _portalMaterial;
 
     private Matrix4x4 _originalProjection;
     private Material _otherPortalMaterial;
@@ -20,6 +18,12 @@ public class PortalLogic : MonoBehaviour
 
     private float triggerScaleFactorX = 1f;
     private float triggerScaleFactorY = 1.5f;
+    private float triggerZExpansion = 0.5f;
+
+    public void ResetSurfaceMaterial()
+    {
+        _surface.GetComponent<Renderer>().material = _portalMaterial;
+    }
 
     public void SetOtherPortal(GameObject p, Material m)
     {
@@ -40,6 +44,11 @@ public class PortalLogic : MonoBehaviour
     public void AssignColor(Material m)
     {
         var renderer = _frame.GetComponent<Renderer>();
+        if (_otherPortal == null)
+        {
+            _portalMaterial = _surface.GetComponent<Renderer>().material;
+            _surface.GetComponent<Renderer>().material = m;
+        }
         if (renderer == null)
         {
             Debug.LogWarning("Portal frame has no Renderer!", this);
@@ -91,8 +100,8 @@ public class PortalLogic : MonoBehaviour
         // Assign the new RenderTexture to the '_MainTex' property of our portal shader.
         if (_otherPortalMaterial != null)
         {
-            //_otherPortalMaterial.SetTexture("_MainTex", renderTexture);
-            //_otherPortalMaterial.SetInt("displayMask", 1);
+            _otherPortalMaterial.SetTexture("_MainTex", renderTexture);
+            _otherPortalMaterial.SetInt("displayMask", 1);
         }
 
     }
@@ -106,7 +115,8 @@ public class PortalLogic : MonoBehaviour
 
     void Update()
     {
-        if (_player == null || _otherPortal == null || !_isActive) return;
+        GameObject player = Managers.Player.GetPlayer();
+        if (player == null || _otherPortal == null || !_isActive) return;
 
         // Get the camera from the other portal.
         Camera otherCamera = _otherPortal.GetComponentInChildren<Camera>();
@@ -142,6 +152,12 @@ public class PortalLogic : MonoBehaviour
         // After positioning the camera, set up the clipping plane.
         SetupObliqueClipPlane(otherCamera);
     }
+    void OnTriggerEnter(Collider other)
+    {
+        if (!_isActive) return;
+        IgnoreWallCollision(other, true); // TODO: why this here
+    }
+
     void OnTriggerStay(Collider other)
     {
         if (!_isActive) return;
@@ -154,13 +170,25 @@ public class PortalLogic : MonoBehaviour
         IgnoreWallCollision(other, false);
     }
 
+    public void OnPlayerTeleported(GameObject player)
+    {
+        Collider playerCollider = player.GetComponent<Collider>();
+        if (playerCollider != null)
+        {
+            IgnoreWallCollision(playerCollider, true);
+        }
+    }
+
     // this method can enable / disable the collider of the 
     // portable surface where the portal is currently placed
     private void IgnoreWallCollision(Collider other, bool enable)
     {
         GameObject parentSurface = this.gameObject.transform.parent.gameObject;
         Collider parentCollider = parentSurface.GetComponent<Collider>();
-        Physics.IgnoreCollision(other, parentCollider, enable);
+        if (parentCollider != null)
+        {
+            Physics.IgnoreCollision(other, parentCollider, enable);
+        }
     }
     
     void SetupObliqueClipPlane(Camera cam)
@@ -185,7 +213,7 @@ public class PortalLogic : MonoBehaviour
 
     static Vector4 CameraSpacePlane(Camera cam, Vector3 pos, Vector3 normal, float sideSign)
     {
-        Vector3 offsetPos = pos + normal * 0.15f; // Aumentato da 0.07f per migliore clipping
+        Vector3 offsetPos = pos + normal * 0.01f;
         Matrix4x4 m = cam.worldToCameraMatrix;
         Vector3 cpos = m.MultiplyPoint(offsetPos);
         // Vector3 point = m.inverse.MultiplyPoint(new Vector3(0.0f, 0.0f, 0.0f));
@@ -227,16 +255,15 @@ public class PortalLogic : MonoBehaviour
     public void EnablePortal(bool b)
     {
         _isActive = b;
+        if (_isActive && _otherPortal != null)
+        {
+            _otherPortal.GetComponent<PortalLogic>().ResetSurfaceMaterial();
+        }
     }
 
     public bool IsActive()
     {
         return _isActive;
-    }
-
-    public void SetPlayer(GameObject obj)
-    {
-        _player = obj;
     }
 
     public void AdjustTriggerSize()
@@ -251,7 +278,7 @@ public class PortalLogic : MonoBehaviour
         trigger.size = new Vector3(
             oldSize.x - (triggerScaleFactorX * dot),
             oldSize.y - (triggerScaleFactorY * dot),
-            oldSize.z
+            oldSize.z + triggerZExpansion
         );
 
         trigger.center = newCenter;
