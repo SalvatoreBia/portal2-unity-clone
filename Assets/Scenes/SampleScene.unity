@@ -971,6 +971,7 @@ GameObject:
   - component: {fileID: 1328935296}
   - component: {fileID: 1328935299}
   - component: {fileID: 1328935300}
+  - component: {fileID: 1328935301}
   m_Layer: 7
   m_Name: PlayerCamera
   m_TagString: MainCamera
@@ -1126,6 +1127,18 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: c2ba15efe078aefb2824d97d13739bc7, type: 3}
   m_Name: 
   m_EditorClassIdentifier: '::'
+--- !u!114 &1328935301
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1328935294}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 75ae0d0515d7943dd8a691f62d1c51ca, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
 --- !u!1 &1425841684
 GameObject:
   m_ObjectHideFlags: 0
@@ -1562,7 +1575,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 3907632326021035379, guid: 0dcdceb2e48cfd6b2bb7b96d61e922c2, type: 3}
       propertyPath: m_LocalPosition.x
-      value: -0.25
+      value: 8.17
       objectReference: {fileID: 0}
     - target: {fileID: 3907632326021035379, guid: 0dcdceb2e48cfd6b2bb7b96d61e922c2, type: 3}
       propertyPath: m_LocalPosition.y
