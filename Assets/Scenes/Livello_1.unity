@@ -5352,6 +5352,90 @@ Transform:
   - {fileID: 225783352}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &984662724
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 984662729}
+  - component: {fileID: 984662728}
+  - component: {fileID: 984662727}
+  - component: {fileID: 984662726}
+  - component: {fileID: 984662725}
+  m_Layer: 0
+  m_Name: Managers
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &984662725
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 984662724}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 18f9b45608b5b4deeaa5f2ee6f5d277c, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+--- !u!114 &984662726
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 984662724}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 23274b866bf3e4806bb6f455d75634b5, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+--- !u!114 &984662727
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 984662724}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 85569ea38c3554aa6b4ee973f7b75dcb, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  _player: {fileID: 1425841684}
+--- !u!114 &984662728
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 984662724}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a88d35fdb6cf040a0b89dbc13cf4f132, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+--- !u!4 &984662729
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 984662724}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1047034607
 GameObject:
   m_ObjectHideFlags: 0
@@ -7412,6 +7496,7 @@ GameObject:
   - component: {fileID: 1328935296}
   - component: {fileID: 1328935299}
   - component: {fileID: 1328935300}
+  - component: {fileID: 1328935301}
   m_Layer: 7
   m_Name: PlayerCamera
   m_TagString: MainCamera
@@ -7567,6 +7652,18 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: c2ba15efe078aefb2824d97d13739bc7, type: 3}
   m_Name: 
   m_EditorClassIdentifier: '::'
+--- !u!114 &1328935301
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1328935294}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 75ae0d0515d7943dd8a691f62d1c51ca, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
 --- !u!1 &1410127451
 GameObject:
   m_ObjectHideFlags: 0
@@ -7618,6 +7715,7 @@ GameObject:
   - component: {fileID: 1425841695}
   - component: {fileID: 1425841696}
   - component: {fileID: 1425841697}
+  - component: {fileID: 1425841698}
   m_Layer: 7
   m_Name: Player
   m_TagString: Untagged
@@ -7753,6 +7851,7 @@ MonoBehaviour:
   raysPerSide: 10
   _blueMaterial: {fileID: 2100000, guid: a724ea0681490757e83b4d5606f97289, type: 2}
   _orangeMaterial: {fileID: 2100000, guid: 30832ca5391312da99fce69f184ef99e, type: 2}
+  rotationSnapAngle: 15
   visualizzaRaycast: 1
   durataDebugScene: 1
   portalFrameThicknessX: 0
@@ -7846,6 +7945,22 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 8e01192bf759e9a43b08935701bfd9aa, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::ActivatePress
+--- !u!114 &1425841698
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1425841684}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5806d38816536434b9897c72c01a4de4, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  isPlayer: 0
+  isHeld: 0
+  _teleportCooldown: 0.1
+  _teleportGraceDistance: 0.2
 --- !u!1 &1514808920
 GameObject:
   m_ObjectHideFlags: 0
@@ -10522,3 +10637,4 @@ SceneRoots:
   - {fileID: 2014126465}
   - {fileID: 1068319343}
   - {fileID: 411533749}
+  - {fileID: 984662729}
