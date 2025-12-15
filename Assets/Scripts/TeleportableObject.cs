@@ -55,9 +55,9 @@ public class TeleportableObject : MonoBehaviour
         _strategy?.LateUpdate();
     }
 
-    public void OnPortalEnter()
+    public void OnPortalEnter(GameObject fromPortal, GameObject toPortal)
     {
-        _strategy?.OnPortalEnter();
+        _strategy?.OnPortalEnter(fromPortal, toPortal);
     }
 
     public void OnPortalStay(GameObject fromPortal, GameObject toPortal)

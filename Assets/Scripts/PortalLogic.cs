@@ -20,6 +20,10 @@ public class PortalLogic : MonoBehaviour
     private float triggerScaleFactorY = 1.5f;
     private float triggerZExpansion = 0.5f;
 
+    public int recursionLimit = 5;
+    public float nearClipLimit = 0.2f;
+    private Renderer screenRenderer; 
+
     public void ResetSurfaceMaterial()
     {
         _surface.GetComponent<Renderer>().material = _portalMaterial;
@@ -106,52 +110,149 @@ public class PortalLogic : MonoBehaviour
 
     }
 
+    void OnEnable()
+    {
+        PortalCameraRenderer.RegisterPortal(this);
+    }
+
+    void OnDisable()
+    {
+        PortalCameraRenderer.UnregisterPortal(this);
+    }
+
     void Start()
     {
         _camera = GetComponentInChildren<Camera>();
+        screenRenderer = _surface.GetComponent<Renderer>();
         //_otherPortal = null;
         EnablePortal(false);
     }
 
-    void Update()
+    public void Render()
     {
-        GameObject player = Managers.Player.GetPlayer();
-        if (player == null || _otherPortal == null || !_isActive) return;
+        if (_otherPortal == null) 
+        {
+            // Debug.Log($"{name}: Render skipped - No linked portal");
+            return;
+        }
+        if (!_isActive) 
+        {
+            // Debug.Log($"{name}: Render skipped - Not active");
+            return;
+        }
+        if (_camera == null)
+        {
+             // Debug.Log($"{name}: Render skipped - No camera");
+             return;
+        }
 
-        // Get the camera from the other portal.
-        Camera otherCamera = _otherPortal.GetComponentInChildren<Camera>();
-        if (otherCamera == null) return;
+        // Ensure texture
+        if (renderTexture == null || renderTexture.width != Screen.width || renderTexture.height != Screen.height)
+        {
+            if (renderTexture != null) renderTexture.Release();
+            renderTexture = new RenderTexture(Screen.width, Screen.height, 24);
+            _camera.targetTexture = renderTexture;
+            if (_otherPortalMaterial != null)
+            {
+                _otherPortalMaterial.SetTexture("_MainTex", renderTexture);
+                _otherPortalMaterial.SetInt("displayMask", 1);
+            }
+        }
 
-        // Get necessary transforms
+        if (!Camera.main) return;
         Transform mainCamTransform = Camera.main.transform;
-        Transform entryPortalTransform = this.transform;
-        Transform exitPortalTransform = _otherPortal.transform;
+        
+        // Base Setup
+        Matrix4x4 baseProjection = Camera.main.projectionMatrix;
+        _camera.projectionMatrix = baseProjection;
+        
+        // Sync culling mask but ensure Player is visible
+        _camera.cullingMask = Camera.main.cullingMask;
+        int playerLayer = LayerMask.NameToLayer("Player");
+        if (playerLayer != -1)
+        {
+            _camera.cullingMask |= (1 << playerLayer);
+        }
+        
+        Matrix4x4 localToWorldMatrix = mainCamTransform.localToWorldMatrix;
+        Vector3[] renderPositions = new Vector3[recursionLimit];
+        Quaternion[] renderRotations = new Quaternion[recursionLimit];
 
-        // This matrix flips the camera 180 degrees around the portal's local Y (up) axis.
-        // This is what makes it look like you're looking "through" to the other side.
-        Matrix4x4 flipMatrix = Matrix4x4.Rotate(Quaternion.Euler(0, 180, 0));
+        int startIndex = 0;
 
-        // Calculate the portal camera's world matrix.
-        // Reading from right to left:
-        // 1. Start with the main camera's world position/rotation.
-        // 2. Convert it to be relative to the entry portal (world -> local).
-        // 3. Apply the 180-degree flip.
-        // 4. Convert that flipped transform to be relative to the exit portal (local -> world).
-        Matrix4x4 portalCamMatrix =
-            exitPortalTransform.localToWorldMatrix *
-            flipMatrix *
-            entryPortalTransform.worldToLocalMatrix *
-            mainCamTransform.localToWorldMatrix;
+        // Calculate Recursion Transforms
+        for (int i = 0; i < recursionLimit; i++)
+        {
+            // Calculate matrix: Player -> LinkedPortal (Other) -> This Portal
+            // Calculate matrix: Player -> LinkedPortal (Other) -> This Portal
+            // Original Update() logic: exit * flip * entry_inv * player
+            // Here 'transform' is exit (where we render from), '_otherPortal' is entry (where player is)
+            
+            // Matrix4x4 flipMatrix = Matrix4x4.Rotate(Quaternion.Euler(0, 180, 0));
+            // But doing it every frame/iter is wasteful. 
+            // Better to inline or precalc. 
+            
+            // localToWorldMatrix = transform.localToWorldMatrix * flipMatrix * _otherPortal.transform.worldToLocalMatrix * localToWorldMatrix;
+            
+            // Wait, standard matrix multiplication order for "Apply A then B" is B * A?
+            // Unity Matrix multiplication: A * B means apply B then A? 
+            // No, Unity vectors are column vectors. M * v.
+            // So Transformations are applied Right to Left.
+            // Pos_New = M_Final * Pos.
+            // Pos_New = (A * B) * Pos = A * (B * Pos).
+            // So "A * B" means "Apply B, then Apply A".
+            
+            // We want: Player -> WorldToLocal(B) -> Flip -> LocalToWorld(A).
+            // So: A * Flip * B_inv * Player.
+            
+            localToWorldMatrix = transform.localToWorldMatrix * Matrix4x4.Rotate(Quaternion.Euler(0, 180, 0)) * _otherPortal.transform.worldToLocalMatrix * localToWorldMatrix;
+            
+            int renderOrderIndex = recursionLimit - i - 1;
+            renderPositions[renderOrderIndex] = localToWorldMatrix.GetColumn(3);
+            renderRotations[renderOrderIndex] = localToWorldMatrix.rotation;
+            
+            // Optimization: Bounds check could go here
+        }
 
-        // Apply the calculated matrix to the portal camera.
-        otherCamera.transform.SetPositionAndRotation(
-            portalCamMatrix.GetColumn(3), // Position is the 4th column (index 3) of the matrix
-            portalCamMatrix.rotation      // Rotation can be extracted directly
-        );
+        // Hide screen so camera can see through
+        var initialShadowMode = screenRenderer.shadowCastingMode;
+        screenRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly;
+        
+        // Hide the view on the connected portal (so we can see through it in the render)
+        // Wait, if we are rendering View 0 (deepest), we want B's screen to be ON (showing previous frame/nothing?).
+        // Reference: linkedPortal.screen.material.SetInt ("displayMask", 0); (BEFORE LOOP)
+        // Then inside loop: if (i == startIndex) displayMask = 1.
+        // So initially B is OFF (Hole).
+        // First pass (Deepest): Turn B ON. (Show "End of Infinity").
+        // A renders. A sees B (ON). A captures B's surface.
+        // Second pass: B is still ON. A sees B (showing result of First Pass).
+        
+        if (_otherPortalMaterial != null) _otherPortalMaterial.SetInt("displayMask", 0);
 
-        // After positioning the camera, set up the clipping plane.
-        SetupObliqueClipPlane(otherCamera);
+        for (int i = startIndex; i < recursionLimit; i++)
+        {
+            // Check for safe position
+            if (float.IsNaN(renderPositions[i].x) || float.IsInfinity(renderPositions[i].x))
+            {
+               continue;
+            }
+
+            _camera.transform.SetPositionAndRotation(renderPositions[i], renderRotations[i]);
+            
+            if (_otherPortalMaterial != null && i == startIndex)
+            {
+                _otherPortalMaterial.SetInt("displayMask", 1);
+            }
+
+            SetupObliqueClipPlane(_camera, baseProjection);
+            _camera.Render();
+        }
+
+        // Restore
+        screenRenderer.shadowCastingMode = initialShadowMode;
     }
+
+    // Removed Update()
     void OnTriggerEnter(Collider other)
     {
         if (!_isActive) return;
@@ -191,29 +292,35 @@ public class PortalLogic : MonoBehaviour
         }
     }
     
-    void SetupObliqueClipPlane(Camera cam)
+    void SetupObliqueClipPlane(Camera cam, Matrix4x4 baseProjection)
     {
-        if (_originalProjection == default(Matrix4x4))
-        {
-            _originalProjection = cam.projectionMatrix;
-        }
+        cam.projectionMatrix = baseProjection;
 
-        cam.projectionMatrix = _originalProjection;
-        Matrix4x4 obliqueProjection = _originalProjection;
-
-        Vector3 portalPos = _otherPortal.transform.position;
-        Vector3 portalNormal = _otherPortal.transform.forward;
-
+        Vector3 portalPos = transform.position;
+        Vector3 portalNormal = transform.forward;
+        
+        // Calculate plane in camera space
         Vector4 cameraSpaceClipPlane = CameraSpacePlane(cam, portalPos, portalNormal, 1.0f);
         
-        CalculateObliqueMatrix(ref obliqueProjection, cameraSpaceClipPlane);
+        // Calculate distance for safety check
+        // Plane equation: Ax + By + Cz + D = 0.
+        // Distance from origin (0,0,0) to plane (nx, ny, nz, d) is D (if normal is normalized).
+        // Camera is at origin in Camera Space. 
+        // So distance is cameraSpaceClipPlane.w?
+        // Let's verify: CameraSpacePlane returns (nx, ny, nz, -dot(cpos, cnormal)).
+        // So w is -distance. 
+        float camSpaceDst = -cameraSpaceClipPlane.w;
         
-        cam.projectionMatrix = obliqueProjection;
+        if (Mathf.Abs(camSpaceDst) > nearClipLimit)
+        {
+            // Use Unity's built-in calculation which handles the projection modification
+            cam.projectionMatrix = cam.CalculateObliqueMatrix(cameraSpaceClipPlane);
+        }
     }
 
     static Vector4 CameraSpacePlane(Camera cam, Vector3 pos, Vector3 normal, float sideSign)
     {
-        Vector3 offsetPos = pos + normal * 0.01f;
+        Vector3 offsetPos = pos + normal * 0.0f; // Reduced from 0.01f to prevent slicing artifacts
         Matrix4x4 m = cam.worldToCameraMatrix;
         Vector3 cpos = m.MultiplyPoint(offsetPos);
         // Vector3 point = m.inverse.MultiplyPoint(new Vector3(0.0f, 0.0f, 0.0f));

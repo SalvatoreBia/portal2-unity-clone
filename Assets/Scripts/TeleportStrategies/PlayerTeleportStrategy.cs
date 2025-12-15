@@ -24,15 +24,19 @@ public class PlayerTeleportStrategy : ITeleportStrategy
         _lastPosition = _context.transform.position;
     }
 
-    public void OnPortalEnter()
+    public void OnPortalEnter(GameObject fromPortal, GameObject toPortal)
     {
-        // No specific cleanup for player
+        if (toPortal != null)
+        {
+            UpdatePhantom(fromPortal, toPortal);
+        }
     }
 
     public void OnPortalExit()
     {
         if (_phantom != null)
         {
+            _phantom.SetActive(false);
             Object.Destroy(_phantom);
             _phantom = null;
         }
@@ -70,6 +74,7 @@ public class PlayerTeleportStrategy : ITeleportStrategy
     {
         if (_phantom != null)
         {
+            _phantom.SetActive(false);
             Object.Destroy(_phantom);
             _phantom = null;
         }

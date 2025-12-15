@@ -13,7 +13,7 @@ public class PropTeleportStrategy : ITeleportStrategy
     {
         // Not used for props
     }
-    public void OnPortalEnter()
+    public void OnPortalEnter(GameObject fromPortal, GameObject toPortal)
     {
         // Not used for props
     }

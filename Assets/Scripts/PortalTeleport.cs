@@ -24,7 +24,7 @@ public class PortalTeleport : MonoBehaviour
         if (other.gameObject.GetComponent<Rigidbody>() == null) return;
         TeleportableObject to = other.GetComponent<TeleportableObject>();
         if (to == null) return;
-        to.OnPortalEnter();
+        to.OnPortalEnter(_portalLogic.gameObject, _portalLogic.GetOtherPortal());
     }
 
 
