@@ -1,4 +1,3 @@
 ﻿<Solution>
-  <Project Path="FSP.MAST.Scripts.csproj" />
   <Project Path="Assembly-CSharp.csproj" />
 </Solution>
