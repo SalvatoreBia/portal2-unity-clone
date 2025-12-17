@@ -333,8 +333,7 @@ public class FPSInput : MonoBehaviour
             heldObjRb.AddForce(toTarget * pickupForce, ForceMode.Acceleration);
         }
 
-        // Ruota l'oggetto verso la direzione della camera con un Lerp
-        Quaternion targetRot = (playerCamera != null) ? playerCamera.transform.rotation : holdArea.rotation;
+        Quaternion targetRot = transform.rotation;
         heldObjRb.MoveRotation(Quaternion.Lerp(heldObj.transform.rotation, targetRot, Time.fixedDeltaTime * 10f));
     }
 
