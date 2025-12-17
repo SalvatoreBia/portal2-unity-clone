@@ -1,0 +1,11 @@
+Model Information:
+* title:	Laser Receiver
+* source:	https://sketchfab.com/3d-models/laser-receiver-6e3fc4c9d32645218d30f686e053ba62
+* author:	Li-ion (https://sketchfab.com/Li-ion)
+
+Model License:
+* license type:	CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+* requirements:	Author must be credited. Commercial use is allowed.
+
+If you use this 3D model in your project be sure to copy paste this credit wherever you share it:
+This work is based on "Laser Receiver" (https://sketchfab.com/3d-models/laser-receiver-6e3fc4c9d32645218d30f686e053ba62) by Li-ion (https://sketchfab.com/Li-ion) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
