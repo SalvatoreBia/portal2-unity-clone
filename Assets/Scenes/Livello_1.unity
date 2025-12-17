@@ -1975,11 +1975,11 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 8648867362662132011, guid: 60e9cd7b0237f04468aff59eb0167242, type: 3}
       propertyPath: OnPressed.m_PersistentCalls.m_Calls.Array.data[0].m_Mode
-      value: 1
+      value: 6
       objectReference: {fileID: 0}
     - target: {fileID: 8648867362662132011, guid: 60e9cd7b0237f04468aff59eb0167242, type: 3}
       propertyPath: OnPressed.m_PersistentCalls.m_Calls.Array.data[1].m_Mode
-      value: 1
+      value: 6
       objectReference: {fileID: 0}
     - target: {fileID: 8648867362662132011, guid: 60e9cd7b0237f04468aff59eb0167242, type: 3}
       propertyPath: OnReleased.m_PersistentCalls.m_Calls.Array.data[0].m_Mode
@@ -1992,11 +1992,11 @@ PrefabInstance:
     - target: {fileID: 8648867362662132011, guid: 60e9cd7b0237f04468aff59eb0167242, type: 3}
       propertyPath: OnPressed.m_PersistentCalls.m_Calls.Array.data[0].m_Target
       value: 
-      objectReference: {fileID: 0}
+      objectReference: {fileID: 85326835}
     - target: {fileID: 8648867362662132011, guid: 60e9cd7b0237f04468aff59eb0167242, type: 3}
       propertyPath: OnPressed.m_PersistentCalls.m_Calls.Array.data[1].m_Target
       value: 
-      objectReference: {fileID: 0}
+      objectReference: {fileID: 379622485}
     - target: {fileID: 8648867362662132011, guid: 60e9cd7b0237f04468aff59eb0167242, type: 3}
       propertyPath: OnReleased.m_PersistentCalls.m_Calls.Array.data[0].m_Target
       value: 
@@ -2015,11 +2015,11 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 8648867362662132011, guid: 60e9cd7b0237f04468aff59eb0167242, type: 3}
       propertyPath: OnPressed.m_PersistentCalls.m_Calls.Array.data[0].m_MethodName
-      value: Disable
+      value: SetActive
       objectReference: {fileID: 0}
     - target: {fileID: 8648867362662132011, guid: 60e9cd7b0237f04468aff59eb0167242, type: 3}
       propertyPath: OnPressed.m_PersistentCalls.m_Calls.Array.data[1].m_MethodName
-      value: Enable
+      value: SetActive
       objectReference: {fileID: 0}
     - target: {fileID: 8648867362662132011, guid: 60e9cd7b0237f04468aff59eb0167242, type: 3}
       propertyPath: OnReleased.m_PersistentCalls.m_Calls.Array.data[0].m_CallState
@@ -2039,11 +2039,11 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 8648867362662132011, guid: 60e9cd7b0237f04468aff59eb0167242, type: 3}
       propertyPath: OnPressed.m_PersistentCalls.m_Calls.Array.data[0].m_TargetAssemblyTypeName
-      value: EmancipationGrill, Assembly-CSharp
+      value: UnityEngine.GameObject, UnityEngine
       objectReference: {fileID: 0}
     - target: {fileID: 8648867362662132011, guid: 60e9cd7b0237f04468aff59eb0167242, type: 3}
       propertyPath: OnPressed.m_PersistentCalls.m_Calls.Array.data[1].m_TargetAssemblyTypeName
-      value: EmancipationGrill, Assembly-CSharp
+      value: UnityEngine.GameObject, UnityEngine
       objectReference: {fileID: 0}
     - target: {fileID: 8648867362662132011, guid: 60e9cd7b0237f04468aff59eb0167242, type: 3}
       propertyPath: OnReleased.m_PersistentCalls.m_Calls.Array.data[0].m_TargetAssemblyTypeName
@@ -2052,6 +2052,14 @@ PrefabInstance:
     - target: {fileID: 8648867362662132011, guid: 60e9cd7b0237f04468aff59eb0167242, type: 3}
       propertyPath: OnReleased.m_PersistentCalls.m_Calls.Array.data[1].m_TargetAssemblyTypeName
       value: EmancipationGrill, Assembly-CSharp
+      objectReference: {fileID: 0}
+    - target: {fileID: 8648867362662132011, guid: 60e9cd7b0237f04468aff59eb0167242, type: 3}
+      propertyPath: OnPressed.m_PersistentCalls.m_Calls.Array.data[0].m_Arguments.m_BoolArgument
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 8648867362662132011, guid: 60e9cd7b0237f04468aff59eb0167242, type: 3}
+      propertyPath: OnPressed.m_PersistentCalls.m_Calls.Array.data[1].m_Arguments.m_BoolArgument
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 8648867362662132011, guid: 60e9cd7b0237f04468aff59eb0167242, type: 3}
       propertyPath: OnPressed.m_PersistentCalls.m_Calls.Array.data[0].m_Arguments.m_ObjectArgumentAssemblyTypeName
