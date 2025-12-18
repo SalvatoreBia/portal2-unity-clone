@@ -7448,7 +7448,7 @@ GameObject:
   m_Component:
   - component: {fileID: 1002330148}
   m_Layer: 0
-  m_Name: Lava
+  m_Name: Death_Objects
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -7468,6 +7468,7 @@ Transform:
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 894810737}
+  - {fileID: 6633364648045888557}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1047034607
@@ -12718,7 +12719,7 @@ PrefabInstance:
   serializedVersion: 2
   m_Modification:
     serializedVersion: 3
-    m_TransformParent: {fileID: 0}
+    m_TransformParent: {fileID: 1002330148}
     m_Modifications:
     - target: {fileID: 4512767568206793828, guid: 88e743dc929a38aff8ccdec17d9a4c54, type: 3}
       propertyPath: m_Name
@@ -12730,15 +12731,15 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 4570997548608161896, guid: 88e743dc929a38aff8ccdec17d9a4c54, type: 3}
       propertyPath: m_LocalPosition.x
-      value: 0
+      value: -5
       objectReference: {fileID: 0}
     - target: {fileID: 4570997548608161896, guid: 88e743dc929a38aff8ccdec17d9a4c54, type: 3}
       propertyPath: m_LocalPosition.y
-      value: -4
+      value: -6
       objectReference: {fileID: 0}
     - target: {fileID: 4570997548608161896, guid: 88e743dc929a38aff8ccdec17d9a4c54, type: 3}
       propertyPath: m_LocalPosition.z
-      value: 0
+      value: -1
       objectReference: {fileID: 0}
     - target: {fileID: 4570997548608161896, guid: 88e743dc929a38aff8ccdec17d9a4c54, type: 3}
       propertyPath: m_LocalRotation.w
@@ -12750,11 +12751,11 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 4570997548608161896, guid: 88e743dc929a38aff8ccdec17d9a4c54, type: 3}
       propertyPath: m_LocalRotation.y
-      value: 0
+      value: -0
       objectReference: {fileID: 0}
     - target: {fileID: 4570997548608161896, guid: 88e743dc929a38aff8ccdec17d9a4c54, type: 3}
       propertyPath: m_LocalRotation.z
-      value: 0
+      value: -0
       objectReference: {fileID: 0}
     - target: {fileID: 4570997548608161896, guid: 88e743dc929a38aff8ccdec17d9a4c54, type: 3}
       propertyPath: m_LocalEulerAnglesHint.x
@@ -12776,6 +12777,11 @@ PrefabInstance:
       insertIndex: -1
       addedObject: {fileID: 777920592}
   m_SourcePrefab: {fileID: 100100000, guid: 88e743dc929a38aff8ccdec17d9a4c54, type: 3}
+--- !u!4 &6633364648045888557 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 4570997548608161896, guid: 88e743dc929a38aff8ccdec17d9a4c54, type: 3}
+  m_PrefabInstance: {fileID: 6633364648045888556}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0
@@ -12783,7 +12789,6 @@ SceneRoots:
   - {fileID: 410087041}
   - {fileID: 2056553580}
   - {fileID: 1425841688}
-  - {fileID: 6633364648045888556}
   - {fileID: 362470757}
   - {fileID: 195095567}
   - {fileID: 1613847081}
