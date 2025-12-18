@@ -4,7 +4,7 @@ using UnityEngine.Events;
 public class LaserCatcher : MonoBehaviour
 {
     [Header("Settings")]
-    [SerializeField] private float catchRadius = 0.05f;
+    [SerializeField] private float catchRadius = 0.3f;
 
     [Header("Events")]
     public UnityEvent OnActivated;

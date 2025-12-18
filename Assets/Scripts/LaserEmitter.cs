@@ -68,6 +68,9 @@ public class LaserEmitter : MonoBehaviour
 
     private void ProcessLaserRaycast(LineRenderer laser, Vector3 origin, Vector3 direction)
     {
+        LaserEmitter hitCube = null;
+        LaserCatcher hitCatcher = null;
+
         if (Physics.Raycast(origin, direction, out RaycastHit hit, Mathf.Infinity, _hitMask, QueryTriggerInteraction.Collide))
         {
             laser.SetPosition(1, hit.point);
@@ -79,11 +82,12 @@ public class LaserEmitter : MonoBehaviour
             }
             else if (hitObject.TryGetComponent(out LaserEmitter emitter) && emitter.CanReflect())
             {
+                hitCube = emitter;
                 HandleLaserCubeHit(emitter);
-                return;
             }
             else if (hitObject.TryGetComponent(out LaserCatcher catcher))
             {
+                hitCatcher = catcher;
                 HandleCatcherHit(hitObject, catcher, hit);
             }
         }
@@ -93,8 +97,11 @@ public class LaserEmitter : MonoBehaviour
             laser.SetPosition(1, endPosition);
         }
 
-        if (_lastActivatedCube != null)    ResetLastCubeReference();
-        if (_lastActivatedCatcher != null) ResetLastCatcherReference();
+        // Only reset if we're no longer hitting the same object
+        if (_lastActivatedCube != null && _lastActivatedCube != hitCube)
+            ResetLastCubeReference();
+        if (_lastActivatedCatcher != null && _lastActivatedCatcher != hitCatcher)
+            ResetLastCatcherReference();
     }
 
     private void HandlePortalHit(GameObject hitObject, RaycastHit hit, Vector3 direction)
@@ -120,7 +127,21 @@ public class LaserEmitter : MonoBehaviour
             _lastActivatedCube.SetActive(false);
         }
         _lastActivatedCube = emitter;
-        emitter.SetActive(true);
+        
+        // Genera il laser riflesso a partire dall'emission point del cubo
+        if (emitter._origin != null && _replicaIdx < _maxReplica)
+        {
+            Vector3 emissionPoint = emitter._origin.transform.position;
+            Vector3 emissionDirection = emitter._origin.transform.forward;
+            
+            LineRenderer replica = getNthReplicaAndIncrementCounter();
+            replica.enabled = true;
+            replica.useWorldSpace = true;
+            replica.positionCount = 2;
+            replica.SetPosition(0, emissionPoint);
+            
+            ProcessLaserRaycast(replica, emissionPoint, emissionDirection);
+        }
     }
 
     private void HandleCatcherHit(GameObject hitObject, LaserCatcher catcher, RaycastHit hit)
