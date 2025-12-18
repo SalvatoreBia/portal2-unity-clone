@@ -12,6 +12,7 @@ public class LaserEmitter : MonoBehaviour
 
     [Header("Laser Parameters")]
     [SerializeField] private bool       _isActive = true;
+    [SerializeField] private bool       _canReflect = false;
     [SerializeField] private GameObject _origin;
     [SerializeField] private LayerMask  _hitMask = ~0;
     [SerializeField] private float      _laserFallbackDistance = 150f;
@@ -22,6 +23,7 @@ public class LaserEmitter : MonoBehaviour
     [SerializeField] private float laserWidth;
 
     private LaserEmitter _lastActivatedCube;
+    private LaserCatcher _lastActivatedCatcher;
 
 
     void Start()
@@ -64,6 +66,82 @@ public class LaserEmitter : MonoBehaviour
         ProcessLaserRaycast(_laser, _origin.transform.position, _origin.transform.forward);
     }
 
+    private void ProcessLaserRaycast(LineRenderer laser, Vector3 origin, Vector3 direction)
+    {
+        if (Physics.Raycast(origin, direction, out RaycastHit hit, Mathf.Infinity, _hitMask, QueryTriggerInteraction.Collide))
+        {
+            laser.SetPosition(1, hit.point);
+
+            GameObject hitObject = hit.transform.gameObject;
+            if (hitObject.CompareTag("PortalSurface"))
+            {
+                HandlePortalHit(hitObject, hit, direction);
+            }
+            else if (hitObject.TryGetComponent(out LaserEmitter emitter) && emitter.CanReflect())
+            {
+                HandleLaserCubeHit(emitter);
+                return;
+            }
+            else if (hitObject.TryGetComponent(out LaserCatcher catcher))
+            {
+                HandleCatcherHit(hitObject, catcher, hit);
+            }
+        }
+        else
+        {
+            Vector3 endPosition = origin + (direction * _laserFallbackDistance);
+            laser.SetPosition(1, endPosition);
+        }
+
+        if (_lastActivatedCube != null)    ResetLastCubeReference();
+        if (_lastActivatedCatcher != null) ResetLastCatcherReference();
+    }
+
+    private void HandlePortalHit(GameObject hitObject, RaycastHit hit, Vector3 direction)
+    {
+        hitObject = hitObject.transform.parent.gameObject;
+
+        GameObject bp = Managers.Portal.GetPortal("blue");
+        GameObject op = Managers.Portal.GetPortal("orange");
+
+        if (bp != null && op != null)
+        {
+            GameObject src  = bp == hitObject ? bp : op;
+            GameObject dest = bp != hitObject ? bp : op;
+
+            ShootReplicasRecursively(hit, src, dest, direction);
+        }
+    }
+
+    private void HandleLaserCubeHit(LaserEmitter emitter)
+    {
+        if (_lastActivatedCube != null && _lastActivatedCube != emitter)
+        {
+            _lastActivatedCube.SetActive(false);
+        }
+        _lastActivatedCube = emitter;
+        emitter.SetActive(true);
+    }
+
+    private void HandleCatcherHit(GameObject hitObject, LaserCatcher catcher, RaycastHit hit)
+    {
+        if (_lastActivatedCatcher != null && _lastActivatedCatcher != catcher)
+        {
+            catcher.SetActive(false);
+        }
+        Collider col = hitObject.GetComponent<BoxCollider>();
+        Vector3 catcherCenter = col.bounds.center;
+        
+        bool isWithinRadius = Mathf.Abs(hit.point.x - catcherCenter.x) <= catcher.CatchRadius 
+                           && Mathf.Abs(hit.point.y - catcherCenter.y) <= catcher.CatchRadius;
+        
+        if (isWithinRadius)
+        {
+            _lastActivatedCatcher = catcher;
+            catcher.SetActive(true);
+        }
+    }
+
     private void ShootReplicasRecursively(RaycastHit rayHit, GameObject srcPortal, GameObject destPortal, Vector3 incomingLaserDirection)
     {
         if (_replicaIdx >= _maxReplica) return;
@@ -77,7 +155,7 @@ public class LaserEmitter : MonoBehaviour
         Vector3 exitDirection  = destPortal.transform.TransformDirection(localDirection);
         Vector3 finalDirection = Quaternion.AngleAxis(180, destPortal.transform.up) * exitDirection;
 
-        Vector3 safeExitPoint = exitPoint + (finalDirection);
+        Vector3 safeExitPoint = exitPoint + finalDirection;
 
         LineRenderer curr = getNthReplicaAndIncrementCounter();
         curr.enabled = true;
@@ -87,52 +165,6 @@ public class LaserEmitter : MonoBehaviour
         curr.SetPosition(0, exitPoint);
 
         ProcessLaserRaycast(curr, safeExitPoint, finalDirection);
-    }
-
-    private void ProcessLaserRaycast(LineRenderer laser, Vector3 origin, Vector3 direction)
-    {
-        if (Physics.Raycast(origin, direction, out RaycastHit hit, Mathf.Infinity, _hitMask, QueryTriggerInteraction.Collide))
-        {
-            laser.SetPosition(1, hit.point);
-
-            GameObject hitObject = hit.transform.gameObject;
-            if (hitObject.CompareTag("PortalSurface"))
-            {
-                hitObject = hitObject.transform.parent.gameObject;
-
-                GameObject bp = Managers.Portal.GetPortal("blue");
-                GameObject op = Managers.Portal.GetPortal("orange");
-
-                if (bp != null && op != null)
-                {
-                    GameObject src  = bp == hitObject ? bp : op;
-                    GameObject dest = bp != hitObject ? bp : op;
-
-                    ShootReplicasRecursively(hit, src, dest, direction);
-                }
-            }
-            else if (hitObject.TryGetComponent(out LaserEmitter emitter))
-            {
-                if (_lastActivatedCube != null && _lastActivatedCube != emitter)
-                {
-                    _lastActivatedCube.SetActive(false);
-                }
-                _lastActivatedCube = emitter;
-                emitter.SetActive(true);
-                return;
-            }
-        }
-        else
-        {
-            Vector3 endPosition = origin + (direction * _laserFallbackDistance);
-            laser.SetPosition(1, endPosition);
-        }
-
-        if (_lastActivatedCube != null)
-        {
-            _lastActivatedCube.SetActive(false);
-            _lastActivatedCube = null;
-        }
     }
 
     private void LaserStyleInitialization(LineRenderer laser)
@@ -163,11 +195,8 @@ public class LaserEmitter : MonoBehaviour
             orig.transform.SetParent(transform);
             
             LineRenderer curr = orig.AddComponent<LineRenderer>();
-
             LaserStyleInitialization(curr);
-            
             curr.enabled = false;
-
             lasers.Add(curr);
         }
     }
@@ -187,5 +216,22 @@ public class LaserEmitter : MonoBehaviour
         _replicaIdx++;
 
         return ret;
+    }
+
+    private void ResetLastCubeReference()
+    {
+        _lastActivatedCube.SetActive(false);
+        _lastActivatedCube = null;
+    }
+
+    private void ResetLastCatcherReference()
+    {
+        _lastActivatedCatcher.SetActive(false);
+        _lastActivatedCatcher = null;
+    }
+
+    public bool CanReflect()
+    {
+        return _canReflect;
     }
 }
