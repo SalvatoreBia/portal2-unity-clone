@@ -16497,20 +16497,40 @@ PrefabInstance:
       value: CatcherLP_2
       objectReference: {fileID: 0}
     - target: {fileID: 7439693419967949467, guid: d20ec3fb306d68d7a9593d8f06bbc4cc, type: 3}
+      propertyPath: OnActivated.m_PersistentCalls.m_Calls.Array.data[0].m_Mode
+      value: 6
+      objectReference: {fileID: 0}
+    - target: {fileID: 7439693419967949467, guid: d20ec3fb306d68d7a9593d8f06bbc4cc, type: 3}
       propertyPath: OnActivated.m_PersistentCalls.m_Calls.Array.data[0].m_Target
       value: 
       objectReference: {fileID: 2062858580}
     - target: {fileID: 7439693419967949467, guid: d20ec3fb306d68d7a9593d8f06bbc4cc, type: 3}
-      propertyPath: OnDeactivated.m_PersistentCalls.m_Calls.Array.data[0].m_Target
-      value: 
+      propertyPath: OnDeactivated.m_PersistentCalls.m_Calls.Array.data[0].m_Mode
+      value: 6
       objectReference: {fileID: 0}
     - target: {fileID: 7439693419967949467, guid: d20ec3fb306d68d7a9593d8f06bbc4cc, type: 3}
-      propertyPath: OnActivated.m_PersistentCalls.m_Calls.Array.data[0].m_MethodName
+      propertyPath: OnDeactivated.m_PersistentCalls.m_Calls.Array.data[0].m_Target
       value: 
+      objectReference: {fileID: 2062858580}
+    - target: {fileID: 7439693419967949467, guid: d20ec3fb306d68d7a9593d8f06bbc4cc, type: 3}
+      propertyPath: OnActivated.m_PersistentCalls.m_Calls.Array.data[0].m_MethodName
+      value: SetActive
       objectReference: {fileID: 0}
     - target: {fileID: 7439693419967949467, guid: d20ec3fb306d68d7a9593d8f06bbc4cc, type: 3}
       propertyPath: OnDeactivated.m_PersistentCalls.m_Calls.Array.data[0].m_MethodName
-      value: Enable
+      value: SetActive
+      objectReference: {fileID: 0}
+    - target: {fileID: 7439693419967949467, guid: d20ec3fb306d68d7a9593d8f06bbc4cc, type: 3}
+      propertyPath: OnActivated.m_PersistentCalls.m_Calls.Array.data[0].m_TargetAssemblyTypeName
+      value: UnityEngine.GameObject, UnityEngine
+      objectReference: {fileID: 0}
+    - target: {fileID: 7439693419967949467, guid: d20ec3fb306d68d7a9593d8f06bbc4cc, type: 3}
+      propertyPath: OnDeactivated.m_PersistentCalls.m_Calls.Array.data[0].m_TargetAssemblyTypeName
+      value: UnityEngine.GameObject, UnityEngine
+      objectReference: {fileID: 0}
+    - target: {fileID: 7439693419967949467, guid: d20ec3fb306d68d7a9593d8f06bbc4cc, type: 3}
+      propertyPath: OnDeactivated.m_PersistentCalls.m_Calls.Array.data[0].m_Arguments.m_BoolArgument
+      value: 1
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
