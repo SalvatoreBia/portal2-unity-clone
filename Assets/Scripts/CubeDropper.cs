@@ -38,6 +38,7 @@ public class CubeDropper : MonoBehaviour
 
     public void GenerateCube()
     {
+        Debug.Log("generating new cube...");
         if (companionCube != null)
         {
             Destroy(companionCube.gameObject);
