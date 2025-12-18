@@ -217,6 +217,10 @@ public class FPSInput : MonoBehaviour
                 // MODIFICA: Usa la LayerMask specifica per il pickup!
                 if (Physics.Raycast(ray, out RaycastHit hit, pickupRange, draggableMask))
                 {
+                    // Check if specific object forbids pickup
+                    CompanionCube cube = hit.transform.GetComponent<CompanionCube>();
+                    if (cube != null && !cube.CanPickup) return;
+
                     // Non c'è più bisogno di controllare il Tag, 
                     // perché il raycast colpirà SOLO gli oggetti su draggableMask
                     PickupObject(hit.transform.gameObject);

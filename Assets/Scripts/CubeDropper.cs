@@ -1,5 +1,6 @@
 using Unity.VisualScripting;
 using UnityEngine;
+using System.Collections;
 
 public class CubeDropper : MonoBehaviour
 {
@@ -33,12 +34,14 @@ public class CubeDropper : MonoBehaviour
         nextCompanionCube.transform.localPosition = new Vector3(0, 0.75f, 0);
         nextCompanionCube.transform.localRotation = Quaternion.identity;
         nextCompanionCube.GetComponent<Rigidbody>().isKinematic = true;
+        nextCompanionCube.CanPickup = false;
     }
 
 
     public void GenerateCube()
     {
-        Debug.Log("generating new cube...");
+        if (nextCompanionCube == null) return;
+        
         if (companionCube != null)
         {
             Destroy(companionCube.gameObject);
@@ -47,13 +50,28 @@ public class CubeDropper : MonoBehaviour
         animator.SetBool("open", true);
 
         companionCube = nextCompanionCube;
-        // Detach from generator so physics acts on world-space object
+        nextCompanionCube = null;
+
         companionCube.transform.SetParent(null, true);
         companionCube.GetComponent<Rigidbody>().isKinematic = false;
-
         companionCube.SetCubeGenerator(this);
 
+        StartCoroutine(CloseGeneratorWithDelay());
+    }
+
+    private IEnumerator CloseGeneratorWithDelay()
+    {
+        yield return new WaitForSeconds(1f);
+
+        if (companionCube != null) 
+        {
+            companionCube.CanPickup = true;
+        }
+
         animator.SetBool("open", false);
+
+        yield return new WaitForSeconds(2f);
+
         GenerateCubeAtGenerator();
     }
 

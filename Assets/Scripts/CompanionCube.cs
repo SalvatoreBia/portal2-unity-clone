@@ -9,6 +9,8 @@ public class CompanionCube : MonoBehaviour
         Debug.Log("WeightedCube destroyed");
     }
 
+    public bool CanPickup = true;
+
     public void SetCubeGenerator(CubeDropper gen)
     {
         _gen = gen;
