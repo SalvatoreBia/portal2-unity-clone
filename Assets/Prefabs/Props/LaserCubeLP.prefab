@@ -2036,8 +2036,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 1f6562a9db90fcc0a9298da38fa8e21d, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  _player: {fileID: 0}
   _isActive: 0
+  _canReflect: 1
   _origin: {fileID: 7901320438124931121}
   _hitMask:
     serializedVersion: 2
