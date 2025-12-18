@@ -56,7 +56,7 @@ public class CubeDropper : MonoBehaviour
     private IEnumerator DropAndCloseSequence()
     {
         // Wait for opening animation
-        yield return new WaitForSeconds(0.5f);
+        yield return new WaitForSeconds(1f);
 
         companionCube = nextCompanionCube;
         nextCompanionCube = null;
@@ -78,7 +78,7 @@ public class CubeDropper : MonoBehaviour
         animator.SetBool("open", false);
 
         // Wait for closing animation
-        yield return new WaitForSeconds(0.5f);
+        yield return new WaitForSeconds(1f);
 
         GenerateCubeAtGenerator();
         isGenerating = false;
