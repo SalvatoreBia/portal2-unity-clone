@@ -25,6 +25,9 @@ public class LaserEmitter : MonoBehaviour
     private LaserEmitter _lastActivatedCube;
     private LaserCatcher _lastActivatedCatcher;
 
+    private LaserEmitter _hitCubeThisFrame;
+    private LaserCatcher _hitCatcherThisFrame;
+
 
     void Start()
     {
@@ -36,6 +39,8 @@ public class LaserEmitter : MonoBehaviour
 
         _replicas = new List<LineRenderer>();
         InitializeLaserReplicas(_replicas);
+
+        _lastActivatedCatcher = null;
     }
 
     void LateUpdate()
@@ -58,19 +63,37 @@ public class LaserEmitter : MonoBehaviour
 
     private void ShootLaser()
     {
+        _hitCatcherThisFrame = null;
+        _hitCubeThisFrame = null;
+
         ResetReplicas();
 
         _laser.positionCount = 2;
         _laser.SetPosition(0, _origin.transform.position);
 
         ProcessLaserRaycast(_laser, _origin.transform.position, _origin.transform.forward);
+
+        if (_lastActivatedCatcher != _hitCatcherThisFrame)
+        {
+            if (_lastActivatedCatcher != null) _lastActivatedCatcher.SetActive(false);
+            _lastActivatedCatcher = _hitCatcherThisFrame;
+        }
+
+        if (_lastActivatedCatcher != null)
+        {
+            _lastActivatedCatcher.SetActive(true);
+        }
+
+        if (_lastActivatedCube != _hitCubeThisFrame)
+        {
+            if (_lastActivatedCube != null) _lastActivatedCube.SetActive(false);
+            _lastActivatedCube = _hitCubeThisFrame;
+            if (_lastActivatedCube != null) _lastActivatedCube.SetActive(true);
+        }
     }
 
     private void ProcessLaserRaycast(LineRenderer laser, Vector3 origin, Vector3 direction)
     {
-        LaserEmitter hitCube = null;
-        LaserCatcher hitCatcher = null;
-
         if (Physics.Raycast(origin, direction, out RaycastHit hit, Mathf.Infinity, _hitMask, QueryTriggerInteraction.Collide))
         {
             laser.SetPosition(1, hit.point);
@@ -82,12 +105,10 @@ public class LaserEmitter : MonoBehaviour
             }
             else if (hitObject.TryGetComponent(out LaserEmitter emitter) && emitter.CanReflect())
             {
-                hitCube = emitter;
                 HandleLaserCubeHit(emitter);
             }
             else if (hitObject.TryGetComponent(out LaserCatcher catcher))
             {
-                hitCatcher = catcher;
                 HandleCatcherHit(hitObject, catcher, hit);
             }
         }
@@ -96,12 +117,6 @@ public class LaserEmitter : MonoBehaviour
             Vector3 endPosition = origin + (direction * _laserFallbackDistance);
             laser.SetPosition(1, endPosition);
         }
-
-        // Only reset if we're no longer hitting the same object
-        if (_lastActivatedCube != null && _lastActivatedCube != hitCube)
-            ResetLastCubeReference();
-        if (_lastActivatedCatcher != null && _lastActivatedCatcher != hitCatcher)
-            ResetLastCatcherReference();
     }
 
     private void HandlePortalHit(GameObject hitObject, RaycastHit hit, Vector3 direction)
@@ -122,11 +137,7 @@ public class LaserEmitter : MonoBehaviour
 
     private void HandleLaserCubeHit(LaserEmitter emitter)
     {
-        if (_lastActivatedCube != null && _lastActivatedCube != emitter)
-        {
-            _lastActivatedCube.SetActive(false);
-        }
-        _lastActivatedCube = emitter;
+        _hitCubeThisFrame = emitter;
         
         // Genera il laser riflesso a partire dall'emission point del cubo
         if (emitter._origin != null && _replicaIdx < _maxReplica)
@@ -146,20 +157,15 @@ public class LaserEmitter : MonoBehaviour
 
     private void HandleCatcherHit(GameObject hitObject, LaserCatcher catcher, RaycastHit hit)
     {
-        if (_lastActivatedCatcher != null && _lastActivatedCatcher != catcher)
-        {
-            catcher.SetActive(false);
-        }
         Collider col = hitObject.GetComponent<BoxCollider>();
         Vector3 catcherCenter = col.bounds.center;
         
         bool isWithinRadius = Mathf.Abs(hit.point.x - catcherCenter.x) <= catcher.CatchRadius 
-                           && Mathf.Abs(hit.point.y - catcherCenter.y) <= catcher.CatchRadius;
+                        && Mathf.Abs(hit.point.y - catcherCenter.y) <= catcher.CatchRadius;
         
         if (isWithinRadius)
         {
-            _lastActivatedCatcher = catcher;
-            catcher.SetActive(true);
+            _hitCatcherThisFrame = catcher;
         }
     }
 
@@ -237,18 +243,6 @@ public class LaserEmitter : MonoBehaviour
         _replicaIdx++;
 
         return ret;
-    }
-
-    private void ResetLastCubeReference()
-    {
-        _lastActivatedCube.SetActive(false);
-        _lastActivatedCube = null;
-    }
-
-    private void ResetLastCatcherReference()
-    {
-        _lastActivatedCatcher.SetActive(false);
-        _lastActivatedCatcher = null;
     }
 
     public bool CanReflect()
