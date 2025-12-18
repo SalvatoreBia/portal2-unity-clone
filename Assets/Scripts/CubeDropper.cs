@@ -46,7 +46,8 @@ public class CubeDropper : MonoBehaviour
 
         animator.SetBool("open", true);
 
-        companionCube = nextCompanionCube;
+        companionCube = Instantiate(nextCompanionCube);
+        companionCube.transform.position = transform.position;
         // Detach from generator so physics acts on world-space object
         companionCube.transform.SetParent(null, true);
         companionCube.GetComponent<Rigidbody>().isKinematic = false;
