@@ -3,7 +3,7 @@ using UnityEngine.UI;
 using UnityEngine.EventSystems;
 using TMPro;
 
-public class PortalMenuController : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler, IPointerDownHandler, IPointerUpHandler
+public class PortalButtonController : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler, IPointerDownHandler, IPointerUpHandler
 {
     private TMP_Text _buttonText;
     private Image _buttonImage;
@@ -32,6 +32,12 @@ public class PortalMenuController : MonoBehaviour, IPointerEnterHandler, IPointe
         // Memorizza la scala impostata nell'editor (es. 0.8)
         _baseScale = transform.localScale; 
         
+        ApplyState(bgIdle, textIdle);
+    }
+
+    void OnEnable()
+    {
+        transform.localScale = _baseScale;
         ApplyState(bgIdle, textIdle);
     }
 
