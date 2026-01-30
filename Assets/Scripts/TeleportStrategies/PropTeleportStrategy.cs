@@ -101,15 +101,15 @@ public class PropTeleportStrategy : ITeleportStrategy
         }
         _context.Clone.name = _context.gameObject.name + "_";
 
-        // Disable colliders on clone initially
-        Collider mainCollider = _context.Clone.GetComponent<Collider>();
-        if (mainCollider != null) mainCollider.enabled = false;
+        // Disable colliders on clone initially // FIXED IT SHOULD NOT BE DISABLED
+        //Collider mainCollider = _context.Clone.GetComponent<Collider>();
+        //if (mainCollider != null) mainCollider.enabled = false;
         
-        Collider[] colliders = _context.Clone.GetComponentsInChildren<Collider>();
-        foreach (Collider col in colliders)
-        {
-            col.enabled = false;
-        }
+        //Collider[] colliders = _context.Clone.GetComponentsInChildren<Collider>();
+        //foreach (Collider col in colliders)
+        //{
+            //col.enabled = false;
+        //}
 
         // Make clone kinematic until teleport completes
         Rigidbody cloneRb = _context.Clone.GetComponent<Rigidbody>();
@@ -149,15 +149,15 @@ public class PropTeleportStrategy : ITeleportStrategy
         Quaternion dst = Quaternion.LookRotation(toPortal.transform.forward, toPortal.transform.up);
         Quaternion delta = dst * Quaternion.Inverse(src);
 
-        // Enable clone colliders
-        Collider mainCollider = _context.Clone.GetComponent<Collider>();
-        if (mainCollider != null) mainCollider.enabled = true;
+        // Enable clone colliders // FIXED IT SHOULD NOT BE DISABLED
+        //Collider mainCollider = _context.Clone.GetComponent<Collider>();
+        //if (mainCollider != null) mainCollider.enabled = true;
         
-        Collider[] colliders = _context.Clone.GetComponentsInChildren<Collider>();
-        foreach (Collider col in colliders)
-        {
-            col.enabled = true;
-        }
+        //Collider[] colliders = _context.Clone.GetComponentsInChildren<Collider>();
+        //foreach (Collider col in colliders)
+        //{
+        //    col.enabled = true;
+        //}
 
         // Transfer velocity to clone
         Rigidbody cloneRb = _context.Clone.GetComponent<Rigidbody>();
