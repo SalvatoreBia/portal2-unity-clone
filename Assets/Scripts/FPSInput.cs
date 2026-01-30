@@ -304,6 +304,12 @@ public class FPSInput : MonoBehaviour
             {
                 teleportable.isHeld = true;
             }
+
+            // Notify Manager
+            if (Managers.Player != null && Managers.Player is PlayerManager pm)
+            {
+                pm.SetHoldingObject(true);
+            }
         }
     }
 
@@ -326,6 +332,12 @@ public class FPSInput : MonoBehaviour
             heldObjRb.transform.parent = null;
             heldObj = null;
             heldObjRb = null;
+
+            // Notify Manager
+            if (Managers.Player != null && Managers.Player is PlayerManager pm)
+            {
+                pm.SetHoldingObject(false);
+            }
         }
     }
 

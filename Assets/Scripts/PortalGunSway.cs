@@ -21,11 +21,19 @@ public class PortalGunSway : MonoBehaviour
     public float landImpactIntensity = 0.1f;
     public float landSmooth = 5f;
 
+    [Header("Rinculo (Shot)")]
+    public float recoilRotAmount = 3f; // Rotazione verso l'alto
+    public float recoilPosAmount = 0.05f; // Movimento all'indietro
+    public float recoilSpeed = 10f; // Velocità di ritorno
+
     private Vector3 _initialPos;
     private Quaternion _initialRot;
     private float _bobTimer;
     private float _lastVerticalVelocity;
     private float _impactOffset;
+
+    private float _currentRecoilRotX;
+    private float _currentRecoilZ;
 
     void Start()
     {
@@ -40,6 +48,7 @@ public class PortalGunSway : MonoBehaviour
     {
         if (playerRigidbody == null) return;
 
+        HandleRecoilRecovery();
         HandleSway();
         HandlePhysicalBob();
         HandleLandingImpact();
@@ -51,7 +60,7 @@ public class PortalGunSway : MonoBehaviour
         float mouseX = enableSway ? Input.GetAxis("Mouse X") * swayIntensity : 0f;
         float mouseY = enableSway ? Input.GetAxis("Mouse Y") * swayIntensity : 0f;
 
-        Quaternion targetRotX = Quaternion.AngleAxis(-mouseY, Vector3.right);
+        Quaternion targetRotX = Quaternion.AngleAxis(-mouseY + _currentRecoilRotX, Vector3.right);
         Quaternion targetRotY = Quaternion.AngleAxis(mouseX, Vector3.up);
         Quaternion targetRotation = _initialRot * targetRotX * targetRotY;
 
@@ -60,9 +69,14 @@ public class PortalGunSway : MonoBehaviour
 
     private void HandlePhysicalBob()
     {
+        // Aggiorniamo il fattore di hold frame per frame
+        HandleHoldAnimation();
+
         // Usiamo la velocità reale del Rigidbody per il movimento del passo
         Vector3 vel = playerRigidbody.linearVelocity; // Unity 2023+. Per versioni vecchie usa .velocity
         float horizontalSpeed = new Vector2(vel.x, vel.z).magnitude;
+
+        Vector3 finalOffset = Vector3.Lerp(holsteredOffset, Vector3.zero, _holdFactor);
 
         if (enableBobbing && horizontalSpeed > 0.1f)
         {
@@ -72,14 +86,18 @@ public class PortalGunSway : MonoBehaviour
             float offsetX = Mathf.Cos(_bobTimer) * walkBobAmount;
             float offsetY = Mathf.Sin(_bobTimer * 2f) * walkBobAmount; // Movimento a "8"
 
-            Vector3 targetPos = _initialPos + new Vector3(offsetX, offsetY + _impactOffset, 0);
+            Vector3 targetPos = _initialPos + finalOffset + new Vector3(offsetX, offsetY + _impactOffset, _currentRecoilZ);
+            
+            // Quando l'arma è abbassa (holstered), riduciamo bobbing e sway per pulizia visiva?
+            // Per ora lasciamo il bobbing attivo anche se bassa, ma interpoliamo la pos base.
+            
             transform.localPosition = Vector3.Lerp(transform.localPosition, targetPos, Time.deltaTime * 10f);
         }
         else
         {
             _bobTimer = 0;
             // Ritorno fluido alla posizione di riposo mantenendo l'eventuale offset di atterraggio
-            Vector3 targetPos = _initialPos + new Vector3(0, _impactOffset, 0);
+            Vector3 targetPos = _initialPos + finalOffset + new Vector3(0, _impactOffset, _currentRecoilZ);
             transform.localPosition = Vector3.Lerp(transform.localPosition, targetPos, Time.deltaTime * 5f);
         }
     }
@@ -97,5 +115,38 @@ public class PortalGunSway : MonoBehaviour
         // Ritorno graduale alla posizione verticale iniziale
         _impactOffset = Mathf.Lerp(_impactOffset, 0, Time.deltaTime * landSmooth);
         _lastVerticalVelocity = currentVerticalVel;
+    }
+
+    private void HandleRecoilRecovery()
+    {
+        _currentRecoilRotX = Mathf.Lerp(_currentRecoilRotX, 0, Time.deltaTime * recoilSpeed);
+        _currentRecoilZ = Mathf.Lerp(_currentRecoilZ, 0, Time.deltaTime * recoilSpeed);
+    }
+
+    // ================== HOLD ANIMATION ==================
+    [Header("Hold Animation (Imbracciare)")]
+    public Vector3 holsteredOffset = new Vector3(0, -0.5f, 0); // Posizione arma abbassata
+    public float holdSmooth = 5f;
+    
+    private float _holdFactor = 1.0f; // 1 = Imbracciata, 0 = Holstered
+    private bool _isHoldingGun = true;
+
+    public void Hold(bool hold)
+    {
+        _isHoldingGun = hold;
+    }
+
+    private void HandleHoldAnimation()
+    {
+        float target = _isHoldingGun ? 1.0f : 0.0f;
+        _holdFactor = Mathf.Lerp(_holdFactor, target, Time.deltaTime * holdSmooth);
+    }
+    // ====================================================
+
+    public void Shot()
+    {
+        // Rinculo impulsivo
+        _currentRecoilRotX -= recoilRotAmount;
+        _currentRecoilZ -= recoilPosAmount;
     }
 }

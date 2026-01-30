@@ -47,7 +47,11 @@ public class PortalShooting : MonoBehaviour
 
     [Header("Portal Gun Connection")]
     [SerializeField] private PortalGunAnimation _portalGunAnimation;
+    [SerializeField] private PortalGunSway _portalGunSway;
+    [SerializeField] private Transform _portalGunShootPoint;
 
+
+    [Header("Portal Dimensions")]
     private float portalHeight;
     private float portalWidth;
     private float portalDepth;
@@ -97,22 +101,42 @@ public class PortalShooting : MonoBehaviour
 
     void Update()
     {
-        CheckPortalPlacementAtCrosshair();
+        bool isHolding = Managers.Player != null && Managers.Player.IsHoldingObject();
 
-        if (Input.GetMouseButtonDown(0))
+        if (isHolding)
         {
-            TryPlace(_blueMaterial, "blue");
-            if (_portalGunAnimation != null)
-            {
-                _portalGunAnimation.Launch_Blue();
-            }
+            _canPlacePortal = false;
         }
-        else if (Input.GetMouseButtonDown(1))
+        else
         {
-            TryPlace(_orangeMaterial, "orange");
-            if (_portalGunAnimation != null)
+            CheckPortalPlacementAtCrosshair();
+        }
+
+        if (!isHolding)
+        {
+            if (Input.GetMouseButtonDown(0))
             {
-                _portalGunAnimation.Launch_Red();
+                FireProjectile(_blueMaterial, "blue");
+                if (_portalGunAnimation != null)
+                {
+                    _portalGunAnimation.Launch_Blue();
+                }
+                if (_portalGunSway != null)
+                {
+                    _portalGunSway.Shot();
+                }
+            }
+            else if (Input.GetMouseButtonDown(1))
+            {
+                FireProjectile(_orangeMaterial, "orange");
+                if (_portalGunAnimation != null)
+                {
+                    _portalGunAnimation.Launch_Red();
+                }
+                if (_portalGunSway != null)
+                {
+                    _portalGunSway.Shot();
+                }
             }
         }
 
@@ -164,19 +188,11 @@ public class PortalShooting : MonoBehaviour
         _canPlacePortal = true;
     }
 
-    void TryPlace(Material portalMaterial, string portalColor)
+    public bool ProcessPortalHit(RaycastHit hit, Material portalMaterial, string portalColor)
     {
-        Vector3 point = new Vector3(_camera.pixelWidth * 0.5f, _camera.pixelHeight * 0.5f, 0);
-        Ray ray = _camera.ScreenPointToRay(point);
-
-        if (!LanciaRaycastVisivo(ray.origin, ray.direction, out RaycastHit hit, 700.0f, hitMask, QueryTriggerInteraction.Collide, Color.white))
-        {
-            return;
-        }
-
         if (!IsPortableSurface(hit.transform))
         {
-            return;
+            return false;
         }
 
         Vector3 hitSurfaceNormal = hit.normal;
@@ -235,7 +251,7 @@ public class PortalShooting : MonoBehaviour
 
         if (!fitSuccess)
         {
-            return;
+            return false;
         }
 
         Vector3 finalPos = correctedHitPoint + hitSurfaceNormal * surfaceOffset;
@@ -251,11 +267,37 @@ public class PortalShooting : MonoBehaviour
             }
             else
             {
-                return;
+                return false;
             }
         }
 
         InstantiatePortal(finalPos, rotation, portalColor, portalMaterial, hit.transform);
+        return true;
+    }
+
+    private void FireProjectile(Material portalMaterial, string portalColor)
+    {
+        // 1. Create Projectile
+        GameObject proj = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        proj.name = "PortalProjectile_" + portalColor;
+        proj.transform.localScale = new Vector3(0.2f, 0.2f, 0.2f); // Piccolo cubo
+        
+        // 2. Spawn from camera
+        proj.transform.position = _camera.transform.position + _camera.transform.forward * 0.5f;
+        proj.transform.rotation = _camera.transform.rotation;
+
+        Collider col = proj.GetComponent<Collider>();
+        if (col) Destroy(col);
+
+        Renderer rend = proj.GetComponent<Renderer>();
+        if (rend) rend.material = portalMaterial;
+
+        PortalProjectile pp = proj.AddComponent<PortalProjectile>();
+        pp.Speed = 40f; 
+        pp.PortalMaterial = portalMaterial;
+        pp.PortalColor = portalColor;
+        pp.PortalShooting = this;
+        pp.HitMask = hitMask;
     }
 
 
