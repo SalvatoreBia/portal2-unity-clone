@@ -77,7 +77,7 @@ public class PortalProjectile : MonoBehaviour
         }
 
         // 2. All other Rigidbodies in scene (Prevent pushing movable objects)
-        Rigidbody[] allRbs = FindObjectsOfType<Rigidbody>();
+        Rigidbody[] allRbs = FindObjectsByType<Rigidbody>(FindObjectsSortMode.None);
         foreach(Rigidbody rb in allRbs)
         {
             // We ignore all rigidbodies. The fragments should only bounce on Static World geometry (Colliders without Rigidbody).
@@ -88,7 +88,7 @@ public class PortalProjectile : MonoBehaviour
         }
         
         // 3. CharacterControllers (if any other than player)
-        CharacterController[] ccs = FindObjectsOfType<CharacterController>();
+        CharacterController[] ccs = FindObjectsByType<CharacterController>(FindObjectsSortMode.None);
         foreach(CharacterController cc in ccs)
         {
             collidersToIgnore.Add(cc);
