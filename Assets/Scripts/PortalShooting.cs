@@ -45,6 +45,8 @@ public class PortalShooting : MonoBehaviour
     [Tooltip("Durata in secondi per la linea in Scene View")]
     public float durataDebugScene = 1.0f/2.0f;
 
+    [Header("Portal Gun Connection")]
+    [SerializeField] private PortalGunAnimation _portalGunAnimation;
 
     private float portalHeight;
     private float portalWidth;
@@ -100,10 +102,18 @@ public class PortalShooting : MonoBehaviour
         if (Input.GetMouseButtonDown(0))
         {
             TryPlace(_blueMaterial, "blue");
+            if (_portalGunAnimation != null)
+            {
+                _portalGunAnimation.Launch_Blue();
+            }
         }
         else if (Input.GetMouseButtonDown(1))
         {
             TryPlace(_orangeMaterial, "orange");
+            if (_portalGunAnimation != null)
+            {
+                _portalGunAnimation.Launch_Red();
+            }
         }
 
         UpdatePortalLinks();
