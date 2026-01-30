@@ -26,6 +26,10 @@ public class FPSInput : MonoBehaviour
 
     [SerializeField] private LayerMask draggableMask;
 
+    [Header("Restricted Zones")]
+    [SerializeField] private Collider minAreaCollider;
+    [SerializeField] private float repulsionForce = 50f;
+
     // ---------- NUOVO: Parametri interazione pulsante ----------
     [Header("Button Interaction")]
     [SerializeField] private float buttonMaxDistance = 2.5f;
@@ -39,16 +43,22 @@ public class FPSInput : MonoBehaviour
 
     // ---------- Interni movimento ----------
     private Rigidbody _rb;
+    private Collider _playerCollider;
     private float _inputX;
     private float _inputZ;
     private bool _jumpPressed;
     private bool _jumpHeld;
     private bool _isGrounded;
     private bool _dead;
+    
+    // Track previous object state for Jump/GroundCheck logic
+    private GameObject _lastHeldObj;
+    private float _lastDropTime;
 
     void Start()
     {
         _rb = GetComponent<Rigidbody>();
+        _playerCollider = GetComponent<Collider>();
         _rb.freezeRotation = true;
         _dead = false;
 
@@ -239,7 +249,29 @@ public class FPSInput : MonoBehaviour
 
     void GroundCheck()
     {
-        _isGrounded = Physics.Raycast(transform.position, Vector3.down, groundCheckDistance);
+        _isGrounded = false;
+        
+        // Use RaycastAll to filter out held/recently dropped objects
+        RaycastHit[] hits = Physics.RaycastAll(transform.position, Vector3.down, groundCheckDistance);
+        
+        foreach (RaycastHit hit in hits)
+        {
+            // Skip collision with self (if any)
+            if (hit.collider.gameObject == gameObject) continue;
+            
+            // Skip currently held object
+            if (heldObj != null && hit.collider.gameObject == heldObj) continue;
+
+            // Skip recently dropped object (within last 2 seconds)
+            if (_lastHeldObj != null && hit.collider.gameObject == _lastHeldObj)
+            {
+               if (Time.time - _lastDropTime < 2.0f) continue; 
+            }
+
+            // A valid ground was found
+            _isGrounded = true;
+            return;
+        }
     }
 
     void ApplyMovement()
@@ -247,29 +279,60 @@ public class FPSInput : MonoBehaviour
         Vector3 input = new Vector3(_inputX, 0f, _inputZ);
         input = Vector3.ClampMagnitude(input, 1f);
 
+        // Pre-calcolo restrizione se necessario
+        Vector3 restrictionDir = Vector3.zero;
+        if (heldObj != null && minAreaCollider != null)
+        {
+            Collider heldCol = heldObj.GetComponent<Collider>();
+            if (heldCol != null && heldCol.bounds.Intersects(minAreaCollider.bounds))
+            {
+                // Calcola direzione 2D (XZ) verso l'oggetto
+                restrictionDir = heldObj.transform.position - transform.position;
+                restrictionDir.y = 0;
+                restrictionDir.Normalize();
+
+                // Force Repulsiva (sempre, terra o aria)
+                if (heldObjRb != null)
+                {
+                    Vector3 repulsionDir = (heldObj.transform.position - minAreaCollider.bounds.center).normalized;
+                    heldObjRb.AddForce(repulsionDir * repulsionForce, ForceMode.Acceleration);
+                }
+            }
+        }
+
         if (_isGrounded)
         {
-            // A terra: controllo completo della velocità
+            // A terra: controllo completo
             Vector3 worldMove = transform.TransformDirection(input) * speed;
+
+            // Applica restrizione
+            if (restrictionDir != Vector3.zero)
+            {
+                float dot = Vector3.Dot(worldMove, restrictionDir);
+                if (dot > 0) worldMove -= restrictionDir * dot;
+            }
+
             _rb.linearVelocity = new Vector3(worldMove.x, _rb.linearVelocity.y, worldMove.z);
         }
         else
         {
-            // In aria: mantieni il momentum e aggiungi controllo ridotto
+            // In aria: controllo ridotto
             Vector3 worldMove = transform.TransformDirection(input) * speed * airControl;
+
+            // Applica restrizione anche in aria
+            if (restrictionDir != Vector3.zero)
+            {
+                float dot = Vector3.Dot(worldMove, restrictionDir);
+                if (dot > 0) worldMove -= restrictionDir * dot;
+            }
             
-            // Calcola la velocità orizzontale attuale
             Vector3 currentHorizontalVel = new Vector3(_rb.linearVelocity.x, 0f, _rb.linearVelocity.z);
             
-            // Se c'è input, interpola verso la nuova direzione con airControl
-            // Se non c'è input, mantieni il momentum
             if (input.sqrMagnitude > 0.01f)
             {
-                // Aggiungi la forza di controllo aereo interpolando verso la velocità desiderata
                 Vector3 targetVel = Vector3.Lerp(currentHorizontalVel, worldMove, Time.fixedDeltaTime * 10f);
                 _rb.linearVelocity = new Vector3(targetVel.x, _rb.linearVelocity.y, targetVel.z);
             }
-            // Altrimenti mantieni la velocità orizzontale corrente (momentum)
         }
     }
 
@@ -299,6 +362,13 @@ public class FPSInput : MonoBehaviour
             heldObjRb.constraints = RigidbodyConstraints.FreezeRotation;
             heldObj = pickObj;
 
+            // IGNORA COLLISIONI TRA PLAYER E OGGETTO
+            Collider objCol = heldObj.GetComponent<Collider>();
+            if (_playerCollider != null && objCol != null)
+            {
+                Physics.IgnoreCollision(_playerCollider, objCol, true);
+            }
+
             TeleportableObject teleportable = heldObj.GetComponent<TeleportableObject>();
             if (teleportable != null)
             {
@@ -319,11 +389,22 @@ public class FPSInput : MonoBehaviour
         {
             if (heldObj != null)
             {
+                // RIPRISTINA COLLISIONI PRIMA DI PERDERE RIFERIMENTO
+                Collider objCol = heldObj.GetComponent<Collider>();
+                if (_playerCollider != null && objCol != null)
+                {
+                    Physics.IgnoreCollision(_playerCollider, objCol, false);
+                }
+
                 TeleportableObject teleportable = heldObj.GetComponent<TeleportableObject>();
                 if (teleportable != null)
                 {
                     teleportable.isHeld = false;
                 }
+                
+                // Salva riferimento e tempo per logica Jump/GroundCheck
+                _lastHeldObj = heldObj;
+                _lastDropTime = Time.time;
             }
 
             heldObjRb.useGravity = true;

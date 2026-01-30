@@ -685,7 +685,7 @@ Transform:
   m_GameObject: {fileID: 1344799418844609208}
   serializedVersion: 2
   m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: 0, y: -0.2, z: 2}
+  m_LocalPosition: {x: 0, y: -0.2, z: 2.2}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -705,7 +705,6 @@ GameObject:
   - component: {fileID: 8592728034340642190}
   - component: {fileID: 7466748991276803038}
   - component: {fileID: 3404506574307443381}
-  - component: {fileID: 1970193594662324613}
   - component: {fileID: 1303087386934641038}
   - component: {fileID: 3331971605892197350}
   - component: {fileID: 1959194819313898455}
@@ -730,6 +729,7 @@ Transform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
+  - {fileID: 214660209564985356}
   - {fileID: 1572490590741464478}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 180, z: 0}
@@ -845,7 +845,7 @@ MonoBehaviour:
   _portalPrefab: {fileID: 8987598917091189853, guid: 92d56e7b8a5445c99aeff871c6d143b9, type: 3}
   hitMask:
     serializedVersion: 2
-    m_Bits: 51
+    m_Bits: 179
   raysPerSide: 10
   _blueMaterial: {fileID: 2100000, guid: a724ea0681490757e83b4d5606f97289, type: 2}
   _orangeMaterial: {fileID: 2100000, guid: 30832ca5391312da99fce69f184ef99e, type: 2}
@@ -853,30 +853,11 @@ MonoBehaviour:
   visualizzaRaycast: 1
   durataDebugScene: 1
   _portalGunAnimation: {fileID: 927251844879546208}
+  _portalGunSway: {fileID: 3849693854382764803}
+  _portalGunShootPoint: {fileID: 0}
   portalFrameThicknessX: 0
   portalFrameThicknessY: 0
   portalFrameThicknessZ: 0
---- !u!135 &1970193594662324613
-SphereCollider:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1631342355065331916}
-  m_Material: {fileID: 13400000, guid: ba29143efe7475e28831f7ca2ccea4d5, type: 2}
-  m_IncludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_ExcludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_LayerOverridePriority: 0
-  m_IsTrigger: 0
-  m_ProvidesContacts: 0
-  m_Enabled: 1
-  serializedVersion: 3
-  m_Radius: 0.08
-  m_Center: {x: 0, y: 0, z: 0}
 --- !u!54 &1303087386934641038
 Rigidbody:
   m_ObjectHideFlags: 0
@@ -922,12 +903,14 @@ MonoBehaviour:
   pickupForce: 150
   speed: 5
   airControl: 0.7
-  jumpForce: 4
+  jumpForce: 4.5
   groundCheckDistance: 1.1
   fallMultiplier: 2.5
   draggableMask:
     serializedVersion: 2
     m_Bits: 128
+  minAreaCollider: {fileID: 8063362166969803438}
+  repulsionForce: 50
   buttonMaxDistance: 2.5
   buttonMask:
     serializedVersion: 2
@@ -1245,6 +1228,61 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!1 &2436872173849240024
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 214660209564985356}
+  - component: {fileID: 8063362166969803438}
+  m_Layer: 7
+  m_Name: RestrictedArea
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &214660209564985356
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2436872173849240024}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
+  m_LocalPosition: {x: 0, y: 0.35, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 8273283262846255199}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!136 &8063362166969803438
+CapsuleCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2436872173849240024}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 1
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 2
+  m_Radius: 0.55
+  m_Height: 1.4
+  m_Direction: 1
+  m_Center: {x: 0, y: 0, z: 0}
 --- !u!1 &2507517810813892320
 GameObject:
   m_ObjectHideFlags: 0
@@ -1387,6 +1425,8 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PortalGunAnimation
   detailRenderer: {fileID: 1143947822064487339}
+  particlePoint: {fileID: 0}
+  particlePrefab: {fileID: 3811303239769902251, guid: 198166c120c4ee64192113f18f575137, type: 3}
   colorA:
     serializedVersion: 2
     rgba: 4294947840
@@ -1396,7 +1436,8 @@ MonoBehaviour:
   idleColor:
     serializedVersion: 2
     rgba: 4290225761
-  duration: 0.1
+  shotTransitionDuration: 0.2
+  returnToIdleDuration: 0.4
 --- !u!1 &3145207113120709629
 GameObject:
   m_ObjectHideFlags: 0
@@ -2275,6 +2316,11 @@ MonoBehaviour:
   walkBobAmount: 0.05
   landImpactIntensity: 0.1
   landSmooth: 5
+  recoilRotAmount: 5
+  recoilPosAmount: 0.1
+  recoilSpeed: 10
+  holsteredOffset: {x: 0, y: -0.5, z: 0}
+  holdSmooth: 5
 --- !u!1 &5084703310728133000
 GameObject:
   m_ObjectHideFlags: 0
