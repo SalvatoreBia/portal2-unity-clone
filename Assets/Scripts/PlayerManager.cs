@@ -6,9 +6,8 @@ public class PlayerManager : MonoBehaviour, IGameManager {
     
     [SerializeField] private GameObject _player;
     
-    [Header("Components")]
-    [SerializeField] private FPSInput fpsInput;
-    [SerializeField] private PortalGunSway portalGunSway;
+    private FPSInput fpsInput;
+    private PortalGunSway portalGunSway;
 
     public ManagerStatus status {get; private set;}
     

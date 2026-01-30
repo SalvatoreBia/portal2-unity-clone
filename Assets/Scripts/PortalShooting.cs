@@ -151,6 +151,8 @@ public class PortalShooting : MonoBehaviour
 
     private void UpdatePortalLinks()
     {
+        if (Managers.Portal == null) return;
+
         GameObject bluePortal = Managers.Portal.GetPortal("blue");
         GameObject orangePortal = Managers.Portal.GetPortal("orange");
         if (bluePortal == null || orangePortal == null) return;
