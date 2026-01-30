@@ -1905,6 +1905,7 @@ GameObject:
   - component: {fileID: 7207539251105990471}
   - component: {fileID: 4296333814456994964}
   - component: {fileID: 717081633021282868}
+  - component: {fileID: 3307083534238158185}
   m_Layer: 7
   m_Name: LaserCubeLP
   m_TagString: Draggable
@@ -2134,6 +2135,22 @@ MonoBehaviour:
   _maxReplica: 10
   laserColor: {r: 1, g: 0, b: 0, a: 0}
   laserWidth: 0.05
+--- !u!114 &3307083534238158185
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2791063177794006913}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5806d38816536434b9897c72c01a4de4, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TeleportableObject
+  isPlayer: 0
+  isHeld: 0
+  _teleportCooldown: 0.1
+  _teleportGraceDistance: 0.2
 --- !u!1 &3034590449391704213
 GameObject:
   m_ObjectHideFlags: 0
