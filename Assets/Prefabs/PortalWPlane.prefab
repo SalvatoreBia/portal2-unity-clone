@@ -126,7 +126,7 @@ GameObject:
   - component: {fileID: 8663428502816822185}
   - component: {fileID: 5426676145516602629}
   - component: {fileID: 4031188281946822992}
-  m_Layer: 0
+  m_Layer: 10
   m_Name: Surface
   m_TagString: PortalSurface
   m_Icon: {fileID: 0}
