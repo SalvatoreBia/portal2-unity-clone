@@ -110,21 +110,24 @@ public class PortalShooting : MonoBehaviour
         else
         {
             CheckPortalPlacementAtCrosshair();
-        }
 
-        if (!isHolding)
-        {
             if (Input.GetMouseButtonDown(0))
             {
-                FireProjectile(_blueMaterial, "blue");
-                _portalGunAnimation?.Launch_Blue();
-                _portalGunSway?.Shot();
+                Physics.Raycast(_camera.transform.position, _camera.transform.forward, out RaycastHit hit, Mathf.Infinity, hitMask, QueryTriggerInteraction.Collide);
+                ProcessPortalHit(hit, _blueMaterial, "blue");
+                // FireProjectile(_blueMaterial, "blue");
+                // _portalGunAnimation?.Launch_Blue();
+                // _portalGunSway?.Shot();
             }
             else if (Input.GetMouseButtonDown(1))
             {
-                FireProjectile(_orangeMaterial, "orange");
-                _portalGunAnimation?.Launch_Red();
-                _portalGunSway?.Shot();
+                Physics.Raycast(_camera.transform.position, _camera.transform.forward, out RaycastHit hit, Mathf.Infinity, hitMask, QueryTriggerInteraction.Collide);
+                
+                
+                ProcessPortalHit(hit, _orangeMaterial, "orange");
+                //FireProjectile(_orangeMaterial, "orange");
+                //_portalGunAnimation?.Launch_Red();
+                //_portalGunSway?.Shot();
             }
         }
 
@@ -160,26 +163,21 @@ public class PortalShooting : MonoBehaviour
         Vector3 point = new Vector3(_camera.pixelWidth * 0.5f, _camera.pixelHeight * 0.5f, 0);
         Ray ray = _camera.ScreenPointToRay(point);
 
-        // Perform a simple raycast check without debug visualization (silent check)
-        if (!Physics.Raycast(ray.origin, ray.direction, out RaycastHit hit, Mathf.Infinity, hitMask, QueryTriggerInteraction.Collide))
+        _canPlacePortal = false;
+        if (Physics.Raycast(ray.origin, ray.direction, out RaycastHit hit, Mathf.Infinity, hitMask, QueryTriggerInteraction.Collide))
         {
-            _canPlacePortal = false;
-            return;
+            _canPlacePortal = IsPortableSurface(hit.transform);
         }
 
-        // Check if the surface is suitable for portal placement
-        if (!IsPortableSurface(hit.transform))
-        {
-            _canPlacePortal = false;
-            return;
-        }
-
-        // Basic check passed - portal can potentially be placed
-        _canPlacePortal = true;
     }
 
     public bool ProcessPortalHit(RaycastHit hit, Material portalMaterial, string portalColor)
     {
+        Debug.Log("Processing portal hit for " + portalColor + " portal.");
+        Debug.Log("Hit surface: " + hit.transform.name);
+        Debug.Log("Portal Material: " + portalMaterial.name);
+        Debug.Log("Is portable surface: " + IsPortableSurface(hit.transform));
+
         if (!IsPortableSurface(hit.transform))
         {
             return false;
@@ -283,7 +281,7 @@ public class PortalShooting : MonoBehaviour
         if (rend) rend.material = portalMaterial;
 
         PortalProjectile pp = proj.AddComponent<PortalProjectile>();
-        pp.Speed = 40f; 
+        pp.Speed = 100f; 
         pp.PortalMaterial = portalMaterial;
         pp.PortalColor = portalColor;
         pp.PortalShooting = this;
@@ -291,11 +289,11 @@ public class PortalShooting : MonoBehaviour
     }
 
 
-        private PlacementResult CheckSpaceUnified(
-        Vector3 origin, Color raycastColor,
-        Vector3 surfaceNormal, Vector3 checkDirection,
-        float directionSign, bool isVerticalAxis, 
-        Transform originalSurface, string sideName = "")
+    private PlacementResult CheckSpaceUnified(
+    Vector3 origin, Color raycastColor,
+    Vector3 surfaceNormal, Vector3 checkDirection,
+    float directionSign, bool isVerticalAxis, 
+    Transform originalSurface, string sideName = "")
     {
         // 1. Determina le dimensioni in base all'asse che stiamo controllando
         float checkDimension = isVerticalAxis ? portalHeight : portalWidth;

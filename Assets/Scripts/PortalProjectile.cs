@@ -2,7 +2,7 @@ using UnityEngine;
 
 public class PortalProjectile : MonoBehaviour
 {
-    public float Speed = 20f;
+    public float Speed = 100f;
     public Material PortalMaterial;
     public string PortalColor;
     public PortalShooting PortalShooting;
@@ -10,7 +10,7 @@ public class PortalProjectile : MonoBehaviour
 
     private Vector3 _lastPosition;
     private float _distanceTraveled = 0f;
-    private const float MAX_DISTANCE = 200f; // Max range
+    private const float MAX_DISTANCE = 300f; 
 
     private Vector3 _moveDirection;
 
@@ -42,7 +42,7 @@ public class PortalProjectile : MonoBehaviour
 
             if (!success)
             {
-                 SpawnShatterEffect(hit.point, hit.normal);
+                SpawnShatterEffect(hit.point, hit.normal);
             }
 
             // Destroy projectile on impact regardless of surface validity
