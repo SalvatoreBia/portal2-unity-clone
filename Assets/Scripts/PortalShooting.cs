@@ -128,10 +128,7 @@ public class PortalShooting : MonoBehaviour
         UpdatePortalLinks();
     }
 
-    void OnGUI()
-    {
-        DrawCrosshair();
-    }
+
 
 
     private void UpdatePortalLinks()
@@ -157,12 +154,24 @@ public class PortalShooting : MonoBehaviour
         Vector3 point = new Vector3(_camera.pixelWidth * 0.5f, _camera.pixelHeight * 0.5f, 0);
         Ray ray = _camera.ScreenPointToRay(point);
 
+        bool wasCanPlacePortal = _canPlacePortal;
         _canPlacePortal = false;
         if (Physics.Raycast(ray.origin, ray.direction, out RaycastHit hit, Mathf.Infinity, hitMask, QueryTriggerInteraction.Collide))
         {
             _canPlacePortal = IsPortableSurface(hit.transform);
         }
 
+        if (wasCanPlacePortal != _canPlacePortal && Managers.GameMenu != null)
+        {
+            if (_canPlacePortal)
+            {
+                Managers.GameMenu.activePointer();
+            }
+            else
+            {
+                Managers.GameMenu.deactivePointer();
+            }
+        }
     }
 
     public bool ProcessPortalHit(RaycastHit hit, Material portalMaterial, string portalColor)
@@ -874,6 +883,18 @@ public class PortalShooting : MonoBehaviour
         portalRef.transform.SetParent(parent, true);
         logic.AdjustTriggerSize();
         Managers.Portal.SetPortal(portalRef, portalColor);
+
+        if (Managers.GameMenu != null)
+        {
+            if (portalColor == "blue")
+            {
+                Managers.GameMenu.PlaceBluePortal();
+            }
+            else if (portalColor == "orange")
+            {
+                Managers.GameMenu.PlaceOrangePortal();
+            }
+        }
     }
 
     private void GetPortalDimensionsFromPrefab()
@@ -988,26 +1009,18 @@ public class PortalShooting : MonoBehaviour
         {
             Destroy(bluePortal);
             Managers.Portal.SetPortal(null, "blue");
+            if (Managers.GameMenu != null) Managers.GameMenu.UnplaceBluePortal();
         }
         GameObject orangePortal = Managers.Portal.GetPortal("orange");
         if (orangePortal != null)
         {
             Destroy(orangePortal);
             Managers.Portal.SetPortal(null, "orange");
+            if (Managers.GameMenu != null) Managers.GameMenu.UnplaceOrangePortal();
         }
     }
 
-    private void DrawCrosshair()
-    {
-        int size = 32;
-        float posX = _camera.pixelWidth / 2f - size / 4f;
-        float posY = _camera.pixelHeight / 2f - size / 2f;
 
-        Color crosshairColor = _canPlacePortal ? Color.white : Color.red;
-        GUI.color = crosshairColor;
-        GUI.Label(new Rect(posX, posY, size, size), "+");
-        GUI.color = Color.white; // Reset to default
-    }
 
     public bool LanciaRaycastVisivo(Vector3 origine, Vector3 direzione, out RaycastHit infoColpo, float distanza, LayerMask maschera, QueryTriggerInteraction queryTriggerInteraction, Color coloreRaycast)
     {
