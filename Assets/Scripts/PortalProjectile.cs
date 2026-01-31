@@ -33,16 +33,13 @@ public class PortalProjectile : MonoBehaviour
         // Raycast from last position to next position to detect hits
         if (Physics.Linecast(_lastPosition, nextPosition, out RaycastHit hit, HitMask, QueryTriggerInteraction.Collide))
         {
-            // If we hit something
-            bool success = false;
             if (PortalShooting != null)
             {
-               success = PortalShooting.ProcessPortalHit(hit, PortalMaterial, PortalColor);
-            }
-
-            if (!success)
-            {
-                SpawnShatterEffect(hit.point, hit.normal);
+                // If we hit something
+                if (PortalShooting.ProcessPortalHit(hit, PortalMaterial, PortalColor))
+                {
+                    SpawnShatterEffect(hit.point, hit.normal);
+                }
             }
 
             // Destroy projectile on impact regardless of surface validity

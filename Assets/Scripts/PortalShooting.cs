@@ -167,21 +167,20 @@ public class PortalShooting : MonoBehaviour
 
     public bool ProcessPortalHit(RaycastHit hit, Material portalMaterial, string portalColor)
     {
-        Debug.Log("Processing portal hit for " + portalColor + " portal.");
-        Debug.Log("Hit surface: " + hit.transform.name);
-        Debug.Log("Portal Material: " + portalMaterial.name);
-        Debug.Log("Is portable surface: " + IsPortableSurface(hit.transform));
-
+        // Il metodo viene chiamato in PortalProjectile quando il proiettile fisico colpisce qualcosa gli viene passato: 
+        // - l'hitinfo
+        // - il materiale del portale (perchè avete modificato la firma per aggiungere anche il materiale? boh)
+        // - il colore del portale: "blue" | "orange"
         if (!IsPortableSurface(hit.transform))
         {
             return false;
         }
 
-        Vector3 hitSurfaceNormal = hit.normal;
-        bool isWall = areVectorsPerpendicular(hitSurfaceNormal, Vector3.up);
-
-        Vector3 correctedHitPoint = hit.point;
         Vector3 portalUp, portalRight;
+        Vector3 hitSurfaceNormal = hit.normal;
+        Vector3 correctedHitPoint = hit.point;
+
+        bool isWall = areVectorsPerpendicular(hitSurfaceNormal, Vector3.up);
 
         if (isWall)
         {
@@ -190,15 +189,18 @@ public class PortalShooting : MonoBehaviour
         }
         else
         {
+            // per soffitti e pavimenti bisogna trovare l'up del portale proiettando l'up del giocatore sulla superficie
+            // se il giocatore guarda esattamente perpendicolare alla superficie 
+            // proiettiamo il forward del giocatore sul pavimento/soffitto
+            // se la proiezione è nulla (camera che guarda esattamente perpendicolare alla superficie) 
+            // usiamo up che punta sempre sul forward del player
             Vector3 playerProjectedUp = Vector3.ProjectOnPlane(this.transform.forward, hitSurfaceNormal).normalized;
-            if (playerProjectedUp.sqrMagnitude < 1e-4f)
-            {
+            if (playerProjectedUp.sqrMagnitude < 0.001f){
                 playerProjectedUp = Vector3.ProjectOnPlane(this.transform.up, hitSurfaceNormal).normalized;
             }
 
             Vector3 referenceUp = Vector3.ProjectOnPlane(Vector3.forward, hitSurfaceNormal).normalized;
-            if (referenceUp.sqrMagnitude < 1e-4f)
-            {
+            if (referenceUp.sqrMagnitude < 0.001f){
                 referenceUp = Vector3.ProjectOnPlane(Vector3.right, hitSurfaceNormal).normalized;
             }
 
@@ -210,6 +212,7 @@ public class PortalShooting : MonoBehaviour
             
             portalRight = Vector3.Cross(hitSurfaceNormal, portalUp).normalized;
         }
+
 
         // Primo tentativo di piazzamento nel punto mirato
         bool fitSuccess = TryFitPortalOnSurface(hit.point, hitSurfaceNormal, portalUp, portalRight, ref correctedHitPoint, hit.transform);
@@ -243,16 +246,15 @@ public class PortalShooting : MonoBehaviour
 
         if (CheckPortalOverlap(finalPos, rotation, otherPortal))
         {
-            if (ResolveOverlap(hitSurfaceNormal, portalUp, portalRight, rotation, otherPortal, ref finalPos, hit.transform))
-            {
-                
-            }
-            else
+            // Se non riesce a risolvere la sovrapposizione, fallisce.
+            // Se riesce, finalPos viene aggiornato internamente a ResolveOverlap.
+            if (!ResolveOverlap(hitSurfaceNormal, portalUp, portalRight, rotation, otherPortal, ref finalPos, hit.transform))
             {
                 return false;
             }
         }
 
+        // Qui finalPos è valido (o originale o corretto dallo snapping)
         InstantiatePortal(finalPos, rotation, portalColor, portalMaterial, hit.transform);
         return true;
     }
