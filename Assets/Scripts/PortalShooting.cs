@@ -117,26 +117,14 @@ public class PortalShooting : MonoBehaviour
             if (Input.GetMouseButtonDown(0))
             {
                 FireProjectile(_blueMaterial, "blue");
-                if (_portalGunAnimation != null)
-                {
-                    _portalGunAnimation.Launch_Blue();
-                }
-                if (_portalGunSway != null)
-                {
-                    _portalGunSway.Shot();
-                }
+                _portalGunAnimation?.Launch_Blue();
+                _portalGunSway?.Shot();
             }
             else if (Input.GetMouseButtonDown(1))
             {
                 FireProjectile(_orangeMaterial, "orange");
-                if (_portalGunAnimation != null)
-                {
-                    _portalGunAnimation.Launch_Red();
-                }
-                if (_portalGunSway != null)
-                {
-                    _portalGunSway.Shot();
-                }
+                _portalGunAnimation?.Launch_Red();
+                _portalGunSway?.Shot();
             }
         }
 
