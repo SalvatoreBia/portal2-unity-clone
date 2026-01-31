@@ -113,21 +113,15 @@ public class PortalShooting : MonoBehaviour
 
             if (Input.GetMouseButtonDown(0))
             {
-                Physics.Raycast(_camera.transform.position, _camera.transform.forward, out RaycastHit hit, Mathf.Infinity, hitMask, QueryTriggerInteraction.Collide);
-                ProcessPortalHit(hit, _blueMaterial, "blue");
-                // FireProjectile(_blueMaterial, "blue");
-                // _portalGunAnimation?.Launch_Blue();
-                // _portalGunSway?.Shot();
+                FireProjectile(_blueMaterial, "blue");
+                _portalGunAnimation?.Launch_Blue();
+                _portalGunSway?.Shot();
             }
             else if (Input.GetMouseButtonDown(1))
             {
-                Physics.Raycast(_camera.transform.position, _camera.transform.forward, out RaycastHit hit, Mathf.Infinity, hitMask, QueryTriggerInteraction.Collide);
-                
-                
-                ProcessPortalHit(hit, _orangeMaterial, "orange");
-                //FireProjectile(_orangeMaterial, "orange");
-                //_portalGunAnimation?.Launch_Red();
-                //_portalGunSway?.Shot();
+                FireProjectile(_orangeMaterial, "orange");
+                _portalGunAnimation?.Launch_Red();
+                _portalGunSway?.Shot();
             }
         }
 
