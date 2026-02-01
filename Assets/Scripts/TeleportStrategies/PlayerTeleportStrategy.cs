@@ -12,6 +12,11 @@ public class PlayerTeleportStrategy : ITeleportStrategy
     private Vector3 _oldAngularVelocity;
 
     private GameObject _phantom;
+    
+    // Portal tracking for LateUpdate sync
+    private GameObject _currentFromPortal;
+    private GameObject _currentToPortal;
+    private bool _isInPortalZone;
 
     public PlayerTeleportStrategy(TeleportableObject context, float graceDistance)
     {
@@ -27,6 +32,12 @@ public class PlayerTeleportStrategy : ITeleportStrategy
     public void LateUpdate()
     {
         _lastPosition = _context.transform.position;
+        
+        // Sync Phantom visual position every frame if we are in the portal zone
+        if (_isInPortalZone && _phantom != null && _currentFromPortal != null && _currentToPortal != null)
+        {
+             UpdatePhantom(_currentFromPortal, _currentToPortal);
+        }
     }
 
     public void OnPortalEnter(GameObject fromPortal, GameObject toPortal)
@@ -34,11 +45,19 @@ public class PlayerTeleportStrategy : ITeleportStrategy
         if (toPortal != null)
         {
             UpdatePhantom(fromPortal, toPortal);
+            
+            _currentFromPortal = fromPortal;
+            _currentToPortal = toPortal;
+            _isInPortalZone = true;
         }
     }
 
     public void OnPortalExit()
     {
+        _isInPortalZone = false;
+        _currentFromPortal = null;
+        _currentToPortal = null;
+
         if (_phantom != null)
         {
             _phantom.SetActive(false);
@@ -52,6 +71,10 @@ public class PlayerTeleportStrategy : ITeleportStrategy
         if (toPortal == null) return;
 
         UpdatePhantom(fromPortal, toPortal);
+        
+        _currentFromPortal = fromPortal;
+        _currentToPortal = toPortal;
+        _isInPortalZone = true;
 
         if (Time.time < _context.GetNextTeleportTime()) return;
 
@@ -72,6 +95,11 @@ public class PlayerTeleportStrategy : ITeleportStrategy
             Teleport(fromPortal, toPortal);
             
             _context.SetCooldown();
+            
+            // Force immediate creation of the "reverse" phantom for visual continuity
+            // Note: from the perspective of the teleported player (at toPortal), 
+            // the entrance is toPortal and exit is fromPortal (backwards)
+            OnPortalEnter(toPortal, fromPortal);
         }
     }
 
@@ -244,29 +272,36 @@ public class PlayerTeleportStrategy : ITeleportStrategy
     {
         if (_phantom == null)
         {
-            CreatePhantom();
+            CreatePhantom(fromPortal, toPortal);
         }
 
+        CalculatePhantomTransform(fromPortal, toPortal, _context.transform, out Vector3 targetPos, out Quaternion newRotation);
+
+        _phantom.transform.SetPositionAndRotation(targetPos, newRotation);
+    }
+
+    private void CalculatePhantomTransform(GameObject fromPortal, GameObject toPortal, Transform original, out Vector3 position, out Quaternion rotation)
+    {
         // Calculate position relative to source portal
-        Vector3 localPos = fromPortal.transform.InverseTransformPoint(_context.transform.position);
+        Vector3 localPos = fromPortal.transform.InverseTransformPoint(original.position);
         
         // Mirror X and Z for the destination
         Vector3 targetLocalPos = new Vector3(-localPos.x, localPos.y, -localPos.z);
-        Vector3 targetPos = toPortal.transform.TransformPoint(targetLocalPos);
+        position = toPortal.transform.TransformPoint(targetLocalPos);
 
         // Calculate rotation
         Quaternion src = Quaternion.LookRotation(-fromPortal.transform.forward, fromPortal.transform.up);
         Quaternion dst = Quaternion.LookRotation(toPortal.transform.forward, toPortal.transform.up);
         Quaternion delta = dst * Quaternion.Inverse(src);
         
-        Quaternion newRotation = delta * _context.transform.rotation;
-
-        _phantom.transform.SetPositionAndRotation(targetPos, newRotation);
+        rotation = delta * original.rotation;
     }
 
-    private void CreatePhantom()
+    private void CreatePhantom(GameObject fromPortal, GameObject toPortal)
     {
-        _phantom = Object.Instantiate(_context.gameObject);
+        CalculatePhantomTransform(fromPortal, toPortal, _context.transform, out Vector3 spawnPos, out Quaternion spawnRot);
+
+        _phantom = Object.Instantiate(_context.gameObject, spawnPos, spawnRot);
         _phantom.name = _context.gameObject.name + "_Phantom";
 
         // Strip components
