@@ -12,6 +12,10 @@ public class PropTeleportStrategy : ITeleportStrategy
     private Vector3 _lastClonePos;
     private Vector3 _lastOrigVelocity;
     private Vector3 _lastCloneVelocity;
+    
+    // Clone spawn timing
+    private float _cloneSpawnTime;
+    private const float CLONE_PHYSICS_DELAY = 0.05f;
 
     // Portal references for FixedUpdate
     private GameObject _currentFromPortal;
@@ -42,6 +46,16 @@ public class PropTeleportStrategy : ITeleportStrategy
     {
         // Track position for crossing detection
         _lastPosition = _context.transform.position;
+
+        // Visual Sync for Kinematic Clone (Early Frames)
+        if (_context.Clone != null && _isInPortalZone && _currentFromPortal != null && _currentToPortal != null)
+        {
+            Rigidbody cloneRb = _context.Clone.GetComponent<Rigidbody>();
+            if (cloneRb != null && cloneRb.isKinematic)
+            {
+                SetClonePositionAndRotation(_currentFromPortal, _currentToPortal);
+            }
+        }
     }
 
     public void OnPortalEnter(GameObject fromPortal, GameObject toPortal)
@@ -51,7 +65,7 @@ public class PropTeleportStrategy : ITeleportStrategy
             // Skip if this is already a clone
             if (_context.gameObject.name.EndsWith("_")) return;
             
-            CreateClone();
+            CreateClone(fromPortal, toPortal);
             SetClonePositionAndRotation(fromPortal, toPortal);
             
             // Store portal references
@@ -100,7 +114,7 @@ public class PropTeleportStrategy : ITeleportStrategy
         // Create clone if not exists
         if (_context.Clone == null)
         {
-            CreateClone();
+            CreateClone(fromPortal, toPortal);
         }
 
         // Update portal references
@@ -150,6 +164,27 @@ public class PropTeleportStrategy : ITeleportStrategy
         Rigidbody cloneRb = _context.Clone.GetComponent<Rigidbody>();
 
         if (origRb == null || cloneRb == null) return;
+
+        // --- 0. Visual / Physics Transition Check ---
+        if (cloneRb.isKinematic)
+        {
+            if (Time.time - _cloneSpawnTime > CLONE_PHYSICS_DELAY)
+            {
+                cloneRb.isKinematic = false;
+                
+                // Initial Velocity Sync
+                Quaternion sourceRot = Quaternion.LookRotation(-fromPortal.transform.forward, fromPortal.transform.up);
+                Quaternion destRot = Quaternion.LookRotation(toPortal.transform.forward, toPortal.transform.up);
+                Quaternion initialDelta = destRot * Quaternion.Inverse(sourceRot);
+                
+                cloneRb.linearVelocity = initialDelta * origRb.linearVelocity;
+                cloneRb.angularVelocity = initialDelta * origRb.angularVelocity;
+            }
+            else
+            {
+                return; // Still in visual-only mode
+            }
+        }
 
         // Calculate transformation matrices
         Quaternion src = Quaternion.LookRotation(-fromPortal.transform.forward, fromPortal.transform.up);
@@ -248,9 +283,28 @@ public class PropTeleportStrategy : ITeleportStrategy
         slaveRb.angularVelocity = rotationDelta * masterRb.angularVelocity;
     }
 
-    private void CreateClone()
+    private void CalculateCloneTransform(GameObject fromPortal, GameObject toPortal, Transform original, out Vector3 position, out Quaternion rotation)
     {
-        _context.Clone = Object.Instantiate(_context.gameObject);
+        // Calculate position relative to source portal
+        Vector3 localPos = fromPortal.transform.InverseTransformPoint(original.position);
+
+        // Mirror X and Z for the destination (same as PlayerTeleportStrategy)
+        Vector3 targetLocalPos = new Vector3(-localPos.x, localPos.y, -localPos.z);
+        position = toPortal.transform.TransformPoint(targetLocalPos);
+
+        // Calculate rotation
+        Quaternion src = Quaternion.LookRotation(-fromPortal.transform.forward, fromPortal.transform.up);
+        Quaternion dst = Quaternion.LookRotation(toPortal.transform.forward, toPortal.transform.up);
+        Quaternion delta = dst * Quaternion.Inverse(src);
+
+        rotation = delta * original.rotation;
+    }
+
+    private void CreateClone(GameObject fromPortal, GameObject toPortal)
+    {
+        CalculateCloneTransform(fromPortal, toPortal, _context.transform, out Vector3 spawnPos, out Quaternion spawnRot);
+        
+        _context.Clone = Object.Instantiate(_context.gameObject, spawnPos, spawnRot);
         
         // Ensure original name doesn't have trailing underscore
         if (_context.gameObject.name.EndsWith("_"))
@@ -269,6 +323,13 @@ public class PropTeleportStrategy : ITeleportStrategy
         Rigidbody origRb = _context.gameObject.GetComponent<Rigidbody>();
         Rigidbody cloneRb = _context.Clone.GetComponent<Rigidbody>();
         
+        // Start as Kinematic for visual sync (prevent first-frame desync)
+        if (cloneRb != null) 
+        {
+            cloneRb.isKinematic = true;
+            _cloneSpawnTime = Time.time;
+        }
+
         if (origRb != null) _lastOrigVelocity = origRb.linearVelocity;
         if (cloneRb != null) _lastCloneVelocity = cloneRb.linearVelocity;
     }
@@ -294,19 +355,7 @@ public class PropTeleportStrategy : ITeleportStrategy
     {
         if (_context.Clone == null) return;
 
-        // Calculate position relative to source portal
-        Vector3 localPos = fromPortal.transform.InverseTransformPoint(_context.transform.position);
-
-        // Mirror X and Z for the destination (same as PlayerTeleportStrategy)
-        Vector3 targetLocalPos = new Vector3(-localPos.x, localPos.y, -localPos.z);
-        Vector3 targetPos = toPortal.transform.TransformPoint(targetLocalPos);
-
-        // Calculate rotation
-        Quaternion src = Quaternion.LookRotation(-fromPortal.transform.forward, fromPortal.transform.up);
-        Quaternion dst = Quaternion.LookRotation(toPortal.transform.forward, toPortal.transform.up);
-        Quaternion delta = dst * Quaternion.Inverse(src);
-
-        Quaternion newRotation = delta * _context.transform.rotation;
+        CalculateCloneTransform(fromPortal, toPortal, _context.transform, out Vector3 targetPos, out Quaternion newRotation);
 
         _context.Clone.transform.SetPositionAndRotation(targetPos, newRotation);
 
@@ -315,8 +364,17 @@ public class PropTeleportStrategy : ITeleportStrategy
         Rigidbody cloneRb = _context.Clone.GetComponent<Rigidbody>();
         if (origRb != null && cloneRb != null)
         {
-            cloneRb.linearVelocity = delta * origRb.linearVelocity;
-            cloneRb.angularVelocity = delta * origRb.angularVelocity;
+            // Only sync velocity if not kinematic (avoid warning)
+            if (!cloneRb.isKinematic)
+            {
+                // Re-calculate delta for velocity sync
+                Quaternion src = Quaternion.LookRotation(-fromPortal.transform.forward, fromPortal.transform.up);
+                Quaternion dst = Quaternion.LookRotation(toPortal.transform.forward, toPortal.transform.up);
+                Quaternion delta = dst * Quaternion.Inverse(src);
+
+                cloneRb.linearVelocity = delta * origRb.linearVelocity;
+                cloneRb.angularVelocity = delta * origRb.angularVelocity;
+            }
         }
 
         _lastOrigPos = _context.transform.position;
@@ -405,6 +463,8 @@ public class PropTeleportStrategy : ITeleportStrategy
             if (cloneTeleportable != null)
             {
                 cloneTeleportable.SetCooldown();
+                // Force immediate creation of the "reverse" clone for visual continuity
+                cloneTeleportable.OnPortalEnter(toPortal, fromPortal);
             }
 
             // Reset portal zone state before destroying
