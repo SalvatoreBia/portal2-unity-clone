@@ -23,6 +23,15 @@ public class PropTeleportStrategy : ITeleportStrategy
     private bool _isInPortalZone;
     private bool _isHeld;
 
+    // Safety tracking for portal movement/destruction
+    private Vector3 _lastFromPortalPos;
+    private Quaternion _lastFromPortalRot;
+
+    // Portal replacement tracking
+    private string _currentPortalColor;
+    private Vector3 _lastLocalPos;
+    private Quaternion _lastLocalRot;
+
     // Threshold for detecting significant movement
     private const float MOVEMENT_THRESHOLD = 0.001f;
     private const float VELOCITY_SYNC_STRENGTH = 0.8f;
@@ -35,8 +44,106 @@ public class PropTeleportStrategy : ITeleportStrategy
 
     public void FixedUpdate()
     {
-        if (!_isInPortalZone || _context.Clone == null) return;
-        if (_currentFromPortal == null || _currentToPortal == null) return;
+        if (!_isInPortalZone) return;
+
+        // Update Local Tracking if portal exists
+        if (_currentFromPortal != null)
+        {
+            _lastLocalPos = _currentFromPortal.transform.InverseTransformPoint(_context.transform.position);
+            _lastLocalRot = Quaternion.Inverse(_currentFromPortal.transform.rotation) * _context.transform.rotation;
+        }
+
+        // Check for Portal Destruction / Replacement
+        if (_currentFromPortal == null)
+        {
+            // Attempt to find replacement portal
+            GameObject newPortal = null;
+            if (!string.IsNullOrEmpty(_currentPortalColor))
+            {
+                newPortal = Managers.Portal.GetPortal(_currentPortalColor);
+            }
+
+            if (newPortal != null && newPortal != _currentFromPortal)
+            {
+                // Portal Replaced! Snap object to new portal
+                _currentFromPortal = newPortal;
+                _lastFromPortalPos = newPortal.transform.position; 
+                _lastFromPortalRot = newPortal.transform.rotation;
+                
+                // Snap Position
+                Vector3 newWorldPos = newPortal.transform.TransformPoint(_lastLocalPos);
+                Quaternion newWorldRot = newPortal.transform.rotation * _lastLocalRot;
+
+                Rigidbody rb = _context.gameObject.GetComponent<Rigidbody>();
+                if (rb != null && !rb.isKinematic)
+                {
+                    rb.MovePosition(newWorldPos);
+                    rb.MoveRotation(newWorldRot);
+                }
+                else
+                {
+                    _context.transform.SetPositionAndRotation(newWorldPos, newWorldRot);
+                }
+
+                // Try to recover link to destination portal (likely other color)
+                string otherColor = (_currentPortalColor == "blue") ? "orange" : "blue";
+                _currentToPortal = Managers.Portal.GetPortal(otherColor);
+                
+                // Continue execution effectively "teleported" to new frame
+            }
+            else
+            {
+                 // Truly destroyed or no replacement found
+                 DestroyObjectInWall();
+                 return;
+            }
+        }
+        else if (_currentToPortal == null)
+        {
+             // Destination destroyed? Try to refresh it.
+             string otherColor = (_currentPortalColor == "blue") ? "orange" : "blue";
+             _currentToPortal = Managers.Portal.GetPortal(otherColor);
+             
+             // If still null, that's fine, we can't teleport but we don't need to destroy the object 
+             // UNLESS traversal relies on it. But traversal relies on "CompleteTeleport".
+             // If dest is missing, we just haven't teleported yet.
+             // However, SyncPhysics MIGHT need it.
+        }
+
+        if (_currentFromPortal == null) // Double check safety
+        {
+            DestroyObjectInWall();
+            return;
+        }
+        
+        // Handle Portal Movement
+        Vector3 portalPosDelta = _currentFromPortal.transform.position - _lastFromPortalPos;
+        if (portalPosDelta.sqrMagnitude > 1e-6f)
+        {
+             // Move the object along with the portal to keep it "inside" (relative to portal)
+             // We use Transform directly or Rigidbody.MovePosition. 
+             // Since it's a Prop with Rigidbody, MovePosition is safer for physics, 
+             // but direct transform is friendlier for "sticking" in this specific edge case.
+             // Given we are simulating being "parented", adding to transform is acceptable here.
+             _context.transform.position += portalPosDelta;
+             
+             // Also move the clone to keep visual sync (although SyncPhysics will handle it, being explicit helps)
+             if (_context.Clone != null)
+             {
+                 // Clone should move relative to its portal? 
+                 // Actually, if we move the original, SyncPhysics will see the original moved and drag the clone.
+                 // But wait, if the FROM portal moves, the Original should move with it.
+                 // If the TO portal moves, the Clone should move with it? 
+                 // The current request implies "if I move the portal... the object is maintained inside".
+                 // Usually this means the FROM portal moving drags the object.
+             }
+        }
+
+        // Update portal tracking
+        _lastFromPortalPos = _currentFromPortal.transform.position;
+        _lastFromPortalRot = _currentFromPortal.transform.rotation;
+
+        if (_context.Clone == null) return;
         if (_isHeld) return; // Let held object logic handle this
 
         SynchronizePhysics(_currentFromPortal, _currentToPortal);
@@ -72,6 +179,22 @@ public class PropTeleportStrategy : ITeleportStrategy
             _currentFromPortal = fromPortal;
             _currentToPortal = toPortal;
             _isInPortalZone = true;
+
+            // Initialize safety tracking
+            _lastFromPortalPos = fromPortal.transform.position;
+            _lastFromPortalRot = fromPortal.transform.rotation;
+
+            // Identify Portal Color
+            GameObject bluePortal = Managers.Portal.GetPortal("blue");
+            GameObject orangePortal = Managers.Portal.GetPortal("orange");
+            
+            if (fromPortal == bluePortal) _currentPortalColor = "blue";
+            else if (fromPortal == orangePortal) _currentPortalColor = "orange";
+            else _currentPortalColor = null;
+
+            // Initialize Local Tracking
+            _lastLocalPos = fromPortal.transform.InverseTransformPoint(_context.transform.position);
+            _lastLocalRot = Quaternion.Inverse(fromPortal.transform.rotation) * _context.transform.rotation;
         }
     }
 
@@ -144,6 +267,16 @@ public class PropTeleportStrategy : ITeleportStrategy
 
     public void OnPortalExit()
     {
+        // Check if exit is due to portal destruction
+        if (_isInPortalZone)
+        {
+            if (_currentFromPortal == null || _currentToPortal == null)
+            {
+                DestroyObjectInWall();
+                return;
+            }
+        }
+
         _isInPortalZone = false;
         _currentFromPortal = null;
         _currentToPortal = null;
@@ -481,6 +614,25 @@ public class PropTeleportStrategy : ITeleportStrategy
             Object.Destroy(_context.Clone);
             _context.Clone = null;
         }
+    }
+
+    private void DestroyObjectInWall()
+    {
+        Debug.Log("Destroying object in wall");
+        // Cleanup Clone
+        if (_context.Clone != null)
+        {
+            Object.Destroy(_context.Clone);
+            _context.Clone = null;
+        }
+
+        // Cleanup Original
+        Object.Destroy(_context.gameObject);
+
+        // Reset State
+        _isInPortalZone = false;
+        _currentFromPortal = null;
+        _currentToPortal = null;
     }
 
     Collider GetParentCollider(Transform t, int levels)
