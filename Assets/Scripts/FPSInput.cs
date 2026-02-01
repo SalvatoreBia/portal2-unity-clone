@@ -16,6 +16,7 @@ public class FPSInput : MonoBehaviour
     [Header("Physics Parameters")]
     [SerializeField] private float pickupRange = 2.5f;
     [SerializeField] private float pickupForce = 150.0f;
+    [SerializeField] private float maxThrowVelocity = 7.0f;
 
     [Header("Movement Parameters")]
     public float speed = 5.0f;
@@ -428,6 +429,13 @@ public class FPSInput : MonoBehaviour
             heldObjRb.useGravity = true;
             heldObjRb.linearDamping = 0.1f;
             heldObjRb.constraints = RigidbodyConstraints.None;
+            
+            // Limit release velocity
+            if (heldObjRb.linearVelocity.magnitude > maxThrowVelocity)
+            {
+                heldObjRb.linearVelocity = heldObjRb.linearVelocity.normalized * maxThrowVelocity;
+            }
+
             heldObjRb.transform.parent = null;
             heldObj = null;
             heldObjRb = null;

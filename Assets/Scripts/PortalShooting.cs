@@ -110,43 +110,25 @@ public class PortalShooting : MonoBehaviour
         else
         {
             CheckPortalPlacementAtCrosshair();
-        }
 
-        if (!isHolding)
-        {
             if (Input.GetMouseButtonDown(0))
             {
                 FireProjectile(_blueMaterial, "blue");
-                if (_portalGunAnimation != null)
-                {
-                    _portalGunAnimation.Launch_Blue();
-                }
-                if (_portalGunSway != null)
-                {
-                    _portalGunSway.Shot();
-                }
+                _portalGunAnimation?.Launch_Blue();
+                _portalGunSway?.Shot();
             }
             else if (Input.GetMouseButtonDown(1))
             {
                 FireProjectile(_orangeMaterial, "orange");
-                if (_portalGunAnimation != null)
-                {
-                    _portalGunAnimation.Launch_Red();
-                }
-                if (_portalGunSway != null)
-                {
-                    _portalGunSway.Shot();
-                }
+                _portalGunAnimation?.Launch_Red();
+                _portalGunSway?.Shot();
             }
         }
 
         UpdatePortalLinks();
     }
 
-    void OnGUI()
-    {
-        DrawCrosshair();
-    }
+
 
 
     private void UpdatePortalLinks()
@@ -172,36 +154,38 @@ public class PortalShooting : MonoBehaviour
         Vector3 point = new Vector3(_camera.pixelWidth * 0.5f, _camera.pixelHeight * 0.5f, 0);
         Ray ray = _camera.ScreenPointToRay(point);
 
-        // Perform a simple raycast check without debug visualization (silent check)
-        if (!Physics.Raycast(ray.origin, ray.direction, out RaycastHit hit, Mathf.Infinity, hitMask, QueryTriggerInteraction.Collide))
+        bool wasCanPlacePortal = _canPlacePortal;
+        _canPlacePortal = false;
+
+        // Logica di controllo esistente
+        if (Physics.Raycast(ray.origin, ray.direction, out RaycastHit hit, Mathf.Infinity, hitMask, QueryTriggerInteraction.Collide))
         {
-            _canPlacePortal = false;
-            return;
+            _canPlacePortal = IsPortableSurface(hit.transform);
         }
 
-        // Check if the surface is suitable for portal placement
-        if (!IsPortableSurface(hit.transform))
+        // AGGIORNAMENTO VISIVO
+        if (Managers.GameMenu != null)
         {
-            _canPlacePortal = false;
-            return;
+            Managers.GameMenu.SetCrosshairState(_canPlacePortal);
         }
-
-        // Basic check passed - portal can potentially be placed
-        _canPlacePortal = true;
     }
 
     public bool ProcessPortalHit(RaycastHit hit, Material portalMaterial, string portalColor)
     {
+        // Il metodo viene chiamato in PortalProjectile quando il proiettile fisico colpisce qualcosa gli viene passato: 
+        // - l'hitinfo
+        // - il materiale del portale (perchè avete modificato la firma per aggiungere anche il materiale? boh)
+        // - il colore del portale: "blue" | "orange"
         if (!IsPortableSurface(hit.transform))
         {
             return false;
         }
 
-        Vector3 hitSurfaceNormal = hit.normal;
-        bool isWall = areVectorsPerpendicular(hitSurfaceNormal, Vector3.up);
-
-        Vector3 correctedHitPoint = hit.point;
         Vector3 portalUp, portalRight;
+        Vector3 hitSurfaceNormal = hit.normal;
+        Vector3 correctedHitPoint = hit.point;
+
+        bool isWall = areVectorsPerpendicular(hitSurfaceNormal, Vector3.up);
 
         if (isWall)
         {
@@ -210,15 +194,18 @@ public class PortalShooting : MonoBehaviour
         }
         else
         {
+            // per soffitti e pavimenti bisogna trovare l'up del portale proiettando l'up del giocatore sulla superficie
+            // se il giocatore guarda esattamente perpendicolare alla superficie 
+            // proiettiamo il forward del giocatore sul pavimento/soffitto
+            // se la proiezione è nulla (camera che guarda esattamente perpendicolare alla superficie) 
+            // usiamo up che punta sempre sul forward del player
             Vector3 playerProjectedUp = Vector3.ProjectOnPlane(this.transform.forward, hitSurfaceNormal).normalized;
-            if (playerProjectedUp.sqrMagnitude < 1e-4f)
-            {
+            if (playerProjectedUp.sqrMagnitude < 0.001f){
                 playerProjectedUp = Vector3.ProjectOnPlane(this.transform.up, hitSurfaceNormal).normalized;
             }
 
             Vector3 referenceUp = Vector3.ProjectOnPlane(Vector3.forward, hitSurfaceNormal).normalized;
-            if (referenceUp.sqrMagnitude < 1e-4f)
-            {
+            if (referenceUp.sqrMagnitude < 0.001f){
                 referenceUp = Vector3.ProjectOnPlane(Vector3.right, hitSurfaceNormal).normalized;
             }
 
@@ -230,6 +217,7 @@ public class PortalShooting : MonoBehaviour
             
             portalRight = Vector3.Cross(hitSurfaceNormal, portalUp).normalized;
         }
+
 
         // Primo tentativo di piazzamento nel punto mirato
         bool fitSuccess = TryFitPortalOnSurface(hit.point, hitSurfaceNormal, portalUp, portalRight, ref correctedHitPoint, hit.transform);
@@ -263,16 +251,15 @@ public class PortalShooting : MonoBehaviour
 
         if (CheckPortalOverlap(finalPos, rotation, otherPortal))
         {
-            if (ResolveOverlap(hitSurfaceNormal, portalUp, portalRight, rotation, otherPortal, ref finalPos, hit.transform))
-            {
-                
-            }
-            else
+            // Se non riesce a risolvere la sovrapposizione, fallisce.
+            // Se riesce, finalPos viene aggiornato internamente a ResolveOverlap.
+            if (!ResolveOverlap(hitSurfaceNormal, portalUp, portalRight, rotation, otherPortal, ref finalPos, hit.transform))
             {
                 return false;
             }
         }
 
+        // Qui finalPos è valido (o originale o corretto dallo snapping)
         InstantiatePortal(finalPos, rotation, portalColor, portalMaterial, hit.transform);
         return true;
     }
@@ -295,7 +282,7 @@ public class PortalShooting : MonoBehaviour
         if (rend) rend.material = portalMaterial;
 
         PortalProjectile pp = proj.AddComponent<PortalProjectile>();
-        pp.Speed = 40f; 
+        pp.Speed = 100f; 
         pp.PortalMaterial = portalMaterial;
         pp.PortalColor = portalColor;
         pp.PortalShooting = this;
@@ -303,11 +290,11 @@ public class PortalShooting : MonoBehaviour
     }
 
 
-        private PlacementResult CheckSpaceUnified(
-        Vector3 origin, Color raycastColor,
-        Vector3 surfaceNormal, Vector3 checkDirection,
-        float directionSign, bool isVerticalAxis, 
-        Transform originalSurface, string sideName = "")
+    private PlacementResult CheckSpaceUnified(
+    Vector3 origin, Color raycastColor,
+    Vector3 surfaceNormal, Vector3 checkDirection,
+    float directionSign, bool isVerticalAxis, 
+    Transform originalSurface, string sideName = "")
     {
         // 1. Determina le dimensioni in base all'asse che stiamo controllando
         float checkDimension = isVerticalAxis ? portalHeight : portalWidth;
@@ -892,6 +879,18 @@ public class PortalShooting : MonoBehaviour
         portalRef.transform.SetParent(parent, true);
         logic.AdjustTriggerSize();
         Managers.Portal.SetPortal(portalRef, portalColor);
+
+        if (Managers.GameMenu != null)
+        {
+            if (portalColor == "blue")
+            {
+                Managers.GameMenu.PlaceBluePortal();
+            }
+            else if (portalColor == "orange")
+            {
+                Managers.GameMenu.PlaceOrangePortal();
+            }
+        }
     }
 
     private void GetPortalDimensionsFromPrefab()
@@ -1006,26 +1005,18 @@ public class PortalShooting : MonoBehaviour
         {
             Destroy(bluePortal);
             Managers.Portal.SetPortal(null, "blue");
+            if (Managers.GameMenu != null) Managers.GameMenu.UnplaceBluePortal();
         }
         GameObject orangePortal = Managers.Portal.GetPortal("orange");
         if (orangePortal != null)
         {
             Destroy(orangePortal);
             Managers.Portal.SetPortal(null, "orange");
+            if (Managers.GameMenu != null) Managers.GameMenu.UnplaceOrangePortal();
         }
     }
 
-    private void DrawCrosshair()
-    {
-        int size = 32;
-        float posX = _camera.pixelWidth / 2f - size / 4f;
-        float posY = _camera.pixelHeight / 2f - size / 2f;
 
-        Color crosshairColor = _canPlacePortal ? Color.white : Color.red;
-        GUI.color = crosshairColor;
-        GUI.Label(new Rect(posX, posY, size, size), "+");
-        GUI.color = Color.white; // Reset to default
-    }
 
     public bool LanciaRaycastVisivo(Vector3 origine, Vector3 direzione, out RaycastHit infoColpo, float distanza, LayerMask maschera, QueryTriggerInteraction queryTriggerInteraction, Color coloreRaycast)
     {

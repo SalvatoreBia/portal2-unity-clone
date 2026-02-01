@@ -1,59 +1,60 @@
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
-public class GameMenuManager : MonoBehaviour
+public class GameMenuManager : MonoBehaviour, IGameManager
 {
-    [SerializeField] private GameObject loadingPanel;
-    [SerializeField] private GameObject pausePanel;
-    [SerializeField] private GameObject uidPanel;
+    [SerializeField] private GameMenuController controller;
 
     private bool isPaused = false;
+    private bool isOrangePortalPlaced = false;
+    private bool isBluePortalPlaced = false;
 
-    void Start()
+    void Awake()
     {
+        Managers.GameMenu = this;
+    }
+
+    void OnDestroy()
+    {
+        if (Managers.GameMenu == this)
+            Managers.GameMenu = null;
+    }
+
+    public ManagerStatus status { get; private set; }
+
+    public void Startup()
+    {
+        Debug.Log("GameMenuManager starting...");
+        status = ManagerStatus.Initializing;
+
+        if (controller == null)
+        {
+            Debug.LogError("GameMenuController not found in the scene!");
+        }
+        
         // ASSICURA CHE IL TEMPO SCORRA (Reset TimeScale)
-        // Se ricarichiamo la scena mentre eravamo in pausa, TimeScale rimane a 0.
-        // Dobbiamo ripristinarlo.
         Time.timeScale = 1f;
 
         // Assicurati che il gioco parta in stato di "Loading"
-        if (loadingPanel != null)
+        if (controller != null)
         {
-            loadingPanel.SetActive(true);
-        }
-        if (pausePanel != null)
-        {
-            pausePanel.SetActive(false);
+            controller.StartLoading(4.0f, SceneManager.GetActiveScene().name);
         }
 
-        if (uidPanel != null)
-        {
-            uidPanel.SetActive(false);
-        }
-
-        // Disabilita tutto l'input del giocatore durante il caricamento
         ToggleGameplayScripts(false);
         
-        // Cursore libero o nascosto durante il caricamento? 
-        // Solitamente nascosto o libero. Mettiamo bloccato/nascosto per ora, 
-        // oppure libero se vuoi che l'utente veda il mouse. 
-        // Se "non può fare nulla", meglio nasconderlo o lasciarlo fermo.
         Cursor.lockState = CursorLockMode.Locked;
         Cursor.visible = false;
+
+        status = ManagerStatus.Started;
     }
 
     public void StartGame()
     {
-        // Nascondi loading
-        if (loadingPanel != null)
+        if (controller != null)
         {
-            loadingPanel.SetActive(false);
-        }
-
-        // Mostra HUD
-        if (uidPanel != null)
-        {
-            uidPanel.SetActive(true);
+            controller.SetLoadingPanel(false);
+            controller.SetUIDPanel(true);
         }
 
         // Abilita controlli
@@ -62,6 +63,8 @@ public class GameMenuManager : MonoBehaviour
         // Assicura che il cursore sia bloccato per il gameplay
         Cursor.lockState = CursorLockMode.Locked;
         Cursor.visible = false;
+
+        loadGUI();
         
         // Sicurezza aggiuntiva
         Time.timeScale = 1f;
@@ -71,7 +74,7 @@ public class GameMenuManager : MonoBehaviour
     {
         // Input per testare la pausa (Tasto Escape)
         // Permetti la pausa SOLO se il loading panel non è attivo (gioco iniziato)
-        if (loadingPanel != null && loadingPanel.activeSelf) return;
+        if (controller != null && controller.IsLoading) return;
 
         if (Input.GetKeyDown(KeyCode.Escape))
         {
@@ -84,9 +87,11 @@ public class GameMenuManager : MonoBehaviour
     {
         isPaused = true;
         
-        // Attiva il pannello
-        if (pausePanel != null) 
-            pausePanel.SetActive(true);
+        if (controller != null)
+        {
+            controller.SetPausePanel(true);
+            controller.SetUIDPanel(false);
+        }
 
         // Blocca il tempo
         Time.timeScale = 0f;
@@ -103,9 +108,11 @@ public class GameMenuManager : MonoBehaviour
     {
         isPaused = false;
 
-        // Disattiva il pannello
-        if (pausePanel != null) 
-            pausePanel.SetActive(false);
+        if (controller != null)
+        {
+            controller.SetPausePanel(false);
+            controller.SetUIDPanel(true);
+        }
 
         // Ripristina il tempo
         Time.timeScale = 1f;
@@ -121,7 +128,6 @@ public class GameMenuManager : MonoBehaviour
     private void ToggleGameplayScripts(bool enable)
     {
         // Gestione MouseLook (Camera Rotation)
-        // Usa FindObjectsInactive.Include per trovarli anche se sono stati disabilitati in precedenza
         MouseLook[] mouseLooks = FindObjectsByType<MouseLook>(FindObjectsInactive.Include, FindObjectsSortMode.None);
         foreach (var ml in mouseLooks) ml.enabled = enable;
 
@@ -144,5 +150,58 @@ public class GameMenuManager : MonoBehaviour
     {
         Debug.Log("Loading main menu...");
         SceneManager.LoadScene("MainMenu");
+    }
+
+    public void loadGUI()
+    {
+        if (controller != null)
+        {
+            controller.SetUIDPanel(true);
+        }
+
+        Cursor.lockState = CursorLockMode.Locked;
+        Cursor.visible = false;
+
+        ReloadPortalPointer();
+    }
+
+    public void PlaceOrangePortal()
+    {
+        isOrangePortalPlaced = true;
+        ReloadPortalPointer();
+    }
+
+    public void PlaceBluePortal()
+    {
+        isBluePortalPlaced = true;
+        ReloadPortalPointer();
+    }
+
+    public void UnplaceOrangePortal()
+    {
+        isOrangePortalPlaced = false;
+        ReloadPortalPointer();
+    }
+
+    public void UnplaceBluePortal()
+    {
+        isBluePortalPlaced = false;
+        ReloadPortalPointer();
+    }
+
+    private void ReloadPortalPointer()
+    {
+        if (controller != null)
+        {
+            controller.UpdatePortalIcons(isBluePortalPlaced, isOrangePortalPlaced);
+        }
+    }
+
+    public void SetCrosshairState(bool canPlace)
+    {
+        if (controller != null)
+        {
+            controller.SetCrosshairIcon(canPlace);
+        }
     }
 }

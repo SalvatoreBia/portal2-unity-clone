@@ -2,7 +2,7 @@ using UnityEngine;
 
 public class PortalProjectile : MonoBehaviour
 {
-    public float Speed = 20f;
+    public float Speed = 100f;
     public Material PortalMaterial;
     public string PortalColor;
     public PortalShooting PortalShooting;
@@ -10,7 +10,7 @@ public class PortalProjectile : MonoBehaviour
 
     private Vector3 _lastPosition;
     private float _distanceTraveled = 0f;
-    private const float MAX_DISTANCE = 200f; // Max range
+    private const float MAX_DISTANCE = 300f; 
 
     private Vector3 _moveDirection;
 
@@ -33,16 +33,17 @@ public class PortalProjectile : MonoBehaviour
         // Raycast from last position to next position to detect hits
         if (Physics.Linecast(_lastPosition, nextPosition, out RaycastHit hit, HitMask, QueryTriggerInteraction.Collide))
         {
-            // If we hit something
-            bool success = false;
             if (PortalShooting != null)
             {
-               success = PortalShooting.ProcessPortalHit(hit, PortalMaterial, PortalColor);
-            }
+                bool placementSuccess = PortalShooting.ProcessPortalHit(hit, PortalMaterial, PortalColor);
 
-            if (!success)
-            {
-                 SpawnShatterEffect(hit.point, hit.normal);
+                // MODIFICA QUI:
+                // Se il piazzamento NON ha successo (placementSuccess == false), ALLORA fai l'effetto shatter.
+                // Se ha successo, il portale appare e non vogliamo l'esplosione.
+                if (!placementSuccess) 
+                {
+                    SpawnShatterEffect(hit.point, hit.normal);
+                }
             }
 
             // Destroy projectile on impact regardless of surface validity

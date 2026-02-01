@@ -1,6 +1,5 @@
 using UnityEngine;
 using UnityEngine.UI;
-using UnityEngine.Events;
 
 [RequireComponent(typeof(Slider))]
 public class LoadingDuck : MonoBehaviour
@@ -10,48 +9,40 @@ public class LoadingDuck : MonoBehaviour
     public Image duckHandleImage;
     public Sprite[] duckSprites;
     public float animationSpeedMultiplier = 10.0f;
-    public float duration = 4.0f;
+    private float duration = 4.0f;
 
     private float _elapsedTime;
-    private float _lastProgress;
     private float _distanceWalked;
     private bool _hasFinished = false;
 
-    public UnityEvent OnLoadingComplete;
+    private bool _isPlaying = false;
 
-    // Start is called once before the first execution of Update after the MonoBehaviour is created
-    void Start()
+    void Awake()
     {
         loadingSlider = GetComponent<Slider>();
-        
-        // Try to find the handle image if not assigned
-        if (duckHandleImage == null && loadingSlider != null && loadingSlider.handleRect != null)
-        {
-            duckHandleImage = loadingSlider.handleRect.GetComponent<Image>();
-        }
-
-        _elapsedTime = 0f;
-        _lastProgress = 0f;
-        _distanceWalked = 0f;
-        _hasFinished = false;
-        
-        if (loadingSlider != null)
-        {
-            loadingSlider.minValue = 0;
-            loadingSlider.maxValue = 100;
-            loadingSlider.value = 0;
-        }
     }
 
-
+    public void Play(float duration)
+    {
+        this.duration = duration;
+        _isPlaying = true;
+        _elapsedTime = 0f;
+        _distanceWalked = 0f;
+        _hasFinished = false;
+    }
 
     // Update is called once per frame
     void Update()
     {
+        if (!_isPlaying) return;
+
         if (_elapsedTime < duration)
         {
             // Use unscaledDeltaTime so the loading bar works even if Time.timeScale is 0 (paused)
-            _elapsedTime += Time.unscaledDeltaTime;
+            // Clamp delta time to prevent huge jumps (e.g. on game startup)
+            float dt = Mathf.Min(Time.unscaledDeltaTime, 0.1f);
+            
+            _elapsedTime += dt;
             
             // Calculate linear progress (0 to 1)
             float t = Mathf.Clamp01(_elapsedTime / duration);
@@ -65,23 +56,10 @@ public class LoadingDuck : MonoBehaviour
                 loadingSlider.value = Mathf.Lerp(0, 100, progress);
             }
 
-            // Calculate instantaneous speed based on progress change
-            // progress goes from 0 to 1, multiply by 100 to visualize it better if needed, 
-            // but for animation we just need a rate of change.
-            float currentProgress = progress;
-            float speed = (currentProgress - _lastProgress) / Time.unscaledDeltaTime;
-            _lastProgress = currentProgress;
-
             // Animate duck
             if (duckHandleImage != null && duckSprites != null && duckSprites.Length > 0)
             {
-                // Advance distance based on speed
-                // _distanceWalked += speed * animationSpeedMultiplier * Time.deltaTime;
-                
-                // FIXED: Use constant walking speed or proportional to elapsed time to ensure consistent animation
-                // Using speed calculated from lerp might be very small at ends (ease out).
-                // Let's just animate based on time if moving.
-                 _distanceWalked += animationSpeedMultiplier * Time.unscaledDeltaTime;
+                _distanceWalked = progress * (animationSpeedMultiplier * duration);
                 
                 // Determine sprite index
                 int spriteIndex = (int)_distanceWalked % duckSprites.Length;
@@ -92,7 +70,7 @@ public class LoadingDuck : MonoBehaviour
         {
             // Loading finished
             _hasFinished = true;
-            OnLoadingComplete?.Invoke();
+            _isPlaying = false;
         }
     }
 }

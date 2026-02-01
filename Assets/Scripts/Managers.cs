@@ -6,22 +6,26 @@ using System.Runtime.Serialization;
 [RequireComponent(typeof(PortalManager))]
 [RequireComponent(typeof(PlayerManager))]
 [RequireComponent(typeof(ObjectManager))]
+[RequireComponent(typeof(GameMenuManager))]
 public class Managers : MonoBehaviour {
 
     public static PortalManager Portal {get; private set;}
     public static PlayerManager Player {get; private set;}
     public static ObjectManager Objects {get; private set;}
+    public static GameMenuManager GameMenu {get; set;}
     private List<IGameManager> _startSequence;
     
     void Awake() {
         Portal = GetComponent<PortalManager>();
         Player = GetComponent<PlayerManager>();
         Objects = GetComponent<ObjectManager>();
+        GameMenu = GetComponent<GameMenuManager>();
 
         _startSequence = new List<IGameManager>();
         _startSequence.Add(Portal);
         _startSequence.Add(Player);
         _startSequence.Add(Objects);
+        _startSequence.Add(GameMenu);
         StartCoroutine(StartupManagers());
     }
     private IEnumerator StartupManagers() {
