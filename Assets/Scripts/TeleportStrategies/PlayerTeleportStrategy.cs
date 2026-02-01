@@ -266,6 +266,12 @@ public class PlayerTeleportStrategy : ITeleportStrategy
                 rb.linearVelocity = adjustedVelocity;
             }
         }
+
+        if (input != null && BackPhantom.HasHeldObject())
+        {
+            input.EndPortalHold();
+            BackPhantom.ClearHeldObject();
+        }
     }
 
     private void UpdatePhantom(GameObject fromPortal, GameObject toPortal)

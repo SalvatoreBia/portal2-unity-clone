@@ -9,6 +9,10 @@ public class FPSInput : MonoBehaviour
     private GameObject heldObj;
     private Rigidbody heldObjRb;
 
+    private Transform _activeHoldArea;
+    private Transform _activeRotationSource;
+    private bool _portalHoldActive;
+
     [Header("Physics Parameters")]
     [SerializeField] private float pickupRange = 2.5f;
     [SerializeField] private float pickupForce = 150.0f;
@@ -61,6 +65,10 @@ public class FPSInput : MonoBehaviour
         _playerCollider = GetComponent<Collider>();
         _rb.freezeRotation = true;
         _dead = false;
+
+        _activeHoldArea = holdArea;
+        _activeRotationSource = transform;
+        _portalHoldActive = false;
 
         // Se non è impostata la camera dall’Inspector, prova a recuperarla
         if (!playerCamera) playerCamera = Camera.main;
@@ -217,6 +225,7 @@ public class FPSInput : MonoBehaviour
 
     void HandlePickupInput()
     {
+        if (_portalHoldActive) return;
         // Premi una volta E: pickup o drop
         if (Input.GetKeyDown(KeyCode.E))
         {
@@ -243,6 +252,11 @@ public class FPSInput : MonoBehaviour
     public GameObject GetHeldObject()
     {
         return heldObj;
+    }
+
+    public Transform GetHoldArea()
+    {
+        return holdArea;
     }
 
     // ===================== MOVIMENTO/JUMP =====================
@@ -380,6 +394,10 @@ public class FPSInput : MonoBehaviour
             {
                 pm.SetHoldingObject(true);
             }
+
+            _activeHoldArea = holdArea;
+            _activeRotationSource = transform;
+            _portalHoldActive = false;
         }
     }
 
@@ -419,19 +437,79 @@ public class FPSInput : MonoBehaviour
             {
                 pm.SetHoldingObject(false);
             }
+
+            _activeHoldArea = holdArea;
+            _activeRotationSource = transform;
+            _portalHoldActive = false;
         }
+    }
+
+    /// <summary>
+    /// Force drops the currently held object. Called externally when the held object
+    /// is teleported separately from the player (e.g., prop crosses portal before player).
+    /// </summary>
+    public void ForceDropObject()
+    {
+        DropObject();
     }
 
     void MoveDraggedObject()
     {
-        if (Vector3.Distance(heldObj.transform.position, holdArea.position) > 0.05f)
+        if (_activeHoldArea == null || _activeRotationSource == null) return;
+
+        if (Vector3.Distance(heldObj.transform.position, _activeHoldArea.position) > 0.05f)
         {
-            Vector3 toTarget = (holdArea.position - heldObj.transform.position);
+            Vector3 toTarget = (_activeHoldArea.position - heldObj.transform.position);
             heldObjRb.AddForce(toTarget * pickupForce, ForceMode.Acceleration);
         }
 
-        Quaternion targetRot = transform.rotation;
+        Quaternion targetRot = _activeRotationSource.rotation;
         heldObjRb.MoveRotation(Quaternion.Lerp(heldObj.transform.rotation, targetRot, Time.fixedDeltaTime * 10f));
+    }
+
+    public void BeginPortalHold(GameObject newHeldObj, Transform portalHoldArea, Transform portalRotationSource)
+    {
+        if (newHeldObj == null) return;
+
+        heldObj = newHeldObj;
+        heldObjRb = newHeldObj.GetComponent<Rigidbody>();
+
+        if (heldObjRb != null)
+        {
+            heldObjRb.useGravity = false;
+            heldObjRb.linearDamping = 10f;
+            heldObjRb.constraints = RigidbodyConstraints.FreezeRotation;
+        }
+
+        Collider objCol = newHeldObj.GetComponent<Collider>();
+        if (_playerCollider != null && objCol != null)
+        {
+            Physics.IgnoreCollision(_playerCollider, objCol, true);
+        }
+
+        TeleportableObject teleportable = newHeldObj.GetComponent<TeleportableObject>();
+        if (teleportable != null)
+        {
+            teleportable.isHeld = true;
+        }
+
+        _activeHoldArea = portalHoldArea != null ? portalHoldArea : holdArea;
+        _activeRotationSource = portalRotationSource != null ? portalRotationSource : transform;
+        _portalHoldActive = true;
+
+        if (Managers.Player != null && Managers.Player is PlayerManager pm)
+        {
+            pm.SetHoldingObject(true);
+        }
+    }
+
+    public void EndPortalHold()
+    {
+        if (!_portalHoldActive) return;
+
+        _activeHoldArea = holdArea;
+        _activeRotationSource = transform;
+        _portalHoldActive = false;
     }
 
     // ===================== DEAD/RESUME =====================

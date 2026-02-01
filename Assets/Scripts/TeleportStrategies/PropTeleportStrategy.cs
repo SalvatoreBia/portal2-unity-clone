@@ -261,7 +261,8 @@ public class PropTeleportStrategy : ITeleportStrategy
         // Teleport when crossing the portal plane (Z goes from positive to negative)
         if (currentDot < 0.0f && lastDot >= 0.0f)
         {
-            CompleteTeleport(fromPortal, toPortal, _isHeld);
+            Debug.Log(_context.isHeld);
+            CompleteTeleport(fromPortal, toPortal, _context.isHeld);
         }
     }
 
@@ -610,9 +611,66 @@ public class PropTeleportStrategy : ITeleportStrategy
         }
         else
         {
-            // If held, just destroy the clone - player teleport will handle everything
-            Object.Destroy(_context.Clone);
-            _context.Clone = null;
+            // Object was held but crossed portal before player
+            // Hand it to the BackPhantom until player completes teleport
+            GameObject player = GameObject.Find("Player");
+            if (player != null)
+            {
+                FPSInput fpsInput = player.GetComponent<FPSInput>();
+                if (fpsInput != null)
+                {
+                    BackPhantom.Init();
+                    Transform phantomHold = BackPhantom.GetHoldPoint();
+                    Transform phantomTransform = BackPhantom.GetPhantomTransform();
+                    fpsInput.BeginPortalHold(_context.Clone, phantomHold, phantomTransform);
+                    BackPhantom.SetHeldObject(_context.Clone);
+                }
+            }
+
+            TeleportableObject cloneTeleportable = _context.Clone.GetComponent<TeleportableObject>();
+            if (cloneTeleportable != null)
+            {
+                cloneTeleportable.isHeld = true;
+            }
+
+            // Handle CompanionCube reference transfer (same as !isHeld)
+            _context.gameObject.TryGetComponent(out CompanionCube cube);
+            if (cube != null)
+            {
+                CubeDropper gen = cube.GetCubeGenerator();
+                if (gen != null)
+                {
+                    CompanionCube cloneCube = _context.Clone.GetComponent<CompanionCube>();
+                    if (cloneCube != null)
+                    {
+                        cloneCube.SetCubeGenerator(gen);
+                        gen.UpdateCubeReference(cloneCube);
+                    }
+                }
+            }
+
+            // Restore name (remove "_") so clone can be teleported again
+            if (_context.Clone.name.EndsWith("_"))
+            {
+                string originalName = _context.Clone.name.Substring(0, _context.Clone.name.Length - 1);
+                _context.Clone.name = originalName;
+            }
+
+            // Set cooldown on the clone to prevent immediate re-teleport
+            if (cloneTeleportable != null)
+            {
+                cloneTeleportable.SetCooldown();
+                // Force immediate creation of the "reverse" clone for visual continuity
+                cloneTeleportable.OnPortalEnter(toPortal, fromPortal);
+            }
+
+            // Reset portal zone state before destroying
+            _isInPortalZone = false;
+            _currentFromPortal = null;
+            _currentToPortal = null;
+
+            // Destroy the original, keep the clone (clone is already at destination!)
+            Object.Destroy(_context.gameObject);
         }
     }
 
