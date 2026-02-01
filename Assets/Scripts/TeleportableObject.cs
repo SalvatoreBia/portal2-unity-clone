@@ -50,6 +50,11 @@ public class TeleportableObject : MonoBehaviour
         return _nextTeleportTime;
     }
 
+    void FixedUpdate()
+    {
+        _strategy?.FixedUpdate();
+    }
+
     void LateUpdate()
     {
         _strategy?.LateUpdate();

@@ -19,6 +19,11 @@ public class PlayerTeleportStrategy : ITeleportStrategy
         _teleportGraceDistance = graceDistance;
     }
 
+    public void FixedUpdate()
+    {
+        // Player physics is handled by CharacterController, no sync needed
+    }
+
     public void LateUpdate()
     {
         _lastPosition = _context.transform.position;

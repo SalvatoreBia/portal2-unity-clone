@@ -6,4 +6,5 @@ public interface ITeleportStrategy
     void OnPortalExit();
     void OnPortalEnter(GameObject fromPortal, GameObject toPortal);
     void LateUpdate();
+    void FixedUpdate();
 }
