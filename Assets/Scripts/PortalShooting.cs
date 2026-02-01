@@ -222,7 +222,7 @@ public class PortalShooting : MonoBehaviour
         // Primo tentativo di piazzamento nel punto mirato
         bool fitSuccess = TryFitPortalOnSurface(hit.point, hitSurfaceNormal, portalUp, portalRight, ref correctedHitPoint, hit.transform);
 
-        if (!fitSuccess)
+        if (!fitSuccess && !isWall)
         {
             // Tentativo con rotazione di 90 gradi
             // Ruotiamo i vettori di riferimento: Up diventa Right, Right diventa -Up
