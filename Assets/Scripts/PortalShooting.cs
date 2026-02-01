@@ -156,21 +156,26 @@ public class PortalShooting : MonoBehaviour
 
         bool wasCanPlacePortal = _canPlacePortal;
         _canPlacePortal = false;
+
+        // Logica di controllo esistente
         if (Physics.Raycast(ray.origin, ray.direction, out RaycastHit hit, Mathf.Infinity, hitMask, QueryTriggerInteraction.Collide))
         {
             _canPlacePortal = IsPortableSurface(hit.transform);
         }
 
-        if (wasCanPlacePortal != _canPlacePortal && Managers.GameMenu != null)
+        // AGGIORNAMENTO VISIVO
+        if (Managers.GameMenu != null)
         {
+            // 1. Aggiorna lo stato del puntatore classico (se lo usi ancora)
             if (_canPlacePortal)
-            {
                 Managers.GameMenu.activePointer();
-            }
             else
-            {
                 Managers.GameMenu.deactivePointer();
-            }
+
+            // 2. NUOVO: Aggiorna l'opacità del mirino dei portali
+            // Se _canPlacePortal è true -> Opaco (puoi sparare)
+            // Se _canPlacePortal è false -> Trasparente (non succede nulla)
+            Managers.GameMenu.SetPointerActiveState(_canPlacePortal);
         }
     }
 

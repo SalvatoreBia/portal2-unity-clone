@@ -218,31 +218,26 @@ public class GameMenuManager : MonoBehaviour, IGameManager
 
     private void ReloadPortalPointer()
     {
-        // Assicurati che l'array abbia abbastanza sprite per evitare errori
-        if (portalPointerSprites == null || portalPointerSprites.Length < 4) return;
+        if (portalPointerImage == null || portalPointerSprites == null || portalPointerSprites.Length < 4) return;
 
-        // CASO 1: Entrambi i portali sono piazzati -> Immagine 1 (Indice 0)
-        // L'icona è completamente "svuotata"
-        if (isBluePortalPlaced && isOrangePortalPlaced)
+        int index = (isBluePortalPlaced, isOrangePortalPlaced) switch
         {
-            portalPointerImage.sprite = portalPointerSprites[0];
-        }
-        // CASO 2: Solo il Blu è piazzato -> Immagine 3 (Indice 2)
-        else if (isBluePortalPlaced && !isOrangePortalPlaced)
-        {
-            portalPointerImage.sprite = portalPointerSprites[2];
-        }
-        // CASO 3: Solo l'Arancione è piazzato -> Immagine 2 (Indice 1)
-        else if (!isBluePortalPlaced && isOrangePortalPlaced)
-        {
-            portalPointerImage.sprite = portalPointerSprites[1];
-        }
-        // CASO 4: Nessun portale piazzato -> L'ultima immagine (Indice 3)
-        // Stato iniziale: mirino "pieno"
-        else
-        {
-            portalPointerImage.sprite = portalPointerSprites[3];
-        }
+            (false, false)   => 0,  // Nessuno (default)
+            (true, false)  => 1,    // Solo Blu
+            (false, true)  => 2,    // Solo Arancione
+            (true, true)   => 3     // Entrambi piazzati
+        };
+
+        portalPointerImage.sprite = portalPointerSprites[index];
+    }
+
+    public void SetPointerActiveState(bool isValidSurface)
+    {
+        if (portalPointerImage == null) return;
+
+        Color c = portalPointerImage.color; // Colore attuale
+        c.a = isValidSurface ? 1f : 0.3f; // Imposta alpha a 1 se superficie valida, altrimenti a 0.3
+        portalPointerImage.color = c;
     }
 
     public void activePointer()
