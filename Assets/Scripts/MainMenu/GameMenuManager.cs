@@ -1,16 +1,42 @@
 using UnityEngine;
 using UnityEngine.SceneManagement;
+using UnityEngine.UI;
 
-public class GameMenuManager : MonoBehaviour
+public class GameMenuManager : MonoBehaviour, IGameManager
 {
     [SerializeField] private GameObject loadingPanel;
     [SerializeField] private GameObject pausePanel;
     [SerializeField] private GameObject uidPanel;
 
-    private bool isPaused = false;
+    [Header("Pointers")]
+    [SerializeField] private Sprite[] pointerSprites;
+    [SerializeField] private Sprite[] portalPointerSprites;
 
-    void Start()
+    private bool isPaused = false;
+    private bool isOrangePortalPlaced = false;
+    private bool isBluePortalPlaced = false;
+
+    [SerializeField] private Image pointerImage;
+    [SerializeField] private Image portalPointerImage;
+
+    void Awake()
     {
+        Managers.GameMenu = this;
+    }
+
+    void OnDestroy()
+    {
+        if (Managers.GameMenu == this)
+            Managers.GameMenu = null;
+    }
+
+    public ManagerStatus status { get; private set; }
+
+    public void Startup()
+    {
+        Debug.Log("GameMenuManager starting...");
+        status = ManagerStatus.Initializing;
+
         // ASSICURA CHE IL TEMPO SCORRA (Reset TimeScale)
         // Se ricarichiamo la scena mentre eravamo in pausa, TimeScale rimane a 0.
         // Dobbiamo ripristinarlo.
@@ -31,15 +57,12 @@ public class GameMenuManager : MonoBehaviour
             uidPanel.SetActive(false);
         }
 
-        // Disabilita tutto l'input del giocatore durante il caricamento
         ToggleGameplayScripts(false);
         
-        // Cursore libero o nascosto durante il caricamento? 
-        // Solitamente nascosto o libero. Mettiamo bloccato/nascosto per ora, 
-        // oppure libero se vuoi che l'utente veda il mouse. 
-        // Se "non può fare nulla", meglio nasconderlo o lasciarlo fermo.
         Cursor.lockState = CursorLockMode.Locked;
         Cursor.visible = false;
+
+        status = ManagerStatus.Started;
     }
 
     public void StartGame()
@@ -62,6 +85,8 @@ public class GameMenuManager : MonoBehaviour
         // Assicura che il cursore sia bloccato per il gameplay
         Cursor.lockState = CursorLockMode.Locked;
         Cursor.visible = false;
+
+        loadGUI();
         
         // Sicurezza aggiuntiva
         Time.timeScale = 1f;
@@ -88,6 +113,10 @@ public class GameMenuManager : MonoBehaviour
         if (pausePanel != null) 
             pausePanel.SetActive(true);
 
+        // Nascondi HUD che da fastidio
+        if (uidPanel != null)
+            uidPanel.SetActive(false);
+
         // Blocca il tempo
         Time.timeScale = 0f;
 
@@ -106,6 +135,10 @@ public class GameMenuManager : MonoBehaviour
         // Disattiva il pannello
         if (pausePanel != null) 
             pausePanel.SetActive(false);
+
+        // Mostra HUD
+        if (uidPanel != null)
+            uidPanel.SetActive(true);
 
         // Ripristina il tempo
         Time.timeScale = 1f;
@@ -144,5 +177,82 @@ public class GameMenuManager : MonoBehaviour
     {
         Debug.Log("Loading main menu...");
         SceneManager.LoadScene("MainMenu");
+    }
+
+    public void loadGUI()
+    {
+        if (uidPanel != null)
+        {
+            uidPanel.SetActive(true);
+        }
+
+        Cursor.lockState = CursorLockMode.Locked;
+        Cursor.visible = false;
+
+        ReloadPortalPointer();
+    }
+
+    public void PlaceOrangePortal()
+    {
+        isOrangePortalPlaced = true;
+        ReloadPortalPointer();
+    }
+
+    public void PlaceBluePortal()
+    {
+        isBluePortalPlaced = true;
+        ReloadPortalPointer();
+    }
+
+    public void UnplaceOrangePortal()
+    {
+        isOrangePortalPlaced = false;
+        ReloadPortalPointer();
+    }
+
+    public void UnplaceBluePortal()
+    {
+        isBluePortalPlaced = false;
+        ReloadPortalPointer();
+    }
+
+    private void ReloadPortalPointer()
+    {
+        if (isBluePortalPlaced)
+        {
+            if (isOrangePortalPlaced)
+            {
+                // BLUE and ORANGE
+                portalPointerImage.sprite = portalPointerSprites[3];
+
+            }
+            else
+            {
+                // BLUE only
+                portalPointerImage.sprite = portalPointerSprites[1];
+            }
+        }
+        else{
+            if (isOrangePortalPlaced)
+            {
+                // ORANGE only
+                portalPointerImage.sprite = portalPointerSprites[2];
+            }
+            else
+            {
+                // No BLUE and ORANGE
+                portalPointerImage.sprite = portalPointerSprites[0];
+            }
+        }
+    }
+
+    public void activePointer()
+    {
+        pointerImage.sprite = pointerSprites[1];
+    }
+
+    public void deactivePointer()
+    {
+        pointerImage.sprite = pointerSprites[0];
     }
 }
