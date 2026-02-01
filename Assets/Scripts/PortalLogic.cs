@@ -257,18 +257,30 @@ public class PortalLogic : MonoBehaviour
     {
         if (!_isActive) return;
         IgnoreWallCollision(other, true); // TODO: why this here
+        if (other.gameObject.name.ToLower() == "player")
+        {
+            BackPhantom.Init();
+        }
     }
 
     void OnTriggerStay(Collider other)
     {
         if (!_isActive) return;
         IgnoreWallCollision(other, true);
+        if (other.gameObject.name.ToLower() == "player")
+        {
+            BackPhantom.Sync(gameObject, GetOtherPortal());
+        }
     }
 
     void OnTriggerExit(Collider other)
     {
         if (!_isActive) return;
         IgnoreWallCollision(other, false);
+        if (other.gameObject.name.ToLower() == "player")
+        {
+            BackPhantom.Destroy();
+        }
     }
 
     public void OnPlayerTeleported(GameObject player)
