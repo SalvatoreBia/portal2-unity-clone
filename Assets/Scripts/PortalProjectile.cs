@@ -35,8 +35,12 @@ public class PortalProjectile : MonoBehaviour
         {
             if (PortalShooting != null)
             {
-                // If we hit something
-                if (PortalShooting.ProcessPortalHit(hit, PortalMaterial, PortalColor))
+                bool placementSuccess = PortalShooting.ProcessPortalHit(hit, PortalMaterial, PortalColor);
+
+                // MODIFICA QUI:
+                // Se il piazzamento NON ha successo (placementSuccess == false), ALLORA fai l'effetto shatter.
+                // Se ha successo, il portale appare e non vogliamo l'esplosione.
+                if (!placementSuccess) 
                 {
                     SpawnShatterEffect(hit.point, hit.normal);
                 }
