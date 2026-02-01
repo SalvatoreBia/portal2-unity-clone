@@ -901,6 +901,7 @@ MonoBehaviour:
   playerCamera: {fileID: 1853179589833906305}
   pickupRange: 5
   pickupForce: 150
+  maxThrowVelocity: 7
   speed: 5
   airControl: 0.7
   jumpForce: 4.5
