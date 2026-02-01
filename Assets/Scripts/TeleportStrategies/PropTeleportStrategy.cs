@@ -151,91 +151,101 @@ public class PropTeleportStrategy : ITeleportStrategy
 
         if (origRb == null || cloneRb == null) return;
 
-        // Calculate portal transformation matrices
+        // Calculate transformation matrices
         Quaternion src = Quaternion.LookRotation(-fromPortal.transform.forward, fromPortal.transform.up);
         Quaternion dst = Quaternion.LookRotation(toPortal.transform.forward, toPortal.transform.up);
         Quaternion deltaOrigToClone = dst * Quaternion.Inverse(src);
         Quaternion deltaCloneToOrig = src * Quaternion.Inverse(dst);
 
-        // Get current positions
+        // --- 1. Resting Deadzone check ---
+        // Calculate where the clone *should* be
+        Vector3 localPos = fromPortal.transform.InverseTransformPoint(_context.transform.position);
+        Vector3 mirroredLocalPos = new Vector3(-localPos.x, localPos.y, -localPos.z);
+        Vector3 targetClonePos = toPortal.transform.TransformPoint(mirroredLocalPos);
+
+        float positionError = Vector3.Distance(cloneRb.position, targetClonePos);
+
+        // If error is tiny AND both objects are relatively slow, do nothing.
+        // This prevents micro-jitter when resting on the floor.
+        const float RESTING_ERROR_THRESHOLD = 0.02f;
+        const float RESTING_VELOCITY_THRESHOLD = 0.1f;
+
+        if (positionError < RESTING_ERROR_THRESHOLD && 
+            origRb.linearVelocity.magnitude < RESTING_VELOCITY_THRESHOLD && 
+            cloneRb.linearVelocity.magnitude < RESTING_VELOCITY_THRESHOLD)
+        {
+            return; 
+        }
+
+        // --- 2. Authority Check ---
+        // Who caused the error? Who moved more since last frame?
+        
         Vector3 currentOrigPos = _context.transform.position;
         Vector3 currentClonePos = _context.Clone.transform.position;
 
-        // Calculate how much each object moved since last sync
-        float origDelta = Vector3.Distance(currentOrigPos, _lastOrigPos);
-        float cloneDelta = Vector3.Distance(currentClonePos, _lastClonePos);
+        float origMoveDelta = Vector3.Distance(currentOrigPos, _lastOrigPos);
+        float cloneMoveDelta = Vector3.Distance(currentClonePos, _lastClonePos);
 
-        // Calculate velocity changes (indicates external force applied)
-        Vector3 origVelocityChange = origRb.linearVelocity - _lastOrigVelocity;
-        Vector3 cloneVelocityChange = cloneRb.linearVelocity - _lastCloneVelocity;
-        float origVelChangeMag = origVelocityChange.magnitude;
-        float cloneVelChangeMag = cloneVelocityChange.magnitude;
+        // Simple strict authority: Clone only takes over if it moved significantly more than original.
+        // This implies the Clone was pushed or interacted with.
+        // Otherwise, Original is default master.
+        const float AUTHORITY_BIAS = 0.01f; // Bias towards Original
+        bool cloneIsMaster = (cloneMoveDelta > origMoveDelta + AUTHORITY_BIAS);
 
-        // Determine authority: which object is being interacted with?
-        // The one with more velocity change or position delta is authoritative
-        bool cloneIsAuthority = (cloneDelta > origDelta + MOVEMENT_THRESHOLD) || 
-                                (cloneVelChangeMag > origVelChangeMag + 0.1f);
-
-        if (cloneIsAuthority)
+        if (cloneIsMaster)
         {
-            // Clone was pushed - sync Clone -> Original
-            SyncCloneToOriginal(fromPortal, toPortal, deltaCloneToOrig, origRb, cloneRb);
+            // Sync Clone (Master) -> Original (Slave)
+            SyncHard(fromPortal, toPortal, deltaCloneToOrig, 
+                _context.Clone.transform, cloneRb, 
+                _context.transform, origRb, 
+                true);
         }
         else
         {
-            // Original moved or both moved similarly - sync Original -> Clone
-            SyncOriginalToClone(fromPortal, toPortal, deltaOrigToClone, origRb, cloneRb);
+            // Sync Original (Master) -> Clone (Slave)
+            SyncHard(fromPortal, toPortal, deltaOrigToClone,
+                _context.transform, origRb, 
+                _context.Clone.transform, cloneRb, 
+                false);
         }
 
-        // Store current state for next frame comparison
+        // --- 3. Update Tracking ---
         _lastOrigPos = _context.transform.position;
         _lastClonePos = _context.Clone.transform.position;
         _lastOrigVelocity = origRb.linearVelocity;
         _lastCloneVelocity = cloneRb.linearVelocity;
     }
 
-    private void SyncOriginalToClone(GameObject fromPortal, GameObject toPortal, 
-        Quaternion deltaOrigToClone, Rigidbody origRb, Rigidbody cloneRb)
+    private void SyncHard(
+        GameObject fromPortal, GameObject toPortal,
+        Quaternion rotationDelta,
+        Transform masterT, Rigidbody masterRb,
+        Transform slaveT, Rigidbody slaveRb,
+        bool isCloneToOrig)
     {
-        // Calculate target clone position from original
-        Vector3 localPos = fromPortal.transform.InverseTransformPoint(_context.transform.position);
+        // Calculate Slave Target Position
+        // If syncing Orig->Clone: Master is relative to 'fromPortal', Target is relative to 'toPortal'
+        // If syncing Clone->Orig: Master is relative to 'toPortal', Target is relative to 'fromPortal'
+        
+        Transform masterPortal = isCloneToOrig ? toPortal.transform : fromPortal.transform;
+        Transform slavePortal = isCloneToOrig ? fromPortal.transform : toPortal.transform;
+
+        Vector3 localPos = masterPortal.InverseTransformPoint(masterT.position);
         Vector3 mirroredLocalPos = new Vector3(-localPos.x, localPos.y, -localPos.z);
-        Vector3 targetClonePos = toPortal.transform.TransformPoint(mirroredLocalPos);
+        Vector3 targetSlavePos = slavePortal.TransformPoint(mirroredLocalPos);
 
-        // Calculate target clone rotation from original
-        Quaternion targetCloneRot = deltaOrigToClone * _context.transform.rotation;
+        // Calculate Slave Target Rotation
+        Quaternion targetSlaveRot = rotationDelta * masterT.rotation;
 
-        // Calculate target clone velocity from original
-        Vector3 targetCloneVel = deltaOrigToClone * origRb.linearVelocity;
-        Vector3 targetCloneAngVel = deltaOrigToClone * origRb.angularVelocity;
+        // Apply HARD Sync - Instant Snap
+        // using MovePosition ensures physics collisions still work (vs transform.position)
+        slaveRb.MovePosition(targetSlavePos);
+        slaveRb.MoveRotation(targetSlaveRot);
 
-        // Apply to clone
-        cloneRb.MovePosition(targetClonePos);
-        cloneRb.MoveRotation(targetCloneRot);
-        cloneRb.linearVelocity = Vector3.Lerp(cloneRb.linearVelocity, targetCloneVel, VELOCITY_SYNC_STRENGTH);
-        cloneRb.angularVelocity = Vector3.Lerp(cloneRb.angularVelocity, targetCloneAngVel, VELOCITY_SYNC_STRENGTH);
-    }
-
-    private void SyncCloneToOriginal(GameObject fromPortal, GameObject toPortal,
-        Quaternion deltaCloneToOrig, Rigidbody origRb, Rigidbody cloneRb)
-    {
-        // Calculate target original position from clone
-        Vector3 localClonePos = toPortal.transform.InverseTransformPoint(_context.Clone.transform.position);
-        Vector3 mirroredLocalClonePos = new Vector3(-localClonePos.x, localClonePos.y, -localClonePos.z);
-        Vector3 targetOrigPos = fromPortal.transform.TransformPoint(mirroredLocalClonePos);
-
-        // Calculate target original rotation from clone
-        Quaternion targetOrigRot = deltaCloneToOrig * _context.Clone.transform.rotation;
-
-        // Calculate target original velocity from clone
-        Vector3 targetOrigVel = deltaCloneToOrig * cloneRb.linearVelocity;
-        Vector3 targetOrigAngVel = deltaCloneToOrig * cloneRb.angularVelocity;
-
-        // Apply to original
-        origRb.MovePosition(targetOrigPos);
-        origRb.MoveRotation(targetOrigRot);
-        origRb.linearVelocity = Vector3.Lerp(origRb.linearVelocity, targetOrigVel, VELOCITY_SYNC_STRENGTH);
-        origRb.angularVelocity = Vector3.Lerp(origRb.angularVelocity, targetOrigAngVel, VELOCITY_SYNC_STRENGTH);
+        // Overwrite Velocity - No Blending
+        // Slave must strictly match Master's velocity state
+        slaveRb.linearVelocity = rotationDelta * masterRb.linearVelocity;
+        slaveRb.angularVelocity = rotationDelta * masterRb.angularVelocity;
     }
 
     private void CreateClone()
