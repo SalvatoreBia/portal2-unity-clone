@@ -218,31 +218,30 @@ public class GameMenuManager : MonoBehaviour, IGameManager
 
     private void ReloadPortalPointer()
     {
-        if (isBluePortalPlaced)
-        {
-            if (isOrangePortalPlaced)
-            {
-                // BLUE and ORANGE
-                portalPointerImage.sprite = portalPointerSprites[3];
+        // Assicurati che l'array abbia abbastanza sprite per evitare errori
+        if (portalPointerSprites == null || portalPointerSprites.Length < 4) return;
 
-            }
-            else
-            {
-                // BLUE only
-                portalPointerImage.sprite = portalPointerSprites[1];
-            }
+        // CASO 1: Entrambi i portali sono piazzati -> Immagine 1 (Indice 0)
+        // L'icona è completamente "svuotata"
+        if (isBluePortalPlaced && isOrangePortalPlaced)
+        {
+            portalPointerImage.sprite = portalPointerSprites[0];
         }
-        else{
-            if (isOrangePortalPlaced)
-            {
-                // ORANGE only
-                portalPointerImage.sprite = portalPointerSprites[2];
-            }
-            else
-            {
-                // No BLUE and ORANGE
-                portalPointerImage.sprite = portalPointerSprites[0];
-            }
+        // CASO 2: Solo il Blu è piazzato -> Immagine 3 (Indice 2)
+        else if (isBluePortalPlaced && !isOrangePortalPlaced)
+        {
+            portalPointerImage.sprite = portalPointerSprites[2];
+        }
+        // CASO 3: Solo l'Arancione è piazzato -> Immagine 2 (Indice 1)
+        else if (!isBluePortalPlaced && isOrangePortalPlaced)
+        {
+            portalPointerImage.sprite = portalPointerSprites[1];
+        }
+        // CASO 4: Nessun portale piazzato -> L'ultima immagine (Indice 3)
+        // Stato iniziale: mirino "pieno"
+        else
+        {
+            portalPointerImage.sprite = portalPointerSprites[3];
         }
     }
 

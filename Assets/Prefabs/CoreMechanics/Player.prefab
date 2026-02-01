@@ -364,7 +364,7 @@ Camera:
   m_Depth: 0
   m_CullingMask:
     serializedVersion: 2
-    m_Bits: 1015
+    m_Bits: 4087
   m_RenderingPath: -1
   m_TargetTexture: {fileID: 0}
   m_TargetDisplay: 0
@@ -845,7 +845,7 @@ MonoBehaviour:
   _portalPrefab: {fileID: 8987598917091189853, guid: 92d56e7b8a5445c99aeff871c6d143b9, type: 3}
   hitMask:
     serializedVersion: 2
-    m_Bits: 179
+    m_Bits: 2099
   raysPerSide: 10
   _blueMaterial: {fileID: 2100000, guid: a724ea0681490757e83b4d5606f97289, type: 2}
   _orangeMaterial: {fileID: 2100000, guid: 30832ca5391312da99fce69f184ef99e, type: 2}

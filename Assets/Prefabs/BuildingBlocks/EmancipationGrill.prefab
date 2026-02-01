@@ -365,4 +365,4 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 39ac1021c3dca78babe15a77fc0c028a, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::EmancipationGrill
-  enabledAtStart: 0
+  enabledAtStart: 1
