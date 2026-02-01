@@ -27936,6 +27936,10 @@ PrefabInstance:
       propertyPath: m_Name
       value: PortableSurface_2
       objectReference: {fileID: 0}
+    - target: {fileID: 5537122316912372852, guid: 5d4bc1fd1d93593f3b1aae9bbec43c1d, type: 3}
+      propertyPath: m_TagString
+      value: PortableSurface
+      objectReference: {fileID: 0}
     - target: {fileID: 5662012732065811547, guid: 5d4bc1fd1d93593f3b1aae9bbec43c1d, type: 3}
       propertyPath: m_Mesh
       value: 
