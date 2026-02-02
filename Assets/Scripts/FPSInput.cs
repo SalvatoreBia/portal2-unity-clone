@@ -778,4 +778,21 @@ public class FPSInput : MonoBehaviour
         MouseLook[] mls = GetComponentsInChildren<MouseLook>();
         foreach (MouseLook comp in mls) comp.Resume();
     }
+
+    public bool IsOnEmancipationGrill()
+    {
+        CapsuleCollider cc = (CapsuleCollider)_playerCollider;
+        GetCapsulePoints(cc, out Vector3 point1, out Vector3 point2);
+        
+        return Physics.CheckCapsule(point1, point2, cc.radius, LayerMask.GetMask("EmancipationGrill"), QueryTriggerInteraction.Collide);
+    }
+
+    void GetCapsulePoints(CapsuleCollider cc, out Vector3 p1, out Vector3 p2)
+    {
+        float halfHeight = (cc.height /2f) - cc.radius;
+        Vector3 direction = Vector3.up * halfHeight;
+
+        p1 = cc.transform.position + cc.center + direction;
+        p2 = cc.transform.position + cc.center - direction;
+    }
 }

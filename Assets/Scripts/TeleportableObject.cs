@@ -80,4 +80,9 @@ public class TeleportableObject : MonoBehaviour
         _nextTeleportTime = Time.time + _teleportCooldown;
     }
 
+    public ITeleportStrategy GetStrategy()
+    {
+        return _strategy;
+    }
+
 }

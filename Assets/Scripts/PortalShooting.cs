@@ -65,6 +65,8 @@ public class PortalShooting : MonoBehaviour
     public float PortalWidth => portalWidth;
     public float PortalDepth => portalDepth;
 
+    private TeleportableObject _tpObject;
+    private FPSInput _fpsInput;
 
     private Camera _camera;
 
@@ -79,15 +81,19 @@ public class PortalShooting : MonoBehaviour
     private const float EDGE_CHECK_DISTANCE = 0.3f;
     private const float MIN_PORTAL_SPACING = 0.3f;
 
-
+    private bool CanShootPortals()
+    {
+        PlayerTeleportStrategy ps = (PlayerTeleportStrategy)_tpObject.GetStrategy();
+        return !ps.IsOnPortalSurface() && !_fpsInput.IsOnEmancipationGrill();
+    }
     
-    private bool areVectorsParallel(Vector3 a, Vector3 b)
+    private bool AreVectorsParallel(Vector3 a, Vector3 b)
     {
         float dot = Vector3.Dot(a.normalized, b.normalized);
         return Mathf.Abs(dot) > PARALLEL_DOT_THRESHOLD;
     }
 
-    private bool areVectorsPerpendicular(Vector3 a, Vector3 b)
+    private bool AreVectorsPerpendicular(Vector3 a, Vector3 b)
     {
         float dot = Vector3.Dot(a.normalized, b.normalized);
         return Mathf.Abs(dot) < PERPENDICULAR_DOT_THRESHOLD;
@@ -133,6 +139,7 @@ public class PortalShooting : MonoBehaviour
         return t.CompareTag("EmancipatedSurface");
     }
 
+    /*
     private bool isPlayerClippingSurface()
     {
         CapsuleCollider col = GetComponent<CapsuleCollider>();
@@ -166,12 +173,14 @@ public class PortalShooting : MonoBehaviour
 
         return false;
     }
-
+    */
 
     void Start()
     {
         _camera = GetComponentInChildren<Camera>();
         GetPortalDimensionsFromPrefab();
+        TryGetComponent(out _tpObject);
+        TryGetComponent(out _fpsInput);
     }
 
     void Update()
@@ -190,7 +199,7 @@ public class PortalShooting : MonoBehaviour
             if (Input.GetMouseButtonDown(0) || Input.GetMouseButtonDown(1))
             {
                 // Se il player è "dentro" il trigger della superficie, non fare nulla.
-                if (isPlayerClippingSurface())
+                if (!CanShootPortals())
                 {
                     return; 
                 }
@@ -250,7 +259,7 @@ public class PortalShooting : MonoBehaviour
         }
 
         // Se il player sta clippando una superficie, disabilita il piazzamento
-        if (_canPlacePortal && isPlayerClippingSurface())
+        if (_canPlacePortal && !CanShootPortals())
         {
             _canPlacePortal = false;
         }
@@ -277,7 +286,7 @@ public class PortalShooting : MonoBehaviour
         Vector3 hitSurfaceNormal = hit.normal;
         Vector3 correctedHitPoint = hit.point;
 
-        bool isWall = areVectorsPerpendicular(hitSurfaceNormal, Vector3.up);
+        bool isWall = AreVectorsPerpendicular(hitSurfaceNormal, Vector3.up);
 
         if (isWall)
         {
@@ -487,7 +496,7 @@ public class PortalShooting : MonoBehaviour
         Vector3 existingForward = existingRot * Vector3.forward;
         Vector3 newForward = newRotation * Vector3.forward;
 
-        if (!areVectorsParallel(existingForward, newForward))
+        if (!AreVectorsParallel(existingForward, newForward))
         {
             return (false, newPosition);
         }
@@ -563,7 +572,7 @@ public class PortalShooting : MonoBehaviour
         Vector3 existingForward = existingTr.forward;
 
         // Se non sono sullo stesso piano (o quasi), non proviamo nemmeno a snappare.
-        if (!areVectorsParallel(existingForward, newRot * Vector3.forward)) return false;
+        if (!AreVectorsParallel(existingForward, newRot * Vector3.forward)) return false;
         if (Mathf.Abs(Vector3.Dot(proposedPos - existingTr.position, existingForward)) > PLANE_THRESHOLD) return false;
 
         Vector3 existingUp = existingTr.up;

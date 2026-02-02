@@ -36,7 +36,7 @@ public class PlayerTeleportStrategy : ITeleportStrategy
         // Sync Phantom visual position every frame if we are in the portal zone
         if (_isInPortalZone && _phantom != null && _currentFromPortal != null && _currentToPortal != null)
         {
-             UpdatePhantom(_currentFromPortal, _currentToPortal);
+            UpdatePhantom(_currentFromPortal, _currentToPortal);
         }
     }
 
@@ -112,6 +112,11 @@ public class PlayerTeleportStrategy : ITeleportStrategy
             // the entrance is toPortal and exit is fromPortal (backwards)
             OnPortalEnter(toPortal, fromPortal);
         }
+    }
+
+    public bool IsOnPortalSurface()
+    {
+        return _isInPortalZone;
     }
 
     private void Teleport(GameObject fromPortal, GameObject toPortal)

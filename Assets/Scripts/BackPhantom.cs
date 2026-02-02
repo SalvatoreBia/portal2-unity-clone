@@ -1,5 +1,24 @@
 using UnityEngine;
 
+/// <summary>
+/// classe responsabile della gestione di un giocatore fantasma.
+/// <br/><br/>
+/// questa copia simula tutto quello che fa il player nel momento in cui
+/// quest ultimo entra nel box trigger esterno del portale (quello usato
+/// per rilevare oggetti e disattivare le collisioni con il muro dove
+/// il portale è piazzato). replica tutti i movimenti, le rotazioni e
+/// e l'hold point del player, e verrà generato nell'area DIETRO il portale
+/// di uscita.
+/// <br/><br/>
+/// Questo clone serve per poter implementare il teletrasporto di oggetti
+/// tenuti in mano dal player. Esempio : voglio entrare nel portale con
+/// un cubo in mano. In poche parole quello che succede è che il cubo entra
+/// prima del player, e a un certo punto verrà teletrasportato, quindi il player
+/// se lo ritroverà staccato dalle mani. appena viene teletrasportato, passerà
+/// nelle mani del phantom, e siccome simula tutti i movimenti del player, è
+/// come se lo stesse ancora tenendo in mano. I dettagli implementativi di questa
+/// meccanica sono in PropTeleportStrategy.cs
+/// </summary>
 public class BackPhantom : MonoBehaviour
 {
     private static GameObject _phantom;
