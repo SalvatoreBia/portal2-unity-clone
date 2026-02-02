@@ -296,13 +296,17 @@ public class FPSInput : MonoBehaviour
         destPortal = null;
         finalHit = new RaycastHit();
 
-        // 1. Raycast Iniziale
+        // 1. Raycast Iniziale - Usa RaycastAll per poter filtrare i cloni visuali
         Ray ray = new Ray(playerCamera.transform.position, playerCamera.transform.forward);
         
         // Combiniamo draggableMask e portalMask per colpire entrambi
         LayerMask combinedMask = draggableMask | portalMask;
 
-        if (Physics.Raycast(ray, out RaycastHit hit, pickupRange, combinedMask))
+        RaycastHit[] hits = Physics.RaycastAll(ray, pickupRange, combinedMask);
+        // Ordina per distanza
+        System.Array.Sort(hits, (a, b) => a.distance.CompareTo(b.distance));
+
+        foreach (RaycastHit hit in hits)
         {
             // Caso A: Abbiamo colpito un oggetto prendibile direttamente
             if (((1 << hit.collider.gameObject.layer) & draggableMask) != 0)
@@ -310,6 +314,12 @@ public class FPSInput : MonoBehaviour
                 // Verifica extra: non è un portale? (se i layer si sovrappongono)
                 if (hit.collider.GetComponentInParent<PortalLogic>() == null)
                 {
+                    // Ignora i cloni visuali (hanno nome che termina con "_")
+                    if (hit.collider.gameObject.name.EndsWith("_"))
+                    {
+                        continue; // Passa al prossimo hit
+                    }
+                    
                     finalHit = hit;
                     return true;
                 }
@@ -351,9 +361,18 @@ public class FPSInput : MonoBehaviour
                         // Distanza rimanente
                         float distanceLeft = pickupRange - hit.distance;
 
-                        // 2. Raycast Secondario (dall'altra parte)
-                        if (Physics.Raycast(rayStartPos, rayDir, out RaycastHit hit2, distanceLeft, draggableMask))
+                        // 2. Raycast Secondario (dall'altra parte) - Usa RaycastAll per filtrare cloni
+                        RaycastHit[] hits2 = Physics.RaycastAll(rayStartPos, rayDir, distanceLeft, draggableMask);
+                        System.Array.Sort(hits2, (a, b) => a.distance.CompareTo(b.distance));
+
+                        foreach (RaycastHit hit2 in hits2)
                         {
+                            // Ignora i cloni visuali (hanno nome che termina con "_")
+                            if (hit2.collider.gameObject.name.EndsWith("_"))
+                            {
+                                continue;
+                            }
+                            
                             finalHit = hit2;
                             throughPortal = true;
                             srcPortal = entryT;
