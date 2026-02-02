@@ -4,6 +4,7 @@ using UnityEngine.SceneManagement;
 public class GameMenuManager : MonoBehaviour, IGameManager
 {
     [SerializeField] private GameMenuController controller;
+    [SerializeField] private float loadingDuration = 0.8f;
 
     private bool isPaused = false;
     private bool isOrangePortalPlaced = false;
@@ -38,7 +39,7 @@ public class GameMenuManager : MonoBehaviour, IGameManager
         // Assicurati che il gioco parta in stato di "Loading"
         if (controller != null)
         {
-            controller.StartLoading(4.0f, SceneManager.GetActiveScene().name);
+            controller.StartLoading(loadingDuration, SceneManager.GetActiveScene().name);
         }
 
         ToggleGameplayScripts(false);

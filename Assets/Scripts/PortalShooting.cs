@@ -43,7 +43,7 @@ public class PortalShooting : MonoBehaviour
     [Tooltip("Mostra il raycast di piazzamento nella Scene View")]
     public bool visualizzaRaycast = true;
     [Tooltip("Durata in secondi per la linea in Scene View")]
-    public float durataDebugScene = 1.0f/2.0f;
+    private const float durataDebugScene = 0.5f;
 
     [Header("Portal Gun Connection")]
     [SerializeField] private PortalGunAnimation _portalGunAnimation;
@@ -93,6 +93,95 @@ public class PortalShooting : MonoBehaviour
         return Mathf.Abs(dot) < PERPENDICULAR_DOT_THRESHOLD;
     }
 
+    public bool LanciaRaycastVisivo(
+        Vector3 origine, Vector3 direzione, 
+        out RaycastHit infoColpo, float distanza, 
+        LayerMask maschera, QueryTriggerInteraction queryTriggerInteraction, 
+        Color coloreRaycast, float durataRay = durataDebugScene)
+    {
+        bool haColpito = Physics.Raycast(origine, direzione, out infoColpo, distanza, maschera, queryTriggerInteraction);
+
+        if (visualizzaRaycast)
+        {
+            Color coloreDebug = haColpito ? coloreRaycast : new Color(coloreRaycast.r * 0.5f, coloreRaycast.g * 0.5f, coloreRaycast.b * 0.5f, 0.5f);
+            float distanzaDebug = haColpito ? infoColpo.distance : (float.IsInfinity(distanza) ? 1000f : distanza);
+
+            Debug.DrawRay(origine, direzione.normalized * distanzaDebug, coloreDebug, durataRay);
+        }
+
+
+        return haColpito;
+    }
+
+    // raycast con durata doppia
+    public bool LanciaRaycastVisivoConDurataDoppia(
+        Vector3 origine, Vector3 direzione, 
+        out RaycastHit infoColpo, float distanza, 
+        LayerMask maschera, QueryTriggerInteraction queryTriggerInteraction, 
+        Color coloreRaycast, float durataRay = durataDebugScene*2f)
+    {
+        return LanciaRaycastVisivo(origine, direzione, out infoColpo, distanza, maschera, queryTriggerInteraction, coloreRaycast, durataRay);
+    }
+
+    private static bool IsPortableSurface(Transform t)
+    {
+        return t.CompareTag("PortableSurface");
+    }
+
+    private static bool isEmancipatedSurface(Transform t)
+    {
+        return t.CompareTag("EmancipatedSurface");
+    }
+
+    private bool isPlayerClippingSurface()
+    {
+        // Recupera il CapsuleCollider (Dallo screen vedo che è sullo stesso oggetto dello script)
+        CapsuleCollider col = GetComponent<CapsuleCollider>();
+        
+        if (col == null) col = GetComponentInParent<CapsuleCollider>();
+        if (col == null) return false;
+
+        
+        // Il centro in coordinate globali
+        Vector3 worldCenter = transform.TransformPoint(col.center);
+        
+        // Altezza e raggio
+        float height = col.height;
+        float radius = col.radius;
+
+        // Calcoliamo la distanza dei due punti (sfere) dal centro.
+        // Nel CapsuleCollider, l'asse Y (1) è quello verticale standard.
+        // La distanza dal centro ai punti focali è (height / 2) - radius
+        float offset = (height * 0.5f) - radius;
+
+        Vector3 point1 = worldCenter + transform.up * offset;
+        Vector3 point2 = worldCenter - transform.up * offset;
+
+        // --- Riduzione per tolleranza ---
+        // Riduciamo il raggio del 10% (0.9f). 
+        // Questo è CRUCIALE: se il raggio fosse 100%, toccheresti sempre il pavimento 
+        // su cui cammini e non potresti mai sparare. Riducendolo, rileviamo solo
+        // se sei compenetrato "dentro" qualcosa.
+        float checkRadius = radius * 0.9f;
+
+        // Eseguiamo l'overlap usando la stessa maschera usata per sparare (hitMask)
+        // QueryTriggerInteraction.Collide serve per rilevare anche i trigger delle superfici
+        Collider[] hits = Physics.OverlapCapsule(point1, point2, checkRadius, hitMask, QueryTriggerInteraction.Collide);
+
+        foreach (Collider hitCol in hits)
+        {
+            if (hitCol.transform.root == transform.root) continue;
+
+            if (IsPortableSurface(hitCol.transform) || isEmancipatedSurface(hitCol.transform))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+
     void Start()
     {
         _camera = GetComponentInChildren<Camera>();
@@ -111,17 +200,28 @@ public class PortalShooting : MonoBehaviour
         {
             CheckPortalPlacementAtCrosshair();
 
-            if (Input.GetMouseButtonDown(0))
+            // Controllo input sparo (Tasto Sinistro o Destro)
+            if (Input.GetMouseButtonDown(0) || Input.GetMouseButtonDown(1))
             {
-                FireProjectile(_blueMaterial, "blue");
-                _portalGunAnimation?.Launch_Blue();
-                _portalGunSway?.Shot();
-            }
-            else if (Input.GetMouseButtonDown(1))
-            {
-                FireProjectile(_orangeMaterial, "orange");
-                _portalGunAnimation?.Launch_Red();
-                _portalGunSway?.Shot();
+                // Se il player è "dentro" il trigger della superficie, non fare nulla.
+                if (isPlayerClippingSurface())
+                {
+                    return; 
+                }
+
+                if (Input.GetMouseButtonDown(0))
+                {
+                    // fai un controllo se il player sta collidendo con il trigger della portal surface
+                    FireProjectile(_blueMaterial, "blue");
+                    _portalGunAnimation?.Launch_Blue();
+                    _portalGunSway?.Shot();
+                }
+                else if (Input.GetMouseButtonDown(1))
+                {
+                    FireProjectile(_orangeMaterial, "orange");
+                    _portalGunAnimation?.Launch_Red();
+                    _portalGunSway?.Shot();
+                }
             }
         }
 
@@ -1014,46 +1114,6 @@ public class PortalShooting : MonoBehaviour
             Managers.Portal.SetPortal(null, "orange");
             if (Managers.GameMenu != null) Managers.GameMenu.UnplaceOrangePortal();
         }
-    }
-
-
-
-    public bool LanciaRaycastVisivo(Vector3 origine, Vector3 direzione, out RaycastHit infoColpo, float distanza, LayerMask maschera, QueryTriggerInteraction queryTriggerInteraction, Color coloreRaycast)
-    {
-        bool haColpito = Physics.Raycast(origine, direzione, out infoColpo, distanza, maschera, queryTriggerInteraction);
-
-        if (visualizzaRaycast)
-        {
-            Color coloreDebug = haColpito ? coloreRaycast : new Color(coloreRaycast.r * 0.5f, coloreRaycast.g * 0.5f, coloreRaycast.b * 0.5f, 0.5f);
-            float distanzaDebug = haColpito ? infoColpo.distance : (float.IsInfinity(distanza) ? 1000f : distanza);
-
-            Debug.DrawRay(origine, direzione.normalized * distanzaDebug, coloreDebug, durataDebugScene);
-        }
-
-
-        return haColpito;
-    }
-
-    // raycast con durata doppia
-    public bool LanciaRaycastVisivoConDurataDoppia(Vector3 origine, Vector3 direzione, out RaycastHit infoColpo, float distanza, LayerMask maschera, QueryTriggerInteraction queryTriggerInteraction, Color coloreRaycast)
-    {
-        bool haColpito = Physics.Raycast(origine, direzione, out infoColpo, distanza, maschera, queryTriggerInteraction);
-
-        if (visualizzaRaycast)
-        {
-            Color coloreDebug = haColpito ? coloreRaycast : new Color(coloreRaycast.r * 0.5f, coloreRaycast.g * 0.5f, coloreRaycast.b * 0.5f, 0.5f);
-            float distanzaDebug = haColpito ? infoColpo.distance : (float.IsInfinity(distanza) ? 1000f : distanza);
-
-            Debug.DrawRay(origine, direzione.normalized * distanzaDebug, coloreDebug, durataDebugScene*2);
-        }
-
-
-        return haColpito;
-    }
-
-    private static bool IsPortableSurface(Transform t)
-    {
-        return t.CompareTag("PortableSurface");
     }
 
 }
