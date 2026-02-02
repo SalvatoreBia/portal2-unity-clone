@@ -283,10 +283,27 @@ public class PlayerTeleportStrategy : ITeleportStrategy
             }
         }
 
-        if (input != null && BackPhantom.HasHeldObject())
+        // === VALVE-STYLE: Gestione oggetto tenuto in mano durante teleport del player ===
+        if (input != null)
         {
-            input.EndPortalHold();
-            BackPhantom.ClearHeldObject();
+            // Controlla se stiamo tenendo un oggetto
+            GameObject heldObject = input.GetHeldObject();
+            
+            if (heldObject != null)
+            {
+                // Il player sta attraversando il portale con un oggetto in mano
+                // Usa la logica Valve-style: toggle lo stato "opposite side"
+                // toPortal = portale di USCITA del player
+                input.OnPlayerTeleportedWithHeldObject(toPortal);
+                Debug.Log("[PlayerTeleportStrategy] Player teleported while holding object");
+            }
+            
+            // Cleanup del vecchio sistema BackPhantom (compatibilità)
+            if (BackPhantom.HasHeldObject())
+            {
+                input.EndPortalHold();
+                BackPhantom.ClearHeldObject();
+            }
         }
     }
 

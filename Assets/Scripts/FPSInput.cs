@@ -68,6 +68,11 @@ public class FPSInput : MonoBehaviour
     private Transform _currentSourcePortal; // Il portale vicino al player
     private Transform _currentDestPortal;   // Il portale dove sta l'oggetto
 
+    // ---------- VALVE-STYLE: Portal Hold State Tracking ----------
+    // Ispirato al sistema di Portal di Valve (m_bHeldObjectOnOppositeSideOfPortal)
+    private bool _heldObjectOnOppositeSide;   // L'oggetto è dall'altra parte del portale?
+    private GameObject _heldObjectPortal;      // Il portale che "connette" player e oggetto
+
     void Start()
     {
         _rb = GetComponent<Rigidbody>();
@@ -239,9 +244,6 @@ public class FPSInput : MonoBehaviour
 
     void HandlePickupInput()
     {
-        // Non interferire se siamo già in una transizione di portale gestita esternamente
-        if (_portalHoldActive && _remoteHoldAnchorObj.activeSelf == false) return;
-
         // Premi una volta E: pickup o drop
         if (Input.GetKeyDown(KeyCode.E))
         {
@@ -257,28 +259,36 @@ public class FPSInput : MonoBehaviour
                     // Pickup
                     PickupObject(hit.transform.gameObject);
 
-                    // Se abbiamo preso l'oggetto ATTRAVERSO un portale, attiviamo la logica Remote Hold
+                    // Se abbiamo preso l'oggetto ATTRAVERSO un portale, attiviamo la logica Valve-style
                     if (throughPortal)
                     {
+                        // === VALVE-STYLE: L'oggetto è dall'altra parte del portale ===
+                        // hitSourcePortal = portale vicino al player
+                        // hitDestPortal = portale vicino all'oggetto
+                        _heldObjectOnOppositeSide = true;
+                        _heldObjectPortal = hitSourcePortal.gameObject;
+                        
+                        Debug.Log($"[FPSInput] Picked up object through portal. Object on opposite side. Portal: {_heldObjectPortal.name}");
+                        
+                        // Manteniamo anche il vecchio sistema per compatibilità (ma non lo usiamo attivamente)
                         _currentSourcePortal = hitSourcePortal;
                         _currentDestPortal = hitDestPortal;
-                        
-                        _remoteHoldAnchorObj.SetActive(true); // Attiva l'ancora virtuale
-                        
-                        // CALCOLA SUBITO LA POSIZIONE INIZIALE DELL'ANCORA REMOTA
-                        Vector3 localHoldPos = _currentSourcePortal.InverseTransformPoint(holdArea.position);
-                        Vector3 mirroredPos = new Vector3(-localHoldPos.x, localHoldPos.y, -localHoldPos.z);
-                        _remoteHoldAnchor.position = _currentDestPortal.TransformPoint(mirroredPos);
-                        
-                        // Calcola anche la rotazione iniziale
-                        Quaternion srcRot = Quaternion.LookRotation(-_currentSourcePortal.forward, _currentSourcePortal.up);
-                        Quaternion dstRot = Quaternion.LookRotation(_currentDestPortal.forward, _currentDestPortal.up);
-                        Quaternion rotDelta = dstRot * Quaternion.Inverse(srcRot);
-                        _remoteHoldAnchor.rotation = rotDelta * holdArea.rotation;
-                        
-                        _activeHoldArea = _remoteHoldAnchor;
-                        _activeRotationSource = _remoteHoldAnchor; // O la camera, a seconda dell'effetto voluto
                         _portalHoldActive = true;
+                        
+                        // NON usiamo più l'ancora remota, il sistema Valve-style gestisce tutto in MoveDraggedObject
+                        _activeHoldArea = holdArea; // Usiamo la holdArea normale, la trasformazione avviene in MoveDraggedObject
+                        _activeRotationSource = transform;
+                    }
+                    else
+                    {
+                        // Pickup diretto (non attraverso portale) - reset stato
+                        _heldObjectOnOppositeSide = false;
+                        _heldObjectPortal = null;
+                        _portalHoldActive = false;
+                        _activeHoldArea = holdArea;
+                        _activeRotationSource = transform;
+                        _currentSourcePortal = null;
+                        _currentDestPortal = null;
                     }
                 }
             }
@@ -533,14 +543,8 @@ public class FPSInput : MonoBehaviour
                 pm.SetHoldingObject(true);
             }
 
-            _activeHoldArea = holdArea;
-            _activeRotationSource = transform;
-            _portalHoldActive = false;
-            
-            // Disattiva ancora remota se attiva (reset stato)
-            _remoteHoldAnchorObj.SetActive(false);
-            _currentSourcePortal = null;
-            _currentDestPortal = null;
+            // NON resettare lo stato qui - HandlePickupInput lo setta DOPO questa chiamata
+            // se l'oggetto è stato preso attraverso un portale
         }
     }
 
@@ -568,6 +572,16 @@ public class FPSInput : MonoBehaviour
                 _lastDropTime = Time.time;
             }
 
+            // Reset Valve-style portal state
+            _heldObjectOnOppositeSide = false;
+            _heldObjectPortal = null;
+            _portalHoldActive = false;
+            _activeHoldArea = holdArea;
+            _activeRotationSource = transform;
+            _currentSourcePortal = null;
+            _currentDestPortal = null;
+            _remoteHoldAnchorObj.SetActive(false);
+
             heldObjRb.useGravity = true;
             heldObjRb.linearDamping = 0.1f;
             heldObjRb.constraints = RigidbodyConstraints.None;
@@ -587,15 +601,6 @@ public class FPSInput : MonoBehaviour
             {
                 pm.SetHoldingObject(false);
             }
-
-            _activeHoldArea = holdArea;
-            _activeRotationSource = transform;
-            _portalHoldActive = false;
-            
-            // Reset Remote Anchor
-            _remoteHoldAnchorObj.SetActive(false);
-            _currentSourcePortal = null;
-            _currentDestPortal = null;
         }
     }
 
@@ -611,6 +616,52 @@ public class FPSInput : MonoBehaviour
     void MoveDraggedObject()
     {
         if (_activeHoldArea == null) return; // rotation source può essere null se usiamo transform
+
+        // --- VALVE-STYLE: Se l'oggetto è dall'altra parte di un portale ---
+        if (_heldObjectOnOppositeSide && _heldObjectPortal != null)
+        {
+            // Trova il portale linked
+            PortalLogic portalLogic = _heldObjectPortal.GetComponent<PortalLogic>();
+            if (portalLogic != null && portalLogic.IsActive())
+            {
+                GameObject otherPortal = portalLogic.GetOtherPortal();
+                if (otherPortal != null)
+                {
+                    // Calcola la posizione target attraverso la trasformazione del portale
+                    // Il player è vicino a _heldObjectPortal, l'oggetto è vicino a otherPortal
+                    Transform srcPortal = _heldObjectPortal.transform;
+                    Transform dstPortal = otherPortal.transform;
+                    
+                    // Posizione del holdArea relativa al portale del player
+                    Vector3 localHoldPos = srcPortal.InverseTransformPoint(holdArea.position);
+                    // Mirror X e Z
+                    Vector3 mirroredPos = new Vector3(-localHoldPos.x, localHoldPos.y, -localHoldPos.z);
+                    // Trasforma nello spazio del portale di destinazione (dove sta l'oggetto)
+                    Vector3 targetPos = dstPortal.TransformPoint(mirroredPos);
+                    
+                    // Calcola rotazione target
+                    Quaternion srcRot = Quaternion.LookRotation(-srcPortal.forward, srcPortal.up);
+                    Quaternion dstRot = Quaternion.LookRotation(dstPortal.forward, dstPortal.up);
+                    Quaternion rotDelta = dstRot * Quaternion.Inverse(srcRot);
+                    Quaternion targetRot = rotDelta * holdArea.rotation;
+                    
+                    // Applica forza verso il target (attraverso il portale)
+                    if (Vector3.Distance(heldObj.transform.position, targetPos) > 0.05f)
+                    {
+                        Vector3 toTarget = (targetPos - heldObj.transform.position);
+                        heldObjRb.AddForce(toTarget * pickupForce, ForceMode.Acceleration);
+                    }
+                    
+                    heldObjRb.MoveRotation(Quaternion.Lerp(heldObj.transform.rotation, targetRot, Time.fixedDeltaTime * 10f));
+                    return;
+                }
+            }
+            
+            // Se arriviamo qui, il portale non è più valido - drop the object
+            Debug.Log("[FPSInput] Portal no longer valid while holding object on opposite side. Dropping.");
+            DropObject();
+            return;
+        }
 
         // --- NUOVO: Aggiorna posizione Ancora Remota se necessario ---
         if (_portalHoldActive && _remoteHoldAnchorObj.activeSelf && _currentSourcePortal != null && _currentDestPortal != null)
@@ -638,8 +689,8 @@ public class FPSInput : MonoBehaviour
         }
 
         Transform rotSource = (_activeRotationSource != null) ? _activeRotationSource : transform;
-        Quaternion targetRot = rotSource.rotation;
-        heldObjRb.MoveRotation(Quaternion.Lerp(heldObj.transform.rotation, targetRot, Time.fixedDeltaTime * 10f));
+        Quaternion finalTargetRot = rotSource.rotation;
+        heldObjRb.MoveRotation(Quaternion.Lerp(heldObj.transform.rotation, finalTargetRot, Time.fixedDeltaTime * 10f));
     }
 
     public void BeginPortalHold(GameObject newHeldObj, Transform portalHoldArea, Transform portalRotationSource)
@@ -741,6 +792,155 @@ public class FPSInput : MonoBehaviour
         
         // Reset Remote Anchor
         _remoteHoldAnchorObj.SetActive(false);
+        _currentSourcePortal = null;
+        _currentDestPortal = null;
+        
+        // Reset Valve-style state
+        _heldObjectOnOppositeSide = false;
+        _heldObjectPortal = null;
+    }
+
+    // ===================== VALVE-STYLE PORTAL HOLD API =====================
+    // Queste funzioni implementano il sistema di Portal di Valve per il tracking
+    // degli oggetti che attraversano i portali mentre sono tenuti in mano.
+
+    /// <summary>
+    /// Chiamato quando un oggetto tenuto in mano attraversa un portale.
+    /// Toggle lo stato "opposite side" come fa Portal di Valve.
+    /// </summary>
+    /// <param name="portal">Il portale attraversato (entrata se oggetto va via, uscita se torna)</param>
+    public void ToggleHeldObjectOnOppositeSide(GameObject portal)
+    {
+        _heldObjectOnOppositeSide = !_heldObjectOnOppositeSide;
+        
+        if (_heldObjectOnOppositeSide)
+        {
+            _heldObjectPortal = portal;
+            Debug.Log($"[FPSInput] Held object now on OPPOSITE side. Portal: {portal?.name}");
+        }
+        else
+        {
+            _heldObjectPortal = null;
+            Debug.Log("[FPSInput] Held object now on SAME side as player.");
+        }
+    }
+
+    /// <summary>
+    /// Chiamato quando il PLAYER attraversa un portale mentre tiene un oggetto.
+    /// </summary>
+    /// <param name="exitPortal">Il portale di USCITA del player</param>
+    public void OnPlayerTeleportedWithHeldObject(GameObject exitPortal)
+    {
+        if (heldObj == null) return;
+
+        _heldObjectOnOppositeSide = !_heldObjectOnOppositeSide;
+
+        if (_heldObjectOnOppositeSide)
+        {
+            // Il player ha attraversato, ma l'oggetto è rimasto indietro
+            // Il portale di riferimento è quello di USCITA (il linked portal)
+            _heldObjectPortal = exitPortal;
+            Debug.Log($"[FPSInput] Player teleported. Held object stayed behind. Portal: {exitPortal?.name}");
+        }
+        else
+        {
+            // Player e oggetto sono di nuovo dalla stessa parte
+            _heldObjectPortal = null;
+            Debug.Log("[FPSInput] Player teleported. Held object back on same side.");
+            
+            // Aggiorna la posizione dell'oggetto per evitare compenetrazioni
+            SnapHeldObjectToHoldArea();
+        }
+    }
+
+    /// <summary>
+    /// Restituisce true se l'oggetto tenuto è dall'altra parte di un portale rispetto al player.
+    /// </summary>
+    public bool IsHeldObjectOnOppositeSide()
+    {
+        return _heldObjectOnOppositeSide && heldObj != null;
+    }
+
+    /// <summary>
+    /// Restituisce il portale che "connette" player e oggetto quando sono su lati opposti.
+    /// </summary>
+    public GameObject GetHeldObjectPortal()
+    {
+        return _heldObjectPortal;
+    }
+
+    /// <summary>
+    /// Forza l'oggetto tenuto alla posizione del holdArea, usato dopo teleport.
+    /// </summary>
+    private void SnapHeldObjectToHoldArea()
+    {
+        if (heldObj == null || heldObjRb == null) return;
+        
+        heldObjRb.MovePosition(holdArea.position);
+        heldObjRb.MoveRotation(holdArea.rotation);
+    }
+
+    /// <summary>
+    /// Trasferisce la presa a un nuovo oggetto senza perdere lo stato di hold.
+    /// Usato quando l'oggetto viene "clonato" attraverso il portale.
+    /// NON distrugge l'oggetto precedente - questo deve essere fatto dal chiamante.
+    /// </summary>
+    public void TransferHoldToNewObject(GameObject newObj)
+    {
+        if (newObj == null) return;
+
+        // Rimuovi collisioni ignorate dal vecchio oggetto
+        if (heldObj != null)
+        {
+            Collider oldCol = heldObj.GetComponent<Collider>();
+            if (_playerCollider != null && oldCol != null)
+            {
+                Physics.IgnoreCollision(_playerCollider, oldCol, false);
+            }
+        }
+
+        // Aggiorna riferimenti
+        heldObj = newObj;
+        heldObjRb = newObj.GetComponent<Rigidbody>();
+
+        if (heldObjRb != null)
+        {
+            heldObjRb.useGravity = false;
+            heldObjRb.linearDamping = 10f;
+            heldObjRb.constraints = RigidbodyConstraints.FreezeRotation;
+        }
+
+        // Ignora collisioni con il nuovo oggetto
+        Collider objCol = newObj.GetComponent<Collider>();
+        if (_playerCollider != null && objCol != null)
+        {
+            Physics.IgnoreCollision(_playerCollider, objCol, true);
+        }
+
+        TeleportableObject teleportable = newObj.GetComponent<TeleportableObject>();
+        if (teleportable != null)
+        {
+            teleportable.isHeld = true;
+        }
+        
+        Debug.Log($"[FPSInput] Hold transferred to new object: {newObj.name}");
+    }
+
+    /// <summary>
+    /// Reset completo dello stato di portal hold. Usato per cleanup.
+    /// </summary>
+    public void ResetPortalHoldState()
+    {
+        _heldObjectOnOppositeSide = false;
+        _heldObjectPortal = null;
+        _portalHoldActive = false;
+        _activeHoldArea = holdArea;
+        _activeRotationSource = transform;
+        
+        if (_remoteHoldAnchorObj != null)
+        {
+            _remoteHoldAnchorObj.SetActive(false);
+        }
         _currentSourcePortal = null;
         _currentDestPortal = null;
     }

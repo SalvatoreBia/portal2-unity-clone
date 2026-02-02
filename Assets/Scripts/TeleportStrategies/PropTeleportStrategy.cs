@@ -230,9 +230,29 @@ public class PropTeleportStrategy : ITeleportStrategy
             }
         }
 
-        // Check if held by player
-        GameObject root = GetRootParent(_context.gameObject.transform);
-        _isHeld = root.name == "Player";
+        // Check if held by player - improved detection
+        _isHeld = _context.isHeld;  // Primary check: TeleportableObject flag
+        
+        // Secondary check: FPSInput reference
+        if (!_isHeld)
+        {
+            GameObject player = GameObject.Find("Player");
+            if (player != null)
+            {
+                FPSInput fpsInput = player.GetComponent<FPSInput>();
+                if (fpsInput != null && fpsInput.GetHeldObject() == _context.gameObject)
+                {
+                    _isHeld = true;
+                }
+            }
+        }
+        
+        // Fallback: parent check (legacy)
+        if (!_isHeld)
+        {
+            GameObject root = GetRootParent(_context.gameObject.transform);
+            _isHeld = root.name == "Player";
+        }
 
         // Create clone if not exists
         if (_context.Clone == null)
@@ -569,6 +589,8 @@ public class PropTeleportStrategy : ITeleportStrategy
 
         if (!isHeld)
         {
+            // === OGGETTO NON TENUTO IN MANO - Logica standard ===
+            
             // Handle CompanionCube reference transfer
             _context.gameObject.TryGetComponent(out CompanionCube cube);
             if (cube != null)
@@ -611,29 +633,43 @@ public class PropTeleportStrategy : ITeleportStrategy
         }
         else
         {
-            // Object was held and crossed portal
+            // === OGGETTO TENUTO IN MANO - Logica VALVE-STYLE ===
+            // L'oggetto attraversa il portale mentre il player lo tiene.
+            // Invece di distruggere l'originale, usiamo il sistema di toggle
+            // come fa Portal di Valve.
+            
             GameObject player = GameObject.Find("Player");
             if (player != null)
             {
                 FPSInput fpsInput = player.GetComponent<FPSInput>();
                 if (fpsInput != null)
                 {
-                    // CASO SPECIALE: Se il player sta usando il remote hold (oggetto preso attraverso il portale),
-                    // l'oggetto sta arrivando verso il player, NON allontanandosi.
-                    // In questo caso, trasferisci semplicemente la presa al clone locale.
+                    // CASO 1: Remote Hold attivo (oggetto preso attraverso il portale, sta tornando)
                     if (fpsInput.IsRemoteHoldActive())
                     {
-                        fpsInput.TransferRemoteHoldToLocal(_context.Clone);
+                        // L'oggetto sta arrivando verso il player
+                        // Trasferisci la presa al clone e resetta lo stato
+                        fpsInput.TransferHoldToNewObject(_context.Clone);
+                        fpsInput.ResetPortalHoldState();
+                        Debug.Log("[PropTeleportStrategy] Remote hold: object arrived at player side");
                     }
+                    // CASO 2: L'oggetto è già dall'altra parte del portale rispetto al player
+                    else if (fpsInput.IsHeldObjectOnOppositeSide())
+                    {
+                        // L'oggetto sta tornando dalla stessa parte del player
+                        // Toggle lo stato -> ora sono dalla stessa parte
+                        fpsInput.ToggleHeldObjectOnOppositeSide(toPortal);
+                        fpsInput.TransferHoldToNewObject(_context.Clone);
+                        Debug.Log("[PropTeleportStrategy] Held object returned to player side");
+                    }
+                    // CASO 3: L'oggetto attraversa il portale PRIMA del player (caso più comune)
                     else
                     {
-                        // Caso normale: oggetto attraversa il portale prima del player
-                        // Hand it to the BackPhantom until player completes teleport
-                        BackPhantom.Init();
-                        Transform phantomHold = BackPhantom.GetHoldPoint();
-                        Transform phantomTransform = BackPhantom.GetPhantomTransform();
-                        fpsInput.BeginPortalHold(_context.Clone, phantomHold, phantomTransform);
-                        BackPhantom.SetHeldObject(_context.Clone);
+                        // L'oggetto va dall'altra parte, toggle lo stato
+                        // fromPortal = il portale che l'oggetto sta attraversando (entrata)
+                        fpsInput.ToggleHeldObjectOnOppositeSide(fromPortal);
+                        fpsInput.TransferHoldToNewObject(_context.Clone);
+                        Debug.Log("[PropTeleportStrategy] Held object crossed portal, now on opposite side");
                     }
                 }
             }
@@ -644,7 +680,7 @@ public class PropTeleportStrategy : ITeleportStrategy
                 cloneTeleportable.isHeld = true;
             }
 
-            // Handle CompanionCube reference transfer (same as !isHeld)
+            // Handle CompanionCube reference transfer
             _context.gameObject.TryGetComponent(out CompanionCube cube);
             if (cube != null)
             {
