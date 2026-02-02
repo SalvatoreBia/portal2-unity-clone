@@ -105,7 +105,7 @@ Camera:
   m_Depth: 0
   m_CullingMask:
     serializedVersion: 2
-    m_Bits: 4294967295
+    m_Bits: 4087
   m_RenderingPath: -1
   m_TargetTexture: {fileID: 8400000, guid: 6759fedf72236fe75a4c5cc0343ae52d, type: 2}
   m_TargetDisplay: 0
@@ -259,6 +259,7 @@ MeshRenderer:
   m_SortingLayerID: 0
   m_SortingLayer: 0
   m_SortingOrder: 0
+  m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
 --- !u!65 &663916887246139925
 BoxCollider:
@@ -293,8 +294,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: ba9a9f39e0669d3389b4a9c536c95bb9, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PortalTeleport
-  _teleportCooldown: 0.1
-  _teleportGraceDistance: 0.1
 --- !u!1 &8987598917091189853
 GameObject:
   m_ObjectHideFlags: 0
@@ -345,6 +344,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::PortalLogic
   _frame: {fileID: 8104604244860115884}
   _surface: {fileID: 6490130688628022483}
+  recursionLimit: 5
+  nearClipLimit: 0.2
 --- !u!65 &2668984387565386029
 BoxCollider:
   m_ObjectHideFlags: 0

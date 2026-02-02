@@ -173,6 +173,12 @@ public class PortalLogic : MonoBehaviour
         {
             _camera.cullingMask |= (1 << playerLayer);
         }
+
+        int clonedPlayerLayer = LayerMask.NameToLayer("ClonedPlayer");
+        if (clonedPlayerLayer != -1)
+        {
+            _camera.cullingMask &= ~(1 << clonedPlayerLayer);
+        }
         
         Matrix4x4 localToWorldMatrix = mainCamTransform.localToWorldMatrix;
         Vector3[] renderPositions = new Vector3[recursionLimit];

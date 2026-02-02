@@ -310,6 +310,22 @@ public class PlayerTeleportStrategy : ITeleportStrategy
         _phantom = Object.Instantiate(_context.gameObject, spawnPos, spawnRot);
         _phantom.name = _context.gameObject.name + "_Phantom";
 
+        int clonedPlayerLayer = LayerMask.NameToLayer("ClonedPlayer");
+        if (clonedPlayerLayer != -1)
+        {
+            SetLayerRecursively(_phantom, clonedPlayerLayer);
+        }
+
+        PortalGunSway weapon = _phantom.GetComponentInChildren<PortalGunSway>();
+        if (weapon != null)
+        {
+            int clonedWeaponLayer = LayerMask.NameToLayer("ClonedWeapon");
+            if (clonedWeaponLayer != -1)
+            {
+                SetLayerRecursively(weapon.gameObject, clonedWeaponLayer);
+            }
+        }
+
         // Strip components
         // We destroy all MonoBehaviours to stop logic.
         MonoBehaviour[] scripts = _phantom.GetComponentsInChildren<MonoBehaviour>();
@@ -377,6 +393,15 @@ public class PlayerTeleportStrategy : ITeleportStrategy
     private static float NormalizeAngle(float angle)
     {
         return Mathf.DeltaAngle(0f, angle);
+    }
+
+    private void SetLayerRecursively(GameObject obj, int newLayer)
+    {
+        obj.layer = newLayer;
+        foreach (Transform child in obj.transform)
+        {
+            SetLayerRecursively(child.gameObject, newLayer);
+        }
     }
 
 }

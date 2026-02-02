@@ -55,6 +55,7 @@ public class FPSInput : MonoBehaviour
     private bool _jumpHeld;
     private bool _isGrounded;
     private bool _dead;
+    public bool IsGrounded => _isGrounded;
     
     // Track previous object state for Jump/GroundCheck logic
     private GameObject _lastHeldObj;
