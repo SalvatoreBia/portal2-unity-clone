@@ -264,6 +264,18 @@ public class FPSInput : MonoBehaviour
                         _currentDestPortal = hitDestPortal;
                         
                         _remoteHoldAnchorObj.SetActive(true); // Attiva l'ancora virtuale
+                        
+                        // CALCOLA SUBITO LA POSIZIONE INIZIALE DELL'ANCORA REMOTA
+                        Vector3 localHoldPos = _currentSourcePortal.InverseTransformPoint(holdArea.position);
+                        Vector3 mirroredPos = new Vector3(-localHoldPos.x, localHoldPos.y, -localHoldPos.z);
+                        _remoteHoldAnchor.position = _currentDestPortal.TransformPoint(mirroredPos);
+                        
+                        // Calcola anche la rotazione iniziale
+                        Quaternion srcRot = Quaternion.LookRotation(-_currentSourcePortal.forward, _currentSourcePortal.up);
+                        Quaternion dstRot = Quaternion.LookRotation(_currentDestPortal.forward, _currentDestPortal.up);
+                        Quaternion rotDelta = dstRot * Quaternion.Inverse(srcRot);
+                        _remoteHoldAnchor.rotation = rotDelta * holdArea.rotation;
+                        
                         _activeHoldArea = _remoteHoldAnchor;
                         _activeRotationSource = _remoteHoldAnchor; // O la camera, a seconda dell'effetto voluto
                         _portalHoldActive = true;
@@ -651,6 +663,59 @@ public class FPSInput : MonoBehaviour
     {
         if (!_portalHoldActive) return;
 
+        _activeHoldArea = holdArea;
+        _activeRotationSource = transform;
+        _portalHoldActive = false;
+        
+        // Reset Remote Anchor
+        _remoteHoldAnchorObj.SetActive(false);
+        _currentSourcePortal = null;
+        _currentDestPortal = null;
+    }
+
+    /// <summary>
+    /// Restituisce true se stiamo tenendo un oggetto attraverso un portale (remote hold).
+    /// </summary>
+    public bool IsRemoteHoldActive()
+    {
+        return _portalHoldActive && _remoteHoldAnchorObj != null && _remoteHoldAnchorObj.activeSelf;
+    }
+
+    /// <summary>
+    /// Chiamato quando un oggetto tenuto attraverso il portale (remote hold) completa
+    /// l'attraversamento del portale e arriva dalla nostra parte.
+    /// Questo trasferisce la presa al nuovo oggetto e disattiva il remote hold.
+    /// </summary>
+    public void TransferRemoteHoldToLocal(GameObject newObj)
+    {
+        if (!_portalHoldActive) return;
+
+        // L'oggetto precedente viene distrutto dalla PropTeleportStrategy
+        // Prendi il nuovo oggetto normalmente
+        heldObj = newObj;
+        heldObjRb = newObj.GetComponent<Rigidbody>();
+
+        if (heldObjRb != null)
+        {
+            heldObjRb.useGravity = false;
+            heldObjRb.linearDamping = 10f;
+            heldObjRb.constraints = RigidbodyConstraints.FreezeRotation;
+        }
+
+        // Ignora collisioni
+        Collider objCol = newObj.GetComponent<Collider>();
+        if (_playerCollider != null && objCol != null)
+        {
+            Physics.IgnoreCollision(_playerCollider, objCol, true);
+        }
+
+        TeleportableObject teleportable = newObj.GetComponent<TeleportableObject>();
+        if (teleportable != null)
+        {
+            teleportable.isHeld = true;
+        }
+
+        // Ora l'oggetto è dalla nostra parte, torna alla holdArea normale
         _activeHoldArea = holdArea;
         _activeRotationSource = transform;
         _portalHoldActive = false;

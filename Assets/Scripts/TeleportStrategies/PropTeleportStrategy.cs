@@ -611,19 +611,30 @@ public class PropTeleportStrategy : ITeleportStrategy
         }
         else
         {
-            // Object was held but crossed portal before player
-            // Hand it to the BackPhantom until player completes teleport
+            // Object was held and crossed portal
             GameObject player = GameObject.Find("Player");
             if (player != null)
             {
                 FPSInput fpsInput = player.GetComponent<FPSInput>();
                 if (fpsInput != null)
                 {
-                    BackPhantom.Init();
-                    Transform phantomHold = BackPhantom.GetHoldPoint();
-                    Transform phantomTransform = BackPhantom.GetPhantomTransform();
-                    fpsInput.BeginPortalHold(_context.Clone, phantomHold, phantomTransform);
-                    BackPhantom.SetHeldObject(_context.Clone);
+                    // CASO SPECIALE: Se il player sta usando il remote hold (oggetto preso attraverso il portale),
+                    // l'oggetto sta arrivando verso il player, NON allontanandosi.
+                    // In questo caso, trasferisci semplicemente la presa al clone locale.
+                    if (fpsInput.IsRemoteHoldActive())
+                    {
+                        fpsInput.TransferRemoteHoldToLocal(_context.Clone);
+                    }
+                    else
+                    {
+                        // Caso normale: oggetto attraversa il portale prima del player
+                        // Hand it to the BackPhantom until player completes teleport
+                        BackPhantom.Init();
+                        Transform phantomHold = BackPhantom.GetHoldPoint();
+                        Transform phantomTransform = BackPhantom.GetPhantomTransform();
+                        fpsInput.BeginPortalHold(_context.Clone, phantomHold, phantomTransform);
+                        BackPhantom.SetHeldObject(_context.Clone);
+                    }
                 }
             }
 
