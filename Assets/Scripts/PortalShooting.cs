@@ -135,37 +135,23 @@ public class PortalShooting : MonoBehaviour
 
     private bool isPlayerClippingSurface()
     {
-        // Recupera il CapsuleCollider (Dallo screen vedo che è sullo stesso oggetto dello script)
         CapsuleCollider col = GetComponent<CapsuleCollider>();
         
         if (col == null) col = GetComponentInParent<CapsuleCollider>();
         if (col == null) return false;
 
-        
-        // Il centro in coordinate globali
         Vector3 worldCenter = transform.TransformPoint(col.center);
         
-        // Altezza e raggio
         float height = col.height;
         float radius = col.radius;
 
-        // Calcoliamo la distanza dei due punti (sfere) dal centro.
-        // Nel CapsuleCollider, l'asse Y (1) è quello verticale standard.
-        // La distanza dal centro ai punti focali è (height / 2) - radius
         float offset = (height * 0.5f) - radius;
 
         Vector3 point1 = worldCenter + transform.up * offset;
         Vector3 point2 = worldCenter - transform.up * offset;
 
-        // --- Riduzione per tolleranza ---
-        // Riduciamo il raggio del 10% (0.9f). 
-        // Questo è CRUCIALE: se il raggio fosse 100%, toccheresti sempre il pavimento 
-        // su cui cammini e non potresti mai sparare. Riducendolo, rileviamo solo
-        // se sei compenetrato "dentro" qualcosa.
         float checkRadius = radius * 0.9f;
 
-        // Eseguiamo l'overlap usando la stessa maschera usata per sparare (hitMask)
-        // QueryTriggerInteraction.Collide serve per rilevare anche i trigger delle superfici
         Collider[] hits = Physics.OverlapCapsule(point1, point2, checkRadius, hitMask, QueryTriggerInteraction.Collide);
 
         foreach (Collider hitCol in hits)
@@ -261,6 +247,12 @@ public class PortalShooting : MonoBehaviour
         if (Physics.Raycast(ray.origin, ray.direction, out RaycastHit hit, Mathf.Infinity, hitMask, QueryTriggerInteraction.Collide))
         {
             _canPlacePortal = IsPortableSurface(hit.transform);
+        }
+
+        // Se il player sta clippando una superficie, disabilita il piazzamento
+        if (_canPlacePortal && isPlayerClippingSurface())
+        {
+            _canPlacePortal = false;
         }
 
         // AGGIORNAMENTO VISIVO
