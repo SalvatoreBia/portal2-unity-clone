@@ -110,22 +110,171 @@ public class PortalLogic : MonoBehaviour
 
     }
 
+    // --- Portal Clipping Globals ---
+    private static float _cachedMainNear = -1.0f;
+    private static System.Collections.Generic.List<PortalLogic> _activePortals = new System.Collections.Generic.List<PortalLogic>();
+    private static Vector4[] _portalPositions = new Vector4[2];
+    private static Vector4[] _portalRight = new Vector4[2];
+    private static Vector4[] _portalUp = new Vector4[2];
+    private static Vector4[] _portalSizes = new Vector4[2];
+    
+    // Shader Property IDs
+    private static readonly int _ID_PortalCount = Shader.PropertyToID("_PortalCount");
+    private static readonly int _ID_PortalPositions = Shader.PropertyToID("_PortalPositions");
+    private static readonly int _ID_PortalRight = Shader.PropertyToID("_PortalRight");
+    private static readonly int _ID_PortalUp = Shader.PropertyToID("_PortalUp");
+    private static readonly int _ID_PortalSizes = Shader.PropertyToID("_PortalSizes");
+
     void OnEnable()
     {
         PortalCameraRenderer.RegisterPortal(this);
+        if (!_activePortals.Contains(this)) _activePortals.Add(this);
     }
 
     void OnDisable()
     {
         PortalCameraRenderer.UnregisterPortal(this);
+        if (_activePortals.Contains(this)) _activePortals.Remove(this);
     }
+    
+    // Store original position/scale for dynamic movement logic
+    private Vector3 _originalLocalPos;
+    private Vector3 _originalScale = Vector3.one;
+    private bool _initializedState = false;
 
     void Start()
     {
+        nearClipLimit = 0.002f; // Force small clip for portal camera
         _camera = GetComponentInChildren<Camera>();
         screenRenderer = _surface.GetComponent<Renderer>();
         //_otherPortal = null;
         EnablePortal(false);
+        
+        if (_surface != null)
+        {
+            _originalLocalPos = _surface.transform.localPosition;
+            _originalScale = _surface.transform.localScale;
+            _initializedState = true;
+        }
+
+        // Protect Frame from Geometric Clipping
+        if (_frame != null)
+        {
+            var frameRenderer = _frame.GetComponent<Renderer>();
+            if (frameRenderer != null)
+            {
+                frameRenderer.material.SetFloat("_IgnorePortalClipping", 1.0f);
+            }
+        }
+    }
+    
+    // ... existing ...
+
+    void LateUpdate()
+    {
+        if (_initializedState && _surface != null && Camera.main != null)
+        {
+            UpdateSurfaceState();
+        }
+
+        // Only one portal needs to drive the globals update
+        if (_activePortals.Count > 0 && _activePortals[0] == this)
+        {
+            UpdateGlobalShaderProperties();
+        }
+    }
+    
+    private void UpdateSurfaceState()
+    {
+        // Static flush placement. 
+        // No movement, just tiny epsilon to avoid Z-fighting with wall at 0.
+        // We rely on Camera Near Clip adjustment (in UpdateGlobal) to handle visibility.
+        
+        Vector3 newPos = _originalLocalPos;
+        newPos.z = _originalLocalPos.z - 0.001f;
+        _surface.transform.localPosition = newPos;
+        
+        // Slightly larger scale to ensure it covers the hole edges perfectly
+        _surface.transform.localScale = _originalScale * 1.005f;
+    }
+
+    private static void UpdateGlobalShaderProperties()
+    {
+        if (Camera.main == null) return;
+        
+        // Cache default near clip once
+        if (_cachedMainNear < 0) _cachedMainNear = Camera.main.nearClipPlane;
+
+        int count = _activePortals.Count;
+        float minDistanceToCam = 100.0f;
+        Vector3 camPos = Camera.main.transform.position;
+
+        // Loop all to find closest distance
+        for (int i = 0; i < count; i++)
+        {
+            if (_activePortals[i] != null && _activePortals[i]._surface != null)
+            {
+                float d = Vector3.Distance(_activePortals[i]._surface.transform.position, camPos);
+                if (d < minDistanceToCam) minDistanceToCam = d;
+            }
+        }
+
+        // Adjust Camera Near Clip to prevent clipping when close
+        // This solves "Seeing through the wall" (Clipping) without moving the surface (Ring Artifact)
+        if (minDistanceToCam < 1.0f)
+            Camera.main.nearClipPlane = 0.001f; // Reduced to 1mm for "Touching" support
+        else
+            Camera.main.nearClipPlane = _cachedMainNear;
+
+        int shaderCount = Mathf.Min(count, 2);
+        Shader.SetGlobalInt(_ID_PortalCount, shaderCount);
+        
+        for (int i = 0; i < shaderCount; i++)
+        {
+            PortalLogic p = _activePortals[i];
+            if (p == null || p._surface == null) continue;
+            
+            Transform t = p._surface.transform;
+            
+            // Position
+            _portalPositions[i] = t.position;
+            
+            // Orientation (Right / Up)
+            _portalRight[i] = t.right;
+            _portalUp[i] = t.up;
+            
+            // Size (Radii) for CLIPPING HOLE
+            
+            float radX = 1.0f;
+            float radY = 1.0f;
+            
+            if (p._initializedState)
+            {
+                // Calculate "Original Global Scale" approximation
+                // Global = ParentGlobal * Local
+                Vector3 parentScale = t.parent != null ? t.parent.lossyScale : Vector3.one;
+                
+                radX = (parentScale.x * p._originalScale.x) * 0.5f;
+                radY = (parentScale.y * p._originalScale.y) * 0.5f;
+            }
+            else
+            {
+                // Fallback if not initialized (shouldn't happen in game loop)
+                radX = t.lossyScale.x * 0.5f;
+                radY = t.lossyScale.y * 0.5f;
+            }
+
+            // Box Clipping Adjustment
+            // Use 1.0f to match the frame exactly. 
+            float clipperScale = 1.0f;
+            
+            _portalSizes[i] = new Vector4(radX * clipperScale, radY * clipperScale, 1.0f, 0.0f);
+        }
+        
+        Shader.SetGlobalVectorArray(_ID_PortalPositions, _portalPositions);
+        Shader.SetGlobalVectorArray(_ID_PortalRight, _portalRight);
+        Shader.SetGlobalVectorArray(_ID_PortalUp, _portalUp);
+        Shader.SetGlobalVectorArray(_ID_PortalSizes, _portalSizes);
     }
 
     public void Render()
