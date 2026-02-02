@@ -30,6 +30,8 @@ public class FPSInput : MonoBehaviour
     [SerializeField] private float fallMultiplier = 2.5f;
 
     [SerializeField] private LayerMask draggableMask;
+    [Tooltip("Layer per rilevare i portali (assicurati che le superfici dei portali siano su questo layer o Default)")]
+    [SerializeField] private LayerMask portalMask = ~0; // Default a Everything
 
     [Header("Restricted Zones")]
     [SerializeField] private Collider minAreaCollider;
@@ -60,6 +62,12 @@ public class FPSInput : MonoBehaviour
     private GameObject _lastHeldObj;
     private float _lastDropTime;
 
+    // ---------- NUOVO: Logica Remote Hold (Attraverso portale) ----------
+    private GameObject _remoteHoldAnchorObj;
+    private Transform _remoteHoldAnchor;
+    private Transform _currentSourcePortal; // Il portale vicino al player
+    private Transform _currentDestPortal;   // Il portale dove sta l'oggetto
+
     void Start()
     {
         _rb = GetComponent<Rigidbody>();
@@ -73,6 +81,11 @@ public class FPSInput : MonoBehaviour
 
         // Se non è impostata la camera dall’Inspector, prova a recuperarla
         if (!playerCamera) playerCamera = Camera.main;
+
+        // Creiamo un oggetto vuoto che useremo come ancora per le prese attraverso i portali
+        _remoteHoldAnchorObj = new GameObject("RemoteHoldAnchor");
+        _remoteHoldAnchor = _remoteHoldAnchorObj.transform;
+        _remoteHoldAnchorObj.SetActive(false); // Disattivo di base
     }
 
     void Update()
@@ -204,8 +217,8 @@ public class FPSInput : MonoBehaviour
 
         Ray ray = new Ray(playerCamera.transform.position, playerCamera.transform.forward);
         bool hitSomething = (buttonMask.value == 0)
-            ? Physics.Raycast(ray, out RaycastHit hit, buttonMaxDistance)                          // nessun mask: colpisci tutto
-            : Physics.Raycast(ray, out hit, buttonMaxDistance, buttonMask);                       // con mask: solo layer selezionati
+            ? Physics.Raycast(ray, out RaycastHit hit, buttonMaxDistance)                             // nessun mask: colpisci tutto
+            : Physics.Raycast(ray, out hit, buttonMaxDistance, buttonMask);                           // con mask: solo layer selezionati
 
         if (!hitSomething) return null;
 
@@ -226,28 +239,121 @@ public class FPSInput : MonoBehaviour
 
     void HandlePickupInput()
     {
-        if (_portalHoldActive) return;
+        // Non interferire se siamo già in una transizione di portale gestita esternamente
+        if (_portalHoldActive && _remoteHoldAnchorObj.activeSelf == false) return;
+
         // Premi una volta E: pickup o drop
         if (Input.GetKeyDown(KeyCode.E))
         {
             if (heldObj == null)
             {
-                Ray ray = new Ray(playerCamera.transform.position, playerCamera.transform.forward);
-
-                // MODIFICA: Usa la LayerMask specifica per il pickup!
-                if (Physics.Raycast(ray, out RaycastHit hit, pickupRange, draggableMask))
+                // Usiamo il nuovo Raycast che supporta i portali
+                if (PortalRaycast(out RaycastHit hit, out bool throughPortal, out Transform hitSourcePortal, out Transform hitDestPortal))
                 {
                     // Check if specific object forbids pickup
                     CompanionCube cube = hit.transform.GetComponent<CompanionCube>();
                     if (cube != null && !cube.CanPickup) return;
 
-                    // Non c'è più bisogno di controllare il Tag, 
-                    // perché il raycast colpirà SOLO gli oggetti su draggableMask
+                    // Pickup
                     PickupObject(hit.transform.gameObject);
+
+                    // Se abbiamo preso l'oggetto ATTRAVERSO un portale, attiviamo la logica Remote Hold
+                    if (throughPortal)
+                    {
+                        _currentSourcePortal = hitSourcePortal;
+                        _currentDestPortal = hitDestPortal;
+                        
+                        _remoteHoldAnchorObj.SetActive(true); // Attiva l'ancora virtuale
+                        _activeHoldArea = _remoteHoldAnchor;
+                        _activeRotationSource = _remoteHoldAnchor; // O la camera, a seconda dell'effetto voluto
+                        _portalHoldActive = true;
+                    }
                 }
             }
             else DropObject();
         }
+    }
+
+    /// <summary>
+    /// Esegue un raycast che può attraversare i portali.
+    /// </summary>
+    private bool PortalRaycast(out RaycastHit finalHit, out bool throughPortal, out Transform srcPortal, out Transform destPortal)
+    {
+        throughPortal = false;
+        srcPortal = null;
+        destPortal = null;
+        finalHit = new RaycastHit();
+
+        // 1. Raycast Iniziale
+        Ray ray = new Ray(playerCamera.transform.position, playerCamera.transform.forward);
+        
+        // Combiniamo draggableMask e portalMask per colpire entrambi
+        LayerMask combinedMask = draggableMask | portalMask;
+
+        if (Physics.Raycast(ray, out RaycastHit hit, pickupRange, combinedMask))
+        {
+            // Caso A: Abbiamo colpito un oggetto prendibile direttamente
+            if (((1 << hit.collider.gameObject.layer) & draggableMask) != 0)
+            {
+                // Verifica extra: non è un portale? (se i layer si sovrappongono)
+                if (hit.collider.GetComponentInParent<PortalLogic>() == null)
+                {
+                    finalHit = hit;
+                    return true;
+                }
+            }
+
+            // Caso B: Abbiamo colpito un portale (o superficie portabile con portale attivo)
+            PortalLogic portalLogic = hit.collider.GetComponentInParent<PortalLogic>();
+            // Fallback: cerca nei figli (a volte il collider è sul padre)
+            if (portalLogic == null) portalLogic = hit.collider.GetComponentInChildren<PortalLogic>();
+
+            if (portalLogic != null && portalLogic.IsActive())
+            {
+                GameObject otherPortalObj = portalLogic.GetOtherPortal();
+                if (otherPortalObj != null)
+                {
+                    // Troviamo il portale di destinazione
+                    PortalLogic otherLogic = otherPortalObj.GetComponent<PortalLogic>();
+                    if (otherLogic != null && otherLogic.IsActive())
+                    {
+                        // Calcoliamo la trasformazione del raggio
+                        Transform entryT = portalLogic.transform;
+                        Transform exitT = otherPortalObj.transform;
+
+                        // Punto di ingresso relativo
+                        Vector3 hitPointLocal = entryT.InverseTransformPoint(hit.point);
+                        // Punto di uscita relativo (mirroring X e Z standard Portal)
+                        Vector3 exitPointLocal = new Vector3(-hitPointLocal.x, hitPointLocal.y, -hitPointLocal.z);
+                        Vector3 rayStartPos = exitT.TransformPoint(exitPointLocal);
+
+                        // Direzione relativa
+                        // Ruotiamo la direzione di ingresso nel local space, poi la trasformiamo in uscita
+                        Vector3 localDir = entryT.InverseTransformDirection(ray.direction);
+                        // Il vettore in uscita deve essere ruotato di 180 gradi attorno all'UP del portale di destinazione
+                        // Logica standard: OutDir = DestRot * 180Y * Inv(SrcRot) * InDir
+                        // Oppure più semplicemente usando la trasformazione locale:
+                        Vector3 localDirExit = new Vector3(-localDir.x, localDir.y, -localDir.z); 
+                        Vector3 rayDir = exitT.TransformDirection(localDirExit);
+
+                        // Distanza rimanente
+                        float distanceLeft = pickupRange - hit.distance;
+
+                        // 2. Raycast Secondario (dall'altra parte)
+                        if (Physics.Raycast(rayStartPos, rayDir, out RaycastHit hit2, distanceLeft, draggableMask))
+                        {
+                            finalHit = hit2;
+                            throughPortal = true;
+                            srcPortal = entryT;
+                            destPortal = exitT;
+                            return true;
+                        }
+                    }
+                }
+            }
+        }
+
+        return false;
     }
 
     public GameObject GetHeldObject()
@@ -399,6 +505,11 @@ public class FPSInput : MonoBehaviour
             _activeHoldArea = holdArea;
             _activeRotationSource = transform;
             _portalHoldActive = false;
+            
+            // Disattiva ancora remota se attiva (reset stato)
+            _remoteHoldAnchorObj.SetActive(false);
+            _currentSourcePortal = null;
+            _currentDestPortal = null;
         }
     }
 
@@ -449,6 +560,11 @@ public class FPSInput : MonoBehaviour
             _activeHoldArea = holdArea;
             _activeRotationSource = transform;
             _portalHoldActive = false;
+            
+            // Reset Remote Anchor
+            _remoteHoldAnchorObj.SetActive(false);
+            _currentSourcePortal = null;
+            _currentDestPortal = null;
         }
     }
 
@@ -463,7 +579,26 @@ public class FPSInput : MonoBehaviour
 
     void MoveDraggedObject()
     {
-        if (_activeHoldArea == null || _activeRotationSource == null) return;
+        if (_activeHoldArea == null) return; // rotation source può essere null se usiamo transform
+
+        // --- NUOVO: Aggiorna posizione Ancora Remota se necessario ---
+        if (_portalHoldActive && _remoteHoldAnchorObj.activeSelf && _currentSourcePortal != null && _currentDestPortal != null)
+        {
+            // Calcoliamo dove deve essere l'ancora fantasma dall'altra parte
+            // 1. Posizione della holdArea "vera" relativa al portale di entrata
+            Vector3 localHoldPos = _currentSourcePortal.InverseTransformPoint(holdArea.position);
+            // 2. Ruota di 180° su X e Z (mirroring standard dei portali)
+            Vector3 mirroredPos = new Vector3(-localHoldPos.x, localHoldPos.y, -localHoldPos.z);
+            // 3. Trasforma nello spazio del portale di uscita
+            _remoteHoldAnchor.position = _currentDestPortal.TransformPoint(mirroredPos);
+            
+            // Aggiorna anche rotazione per allineamento
+            Quaternion srcRot = Quaternion.LookRotation(-_currentSourcePortal.forward, _currentSourcePortal.up);
+            Quaternion dstRot = Quaternion.LookRotation(_currentDestPortal.forward, _currentDestPortal.up);
+            Quaternion rotDelta = dstRot * Quaternion.Inverse(srcRot);
+            _remoteHoldAnchor.rotation = rotDelta * holdArea.rotation;
+        }
+        // -------------------------------------------------------------
 
         if (Vector3.Distance(heldObj.transform.position, _activeHoldArea.position) > 0.05f)
         {
@@ -471,7 +606,8 @@ public class FPSInput : MonoBehaviour
             heldObjRb.AddForce(toTarget * pickupForce, ForceMode.Acceleration);
         }
 
-        Quaternion targetRot = _activeRotationSource.rotation;
+        Transform rotSource = (_activeRotationSource != null) ? _activeRotationSource : transform;
+        Quaternion targetRot = rotSource.rotation;
         heldObjRb.MoveRotation(Quaternion.Lerp(heldObj.transform.rotation, targetRot, Time.fixedDeltaTime * 10f));
     }
 
@@ -518,6 +654,11 @@ public class FPSInput : MonoBehaviour
         _activeHoldArea = holdArea;
         _activeRotationSource = transform;
         _portalHoldActive = false;
+        
+        // Reset Remote Anchor
+        _remoteHoldAnchorObj.SetActive(false);
+        _currentSourcePortal = null;
+        _currentDestPortal = null;
     }
 
     // ===================== DEAD/RESUME =====================
