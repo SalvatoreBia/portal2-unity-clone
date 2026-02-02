@@ -85,10 +85,21 @@ public class PlayerTeleportStrategy : ITeleportStrategy
         float lastPlayerDot = localPosLast.z;
         
         // Teleport when crossing the portal plane (Z=0)
-        // We use 0.0f instead of a grace distance to ensure we capture the crossing exactly within the trigger volume.
-        if (currentPlayerDot < 0.0f && lastPlayerDot >= 0.0f)
+        // Verifica che stiamo effettivamente attraversando il piano del portale
+        // e che ci stiamo muovendo nella direzione corretta (verso il portale, non allontanandoci)
+        bool crossedPlane = (currentPlayerDot < 0.0f && lastPlayerDot >= 0.0f);
+        
+        // Controllo aggiuntivo: verifica la direzione del movimento
+        // La velocità del player dovrebbe avere una componente positiva verso il portale (Z locale negativo = attraversamento)
+        Rigidbody rb = _context.GetComponent<Rigidbody>();
+        Vector3 localVelocity = fromPortal.transform.InverseTransformDirection(rb.linearVelocity);
+        bool movingThroughPortal = localVelocity.z < -0.1f; // Si muove verso Z negativo (attraverso il portale)
+        
+        // Permetti teleport anche se la velocità è bassa ma abbiamo chiaramente attraversato
+        bool clearCrossing = (currentPlayerDot < -0.05f && lastPlayerDot >= 0.0f);
+        
+        if (crossedPlane && (movingThroughPortal || clearCrossing))
         {
-            Rigidbody rb = _context.GetComponent<Rigidbody>();
             _oldLinearVelocity = rb.linearVelocity;
             _oldAngularVelocity = rb.angularVelocity;
 
