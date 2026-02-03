@@ -10,6 +10,9 @@ Shader "Custom/StencilCutoutLitURP"
         
         _DynamicTilingX ("Dynamic Tiling X", Float) = 1
         _DynamicTilingY ("Dynamic Tiling Y", Float) = 1
+        
+        // Toggle to protect frame objects from self-clipping
+        [Toggle] _IgnorePortalClipping ("Ignore Portal Clipping", Float) = 0
     }
     SubShader
     {
@@ -43,9 +46,6 @@ Shader "Custom/StencilCutoutLitURP"
             #pragma multi_compile _ _ADDITIONAL_LIGHTS_VERTEX _ADDITIONAL_LIGHTS
             #pragma multi_compile_fragment _ _ADDITIONAL_LIGHT_SHADOWS
             
-            // Define separate keywords or just use branching logic based on props
-            // For simplicity and to save variants, we can use branching if cost is low, 
-            // but Keywords are cleaner for toggling features.
             #pragma shader_feature_local _TILINGMODEX_DYNAMIC
             #pragma shader_feature_local _TILINGMODEY_DYNAMIC
 
@@ -78,7 +78,56 @@ Shader "Custom/StencilCutoutLitURP"
                 float _TilingModeY;
                 float _DynamicTilingX;
                 float _DynamicTilingY;
+                float _IgnorePortalClipping;
             CBUFFER_END
+            
+            // --- Geometric Portal Clipping ---
+            int _PortalCount;
+            float4 _PortalPositions[2];
+            float4 _PortalRight[2];
+            float4 _PortalUp[2];
+            float4 _PortalSizes[2];
+            
+            void ClipPortals(float3 worldPos)
+            {
+                if (_IgnorePortalClipping > 0.5) return;
+
+                // Use fixed loop count with break for better compiler support
+                [unroll(2)]
+                for (int i = 0; i < 2; i++)
+                {
+                    if (i >= _PortalCount) break;
+                    
+                    float3 center = _PortalPositions[i].xyz;
+                    float3 offset = worldPos - center;
+                    
+                    float3 rightDir = _PortalRight[i].xyz;
+                    float3 upDir = _PortalUp[i].xyz;
+                    
+                    // Calculate normal from right/up basis (assuming orthogonal)
+                    float3 normalDir = cross(rightDir, upDir);
+                    
+                    float dx = dot(offset, rightDir);
+                    float dy = dot(offset, upDir);
+                    float dz = dot(offset, normalDir);
+                    
+                    float radX = _PortalSizes[i].x;
+                    float radY = _PortalSizes[i].y;
+                    
+                    // Safety check
+                    if (radX < 0.001 || radY < 0.001) continue;
+                    
+                    // Box Check: Rectangular Portal
+                    // Check if point is within the box defined by radX, radY
+                    bool insideBox = abs(dx) < radX && abs(dy) < radY;
+                    
+                    // Discard if inside box AND within depth threshold (e.g. 0.5m)
+                    if (insideBox && abs(dz) < 0.5)
+                    {
+                        discard;
+                    }
+                }
+            }
 
             Varyings vert(Attributes IN)
             {
@@ -131,6 +180,9 @@ Shader "Custom/StencilCutoutLitURP"
 
             half4 frag(Varyings IN) : SV_Target
             {
+                // Geometric Clipping
+                ClipPortals(IN.positionWS);
+                
                 half4 texCol = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, IN.uv);
                 half4 albedo = texCol * _Color;
 
