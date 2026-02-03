@@ -2046,7 +2046,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 1400358575156655354, guid: 60e9cd7b0237f04468aff59eb0167242, type: 3}
       propertyPath: m_LocalPosition.y
-      value: -0.15
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 1400358575156655354, guid: 60e9cd7b0237f04468aff59eb0167242, type: 3}
       propertyPath: m_LocalPosition.z
@@ -2425,7 +2425,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 1400358575156655354, guid: 60e9cd7b0237f04468aff59eb0167242, type: 3}
       propertyPath: m_LocalPosition.y
-      value: -0.15
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 1400358575156655354, guid: 60e9cd7b0237f04468aff59eb0167242, type: 3}
       propertyPath: m_LocalPosition.z
@@ -4115,6 +4115,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::GameMenuManager
   controller: {fileID: 1302309313}
+  loadingDuration: 0.8
 --- !u!1 &1002330147
 GameObject:
   m_ObjectHideFlags: 0
