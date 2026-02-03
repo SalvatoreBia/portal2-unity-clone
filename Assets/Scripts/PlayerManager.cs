@@ -55,4 +55,10 @@ public class PlayerManager : MonoBehaviour, IGameManager {
     {
         return fpsInput != null && fpsInput.GetHeldObject() != null;
     }
+
+    // ================= ANIMATION STATE PROXY =================
+    public float MoveSpeed => fpsInput != null ? fpsInput.HorizontalSpeed : 0f;
+    public bool IsJumping => fpsInput != null ? fpsInput.IsJumping : false;
+    public bool IsGrounded => fpsInput != null ? fpsInput.IsGrounded : false;
+    public bool IsFalling => fpsInput != null ? fpsInput.IsFalling : false;
 }

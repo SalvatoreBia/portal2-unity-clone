@@ -310,6 +310,8 @@ public class PlayerTeleportStrategy : ITeleportStrategy
                  AnimatorStateInfo stateInfo = _playerAnimator.GetCurrentAnimatorStateInfo(i);
                  _phantomAnimator.Play(stateInfo.fullPathHash, i, stateInfo.normalizedTime);
              }
+
+             _phantomAnimator.transform.localPosition = new Vector3(0, -1, 0);
          }
     }
 

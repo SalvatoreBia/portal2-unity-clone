@@ -20,25 +20,15 @@ public class PlayerAnimationCommunicator : MonoBehaviour
 
     void Update()
     {
-        if (fpsInput == null || animator == null || rb == null) return;
+        if (Managers.Player == null || animator == null) return;
 
-        // 1. Speed (Horizontal magnitude)
-        Vector3 horizontalVelocity = new Vector3(rb.linearVelocity.x, 0, rb.linearVelocity.z);
-        float speed = horizontalVelocity.magnitude;
-        animator.SetFloat("speed", speed);
+        // 1. Speed (from Manager)
+        animator.SetFloat("speed", Managers.Player.MoveSpeed);
 
-        // 2. Jumping & Falling
-        bool isGrounded = fpsInput.IsGrounded;
-        float verticalY = rb.linearVelocity.y;
-
-        // Jumping: Not grounded and moving up
-        bool jumping = !isGrounded && verticalY > 0.1f;
-        
-        // Falling: Not grounded and moving down
-        bool falling = !isGrounded && verticalY < -0.1f;
-
-        animator.SetBool("jumping", jumping);
-        animator.SetBool("falling", falling);
+        // 2. Jumping & Grounded (from Manager)
+        animator.SetBool("jumping", Managers.Player.IsJumping);
+        animator.SetBool("grounded", Managers.Player.IsGrounded);
+        animator.SetBool("falling", Managers.Player.IsFalling);
 
         animator.transform.localPosition = new Vector3(0, -1, 0);
     }

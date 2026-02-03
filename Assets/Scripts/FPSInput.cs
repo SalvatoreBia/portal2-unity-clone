@@ -35,6 +35,10 @@ public class FPSInput : MonoBehaviour
     [SerializeField] private Collider minAreaCollider;
     [SerializeField] private float repulsionForce = 50f;
 
+    [Header("Step Interaction")]
+    [SerializeField] private float stepOffset = 0.3f;
+    [SerializeField] private float stepClimbSpeed = 2f;
+
     // ---------- NUOVO: Parametri interazione pulsante ----------
     [Header("Button Interaction")]
     [SerializeField] private float buttonMaxDistance = 2.5f;
@@ -55,11 +59,13 @@ public class FPSInput : MonoBehaviour
     private bool _jumpHeld;
     private bool _isGrounded;
     private bool _dead;
-    public bool IsGrounded => _isGrounded;
     
     // Track previous object state for Jump/GroundCheck logic
     private GameObject _lastHeldObj;
     private float _lastDropTime;
+    private float _lastGroundedTime;
+
+    private bool _hasJumped; // Tracks if a jump was initiated by input
 
     void Start()
     {
@@ -74,6 +80,7 @@ public class FPSInput : MonoBehaviour
 
         // Se non è impostata la camera dall’Inspector, prova a recuperarla
         if (!playerCamera) playerCamera = Camera.main;
+        _lastGroundedTime = Time.time;
     }
 
     void Update()
@@ -134,6 +141,8 @@ public class FPSInput : MonoBehaviour
 
         ApplyMovement();
         ApplyJumpForces();
+
+        if (_isGrounded) HandleStepClimb();
 
         if (heldObj != null) MoveDraggedObject();
         _jumpPressed = false;
@@ -264,9 +273,7 @@ public class FPSInput : MonoBehaviour
     // ===================== MOVIMENTO/JUMP =====================
 
     void GroundCheck()
-    {
-        _isGrounded = false;
-        
+    {   
         // Use RaycastAll to filter out held/recently dropped objects
         RaycastHit[] hits = Physics.RaycastAll(transform.position, Vector3.down, groundCheckDistance);
         
@@ -286,8 +293,11 @@ public class FPSInput : MonoBehaviour
 
             // A valid ground was found
             _isGrounded = true;
+            _hasJumped = false;
             return;
         }
+        
+        _isGrounded = false;
     }
 
     void ApplyMovement()
@@ -354,6 +364,8 @@ public class FPSInput : MonoBehaviour
 
     void ApplyJumpForces()
     {
+        if(_jumpPressed) _hasJumped = true;
+
         if (_jumpPressed && _isGrounded)
         {
             _rb.linearVelocity = new Vector3(_rb.linearVelocity.x, 0f, _rb.linearVelocity.z);
@@ -363,6 +375,33 @@ public class FPSInput : MonoBehaviour
         if (_rb.linearVelocity.y < 0f)
         {
             _rb.linearVelocity += Vector3.up * Physics.gravity.y * (fallMultiplier - 1f) * Time.fixedDeltaTime;
+        }
+    }
+
+    void HandleStepClimb()
+    {
+        Vector3 input = new Vector3(_inputX, 0f, _inputZ);
+        if (input.sqrMagnitude < 0.1f) return;
+
+        Vector3 moveDir = transform.TransformDirection(input).normalized;
+
+        // Use collider bounds to find feet level
+        // (Assuming pivot might not be at bottom, bounds.min.y is safer)
+        float feetY = _playerCollider.bounds.min.y;
+        Vector3 feetPos = new Vector3(transform.position.x, feetY, transform.position.z);
+
+        // Check feet level (low obstacle check) - slightly above ground (0.1f)
+        // Distance 0.6f assumes player radius approx 0.5f
+        if (Physics.Raycast(feetPos + Vector3.up * 0.1f, moveDir, out RaycastHit hitLower, 0.6f))
+        {
+            // Check head level (step height check)
+            // Scan slightly further (0.8f) to ensure we can actually clear it
+            if (!Physics.Raycast(feetPos + Vector3.up * (stepOffset + 0.1f), moveDir, 0.8f))
+            {
+                // Clear above, climb
+                // We add to position directly for a "snap" step effect
+                _rb.position += Vector3.up * stepClimbSpeed * Time.fixedDeltaTime;
+            }
         }
     }
 
@@ -554,4 +593,18 @@ public class FPSInput : MonoBehaviour
         MouseLook[] mls = GetComponentsInChildren<MouseLook>();
         foreach (MouseLook comp in mls) comp.Resume();
     }
+
+    // ===================== ANIMATION PROPERTIES =====================
+    public float HorizontalSpeed
+    {
+        get
+        {
+            if (_rb == null) return 0f;
+            return new Vector3(_rb.linearVelocity.x, 0, _rb.linearVelocity.z).magnitude;
+        }
+    }
+
+    public bool IsJumping => _hasJumped;
+    public bool IsGrounded => _isGrounded;
+    public bool IsFalling => _rb.linearVelocity.y < 5f;
 }

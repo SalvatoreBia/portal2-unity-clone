@@ -1433,6 +1433,8 @@ MonoBehaviour:
     m_Bits: 128
   minAreaCollider: {fileID: 8063362166969803438}
   repulsionForce: 50
+  stepOffset: 0.3
+  stepClimbSpeed: 3
   buttonMaxDistance: 2.5
   buttonMask:
     serializedVersion: 2
