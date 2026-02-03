@@ -620,7 +620,7 @@ AudioSource:
   serializedVersion: 4
   OutputAudioMixerGroup: {fileID: 0}
   m_audioClip: {fileID: 0}
-  m_Resource: {fileID: 8300000, guid: 80bb5d99ed09bc73da06f5dd377f3263, type: 3}
+  m_Resource: {fileID: 8300000, guid: 7734be5e30873c54aa93df5363dac8f4, type: 3}
   m_PlayOnAwake: 1
   m_Volume: 1
   m_Pitch: 1
@@ -3628,7 +3628,7 @@ MonoBehaviour:
   verticalDistance: 0.5
   horizontalDistance: 0.3
   rotationSpeed: 0.2
-  maxRotationAngle: 30
+  maxRotationAngle: 20
 --- !u!1 &1065184798
 GameObject:
   m_ObjectHideFlags: 0
@@ -4076,7 +4076,7 @@ Camera:
   m_ShutterSpeed: 0.005
   m_Aperture: 16
   m_FocusDistance: 10
-  m_FocalLength: 50
+  m_FocalLength: 12
   m_BladeCount: 5
   m_Curvature: {x: 2, y: 11}
   m_BarrelClipping: 0.25
@@ -4091,8 +4091,8 @@ Camera:
     height: 1
   near clip plane: 0.3
   far clip plane: 20
-  field of view: 60
-  orthographic: 1
+  field of view: 90
+  orthographic: 0
   orthographic size: 10
   m_Depth: -1
   m_CullingMask:
