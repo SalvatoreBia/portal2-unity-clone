@@ -18,6 +18,9 @@ public class PlayerTeleportStrategy : ITeleportStrategy
     private GameObject _currentToPortal;
     private bool _isInPortalZone;
 
+    private Animator _phantomAnimator;
+    private Animator _playerAnimator;
+
     public PlayerTeleportStrategy(TeleportableObject context, float graceDistance)
     {
         _context = context;
@@ -63,6 +66,7 @@ public class PlayerTeleportStrategy : ITeleportStrategy
             _phantom.SetActive(false);
             Object.Destroy(_phantom);
             _phantom = null;
+            _phantomAnimator = null;
         }
     }
 
@@ -126,6 +130,7 @@ public class PlayerTeleportStrategy : ITeleportStrategy
             _phantom.SetActive(false);
             Object.Destroy(_phantom);
             _phantom = null;
+            _phantomAnimator = null;
         }
 
         Rigidbody rb = _context.GetComponent<Rigidbody>();
@@ -317,6 +322,30 @@ public class PlayerTeleportStrategy : ITeleportStrategy
         CalculatePhantomTransform(fromPortal, toPortal, _context.transform, out Vector3 targetPos, out Quaternion newRotation);
 
         _phantom.transform.SetPositionAndRotation(targetPos, newRotation);
+        
+        SyncPhantomAnimations();
+    }
+
+    private void SyncPhantomAnimations()
+    {
+         if (_playerAnimator == null) _playerAnimator = _context.GetComponentInChildren<Animator>();
+         if (_phantom == null) return;
+         if (_phantomAnimator == null) _phantomAnimator = _phantom.GetComponentInChildren<Animator>();
+
+         if (_playerAnimator != null && _phantomAnimator != null)
+         {
+             _phantomAnimator.SetFloat("speed", _playerAnimator.GetFloat("speed"));
+             _phantomAnimator.SetBool("jumping", _playerAnimator.GetBool("jumping"));
+             _phantomAnimator.SetBool("falling", _playerAnimator.GetBool("falling"));
+
+             for (int i = 0; i < _playerAnimator.layerCount; i++)
+             {
+                 AnimatorStateInfo stateInfo = _playerAnimator.GetCurrentAnimatorStateInfo(i);
+                 _phantomAnimator.Play(stateInfo.fullPathHash, i, stateInfo.normalizedTime);
+             }
+
+             _phantomAnimator.transform.localPosition = new Vector3(0, -1, 0);
+         }
     }
 
     private void CalculatePhantomTransform(GameObject fromPortal, GameObject toPortal, Transform original, out Vector3 position, out Quaternion rotation)
@@ -342,6 +371,22 @@ public class PlayerTeleportStrategy : ITeleportStrategy
 
         _phantom = Object.Instantiate(_context.gameObject, spawnPos, spawnRot);
         _phantom.name = _context.gameObject.name + "_Phantom";
+
+        int clonedPlayerLayer = LayerMask.NameToLayer("ClonedPlayer");
+        if (clonedPlayerLayer != -1)
+        {
+            SetLayerRecursively(_phantom, clonedPlayerLayer);
+        }
+
+        PortalGunSway weapon = _phantom.GetComponentInChildren<PortalGunSway>();
+        if (weapon != null)
+        {
+            int clonedWeaponLayer = LayerMask.NameToLayer("ClonedWeapon");
+            if (clonedWeaponLayer != -1)
+            {
+                SetLayerRecursively(weapon.gameObject, clonedWeaponLayer);
+            }
+        }
 
         // Strip components
         // We destroy all MonoBehaviours to stop logic.
@@ -410,6 +455,15 @@ public class PlayerTeleportStrategy : ITeleportStrategy
     private static float NormalizeAngle(float angle)
     {
         return Mathf.DeltaAngle(0f, angle);
+    }
+
+    private void SetLayerRecursively(GameObject obj, int newLayer)
+    {
+        obj.layer = newLayer;
+        foreach (Transform child in obj.transform)
+        {
+            SetLayerRecursively(child.gameObject, newLayer);
+        }
     }
 
 }
