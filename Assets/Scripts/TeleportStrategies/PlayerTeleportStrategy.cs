@@ -80,7 +80,7 @@ public class PlayerTeleportStrategy : ITeleportStrategy
         _currentToPortal = toPortal;
         _isInPortalZone = true;
 
-        if (Time.time < _context.GetNextTeleportTime()) return;
+
 
         Vector3 localPosNow = fromPortal.transform.InverseTransformPoint(_context.transform.position);
         Vector3 localPosLast = fromPortal.transform.InverseTransformPoint(_lastPosition);
@@ -96,6 +96,10 @@ public class PlayerTeleportStrategy : ITeleportStrategy
         // Controllo aggiuntivo: verifica la direzione del movimento
         // La velocità del player dovrebbe avere una componente positiva verso il portale (Z locale negativo = attraversamento)
         Rigidbody rb = _context.GetComponent<Rigidbody>();
+
+        // If the velocity is 0 then you should not teleport
+        if (rb.linearVelocity.sqrMagnitude <= 0.001f) return;
+
         Vector3 localVelocity = fromPortal.transform.InverseTransformDirection(rb.linearVelocity);
         bool movingThroughPortal = localVelocity.z < -0.1f; // Si muove verso Z negativo (attraverso il portale)
         
@@ -109,7 +113,7 @@ public class PlayerTeleportStrategy : ITeleportStrategy
 
             Teleport(fromPortal, toPortal);
             
-            _context.SetCooldown();
+
             
             // Force immediate creation of the "reverse" phantom for visual continuity
             // Note: from the perspective of the teleported player (at toPortal), 
