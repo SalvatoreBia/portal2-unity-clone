@@ -943,16 +943,24 @@ PrefabInstance:
       value: 20
       objectReference: {fileID: 0}
     - target: {fileID: 2184621610123456104, guid: 89e45b4cc42b00eae9a508f5536bec03, type: 3}
+      propertyPath: m_LocalScale.y
+      value: 1.7877
+      objectReference: {fileID: 0}
+    - target: {fileID: 2184621610123456104, guid: 89e45b4cc42b00eae9a508f5536bec03, type: 3}
+      propertyPath: m_LocalScale.z
+      value: 1.4802
+      objectReference: {fileID: 0}
+    - target: {fileID: 2184621610123456104, guid: 89e45b4cc42b00eae9a508f5536bec03, type: 3}
       propertyPath: m_LocalPosition.x
-      value: -3
+      value: -5.7571
       objectReference: {fileID: 0}
     - target: {fileID: 2184621610123456104, guid: 89e45b4cc42b00eae9a508f5536bec03, type: 3}
       propertyPath: m_LocalPosition.y
-      value: 0
+      value: 0.00000059605
       objectReference: {fileID: 0}
     - target: {fileID: 2184621610123456104, guid: 89e45b4cc42b00eae9a508f5536bec03, type: 3}
       propertyPath: m_LocalPosition.z
-      value: -13
+      value: -19.243
       objectReference: {fileID: 0}
     - target: {fileID: 2184621610123456104, guid: 89e45b4cc42b00eae9a508f5536bec03, type: 3}
       propertyPath: m_LocalRotation.w
@@ -993,6 +1001,10 @@ PrefabInstance:
     - target: {fileID: 7037759745167537156, guid: 89e45b4cc42b00eae9a508f5536bec03, type: 3}
       propertyPath: m_Name
       value: Floor (1)
+      objectReference: {fileID: 0}
+    - target: {fileID: 7037759745167537156, guid: 89e45b4cc42b00eae9a508f5536bec03, type: 3}
+      propertyPath: m_TagString
+      value: PortableSurface
       objectReference: {fileID: 0}
     - target: {fileID: 7782231307863136562, guid: 89e45b4cc42b00eae9a508f5536bec03, type: 3}
       propertyPath: m_Mesh
@@ -1320,6 +1332,10 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 0}
     m_Modifications:
+    - target: {fileID: 306797105119841356, guid: 5d4bc1fd1d93593f3b1aae9bbec43c1d, type: 3}
+      propertyPath: 'm_Materials.Array.data[0]'
+      value: 
+      objectReference: {fileID: 2100000, guid: cd97d38a895ea5a429fd2bb15a6b0702, type: 2}
     - target: {fileID: 1598290698278193873, guid: 5d4bc1fd1d93593f3b1aae9bbec43c1d, type: 3}
       propertyPath: m_Mesh
       value: 
