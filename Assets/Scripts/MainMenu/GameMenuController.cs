@@ -6,6 +6,7 @@ public class GameMenuController : MonoBehaviour
     [SerializeField] private GameObject loadingPanel;
     [SerializeField] private GameObject pausePanel;
     [SerializeField] private GameObject uidPanel;
+    [SerializeField] private GameObject deathPanel;
 
     [Header("Pointers")]
     [SerializeField] private Sprite[] crosshairSprites;
@@ -23,6 +24,7 @@ public class GameMenuController : MonoBehaviour
         SetLoadingPanel(true);
         SetPausePanel(false);
         SetUIDPanel(false);
+        SetDeathPanel(false);
 
         if (loadingDuck != null)
         {
@@ -51,6 +53,7 @@ public class GameMenuController : MonoBehaviour
     }
 
     public bool IsLoading => loadingPanel != null && loadingPanel.activeSelf;
+    public bool IsDeathPanelActive => deathPanel != null && deathPanel.activeSelf;
 
     public void SetPausePanel(bool active)
     {
@@ -60,6 +63,11 @@ public class GameMenuController : MonoBehaviour
     public void SetUIDPanel(bool active)
     {
         if (uidPanel != null) uidPanel.SetActive(active);
+    }
+
+    public void SetDeathPanel(bool active)
+    {
+        if (deathPanel != null) deathPanel.SetActive(active);
     }
 
     public void SetCrosshairIcon(bool active)

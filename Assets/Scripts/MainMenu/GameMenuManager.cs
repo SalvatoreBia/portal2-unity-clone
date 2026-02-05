@@ -73,12 +73,9 @@ public class GameMenuManager : MonoBehaviour, IGameManager
 
     void Update()
     {
-        // Input per testare la pausa (Tasto Escape)
-        // Permetti la pausa SOLO se il loading panel non è attivo (gioco iniziato)
-        if (controller != null && controller.IsLoading) return;
-
         if (Input.GetKeyDown(KeyCode.Escape))
         {
+            if (controller != null && (controller.IsLoading || controller.IsDeathPanelActive)) return;
             if (isPaused) Unpause();
             else Pause();
         }
@@ -126,6 +123,30 @@ public class GameMenuManager : MonoBehaviour, IGameManager
         ToggleGameplayScripts(true);
     }
 
+    public void ShowGameOver()
+    {
+        if (controller != null)
+        {
+            controller.SetDeathPanel(true);
+            controller.SetUIDPanel(false);
+        }
+
+        // Blocca il tempo
+        Time.timeScale = 0f;
+
+        // Sblocca il cursore per poter cliccare i pulsanti del menu
+        Cursor.lockState = CursorLockMode.None;
+        Cursor.visible = true;
+
+        // Disabilita controlli e movimento camera per "bloccare" il gioco completamente
+        ToggleGameplayScripts(false);
+    }
+
+    public void RestartLevel()
+    {
+        SceneManager.LoadScene(SceneManager.GetActiveScene().name);
+    }
+
     private void ToggleGameplayScripts(bool enable)
     {
         // Gestione MouseLook (Camera Rotation)
@@ -143,13 +164,11 @@ public class GameMenuManager : MonoBehaviour, IGameManager
 
     public void QuitGame()
     {
-        Debug.Log("Quitting game...");
         Application.Quit();
     }
 
     public void LoadMainMenu()
     {
-        Debug.Log("Loading main menu...");
         SceneManager.LoadScene("MainMenu");
     }
 

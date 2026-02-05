@@ -61,4 +61,13 @@ public class PlayerManager : MonoBehaviour, IGameManager {
     public bool IsJumping => fpsInput != null ? fpsInput.IsJumping : false;
     public bool IsGrounded => fpsInput != null ? fpsInput.IsGrounded : false;
     public bool IsFalling => fpsInput != null ? fpsInput.IsFalling : false;
+
+    // ================= KILL LOGIC =================
+    public void Kill()
+    {
+        if (Managers.GameMenu != null)
+        {
+            Managers.GameMenu.ShowGameOver();
+        }
+    }
 }

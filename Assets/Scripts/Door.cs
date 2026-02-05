@@ -23,7 +23,6 @@ public class Door : MonoBehaviour
     {
         if (leftDoor && rightDoor)
         {
-            // Use Lerp for smooth movement
             Vector3 targetLeft = _isOpen ? _initialLeftPos - Vector3.right * openDistance : _initialLeftPos;
             Vector3 targetRight = _isOpen ? _initialRightPos + Vector3.right * openDistance : _initialRightPos;
 
@@ -38,13 +37,11 @@ public class Door : MonoBehaviour
         else Close();
     }
 
-    // Metodo per aprire la porta (imposta stato aperto)
     public void Open()
     {
         _isOpen = true;
     }
 
-    // Metodo per chiudere la porta (imposta stato chiuso)
     public void Close()
     {
         _isOpen = false;

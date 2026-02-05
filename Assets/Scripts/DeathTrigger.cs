@@ -8,8 +8,10 @@ public class DeathTrigger : MonoBehaviour
         GameObject obj = other.gameObject;
         if (obj.name.ToLower() == "player")
         {
-            FPSInput fpsInput = obj.GetComponent<FPSInput>();
-            fpsInput.Stop();
+            if (Managers.Player != null)
+            {
+                Managers.Player.Kill();
+            }
         }
     }
 }
