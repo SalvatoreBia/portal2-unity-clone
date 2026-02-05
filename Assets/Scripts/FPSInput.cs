@@ -80,6 +80,9 @@ public class FPSInput : MonoBehaviour
 
     private bool _hasJumped; // Tracks if a jump was initiated by input
 
+    // ---------- FaithPlate Launch State ----------
+    private bool _launchedByFaithPlate; // Blocca input WASD quando lanciato dalla FaithPlate
+
     void Start()
     {
         _rb = GetComponent<Rigidbody>();
@@ -441,6 +444,7 @@ public class FPSInput : MonoBehaviour
             // A valid ground was found
             _isGrounded = true;
             _hasJumped = false;
+            _launchedByFaithPlate = false; // Reset: atterrato
             return;
         }
         
@@ -449,6 +453,12 @@ public class FPSInput : MonoBehaviour
 
     void ApplyMovement()
     {
+        // Se lanciato dalla FaithPlate, ignora completamente l'input WASD
+        if (_launchedByFaithPlate)
+        {
+            return;
+        }
+
         Vector3 input = new Vector3(_inputX, 0f, _inputZ);
         input = Vector3.ClampMagnitude(input, 1f);
 
@@ -1032,6 +1042,34 @@ public class FPSInput : MonoBehaviour
     public bool IsJumping => _hasJumped;
     public bool IsGrounded => _isGrounded;
     public bool IsFalling => _rb.linearVelocity.y < 5f;
+
+    // ===================== FAITHPLATE LAUNCH CONTROL =====================
+    /// <summary>
+    /// Chiamato dalla FaithPlate per bloccare l'input WASD durante il volo.
+    /// L'input viene sbloccato automaticamente quando il player atterra o tocca un muro.
+    /// </summary>
+    public void SetLaunchedByFaithPlate(bool launched)
+    {
+        _launchedByFaithPlate = launched;
+    }
+
+    void OnCollisionEnter(Collision collision)
+    {
+        // Se lanciato dalla FaithPlate e tocchiamo qualcosa (muro), sblocca l'input
+        if (_launchedByFaithPlate)
+        {
+            // Controlla se la collisione è prevalentemente orizzontale (muro)
+            foreach (ContactPoint contact in collision.contacts)
+            {
+                // Se la normale è quasi orizzontale, è un muro
+                if (Mathf.Abs(contact.normal.y) < 0.5f)
+                {
+                    _launchedByFaithPlate = false;
+                    return;
+                }
+            }
+        }
+    }
 
     public bool IsOnEmancipationGrill()
     {

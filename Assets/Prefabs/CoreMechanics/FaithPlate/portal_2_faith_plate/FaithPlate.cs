@@ -5,7 +5,7 @@ public class FaithPlate : MonoBehaviour
 {
     [Header("Regola la Spinta")]
     public float forzaVersoAlto = 15f; // Valori più bassi perché usiamo VelocityChange
-    public float forzaInAvanti = 30f;  // Valori più bassi perché usiamo VelocityChange
+    public float forzaInAvanti = 20f;  // Valori più bassi perché usiamo VelocityChange
 
     [Header("Nome Animazione")]
     public string nomeAnimazione = "Launch"; 
@@ -15,7 +15,7 @@ public class FaithPlate : MonoBehaviour
 
     private void Start()
     {
-        _anim = GetComponent<Animator>();
+        _anim = GetComponentInChildren<Animator>(); 
     }
 
     private void OnTriggerEnter(Collider other)
@@ -32,19 +32,27 @@ public class FaithPlate : MonoBehaviour
                 // 1. Attiva il Cooldown (aspetta 0.5 secondi prima di poter rilanciare)
                 StartCoroutine(CooldownRoutine());
 
-                // 2. Calcola direzione
+                // 2. Blocca l'input WASD del player finché non atterra o tocca un muro
+                FPSInput fpsInput = other.GetComponent<FPSInput>();
+                if (fpsInput != null)
+                {
+                    fpsInput.SetLaunchedByFaithPlate(true);
+                }
+
+                // 3. Calcola direzione
+                forzaInAvanti = -forzaInAvanti; // Inverte la direzione per coerenza con il modello
                 Vector3 spintaFinale = (transform.up * forzaVersoAlto) + (transform.forward * forzaInAvanti);
 
-                // 3. IL TRUCCO: Azzera velocità E stacca il player da terra
+                // 4. IL TRUCCO: Azzera velocità E stacca il player da terra
                 rb.linearVelocity = Vector3.zero; 
                 
                 // Spostiamo il player 10cm in su per evitare l'attrito del pavimento
                 other.transform.position += Vector3.up * 0.1f;
 
-                // 4. Applica forza ignorando la massa (più consistente)
+                // 5. Applica forza ignorando la massa (più consistente)
                 rb.AddForce(spintaFinale, ForceMode.VelocityChange);
 
-                // 5. Animazione
+                // 6. Animazione
                 if (_anim != null)
                 {
                     _anim.Play(nomeAnimazione);
