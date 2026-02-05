@@ -9322,6 +9322,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::GameMenuManager
   controller: {fileID: 853286428}
+  loadingDuration: 0.8
 --- !u!43 &1048972709
 Mesh:
   m_ObjectHideFlags: 0
