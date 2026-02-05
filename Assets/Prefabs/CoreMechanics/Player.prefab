@@ -1281,7 +1281,7 @@ GameObject:
   - component: {fileID: 4396557756974845079}
   m_Layer: 6
   m_Name: Player
-  m_TagString: Untagged
+  m_TagString: Player
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
@@ -1431,6 +1431,9 @@ MonoBehaviour:
   draggableMask:
     serializedVersion: 2
     m_Bits: 128
+  portalMask:
+    serializedVersion: 2
+    m_Bits: 4294967295
   minAreaCollider: {fileID: 8063362166969803438}
   repulsionForce: 50
   stepOffset: 0.3
