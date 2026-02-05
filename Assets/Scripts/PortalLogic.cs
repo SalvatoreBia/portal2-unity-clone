@@ -22,7 +22,9 @@ public class PortalLogic : MonoBehaviour
 
     public int recursionLimit = 5;
     public float nearClipLimit = 0.2f;
-    private Renderer screenRenderer; 
+    private Renderer screenRenderer;
+
+    private BoxCollider _disableWallCollisionTrigger;
 
     public void ResetSurfaceMaterial()
     {
@@ -108,6 +110,7 @@ public class PortalLogic : MonoBehaviour
             _otherPortalMaterial.SetInt("displayMask", 1);
         }
 
+        TryGetComponent(out _disableWallCollisionTrigger);
     }
 
     // --- Portal Clipping Globals ---
@@ -407,11 +410,37 @@ public class PortalLogic : MonoBehaviour
         screenRenderer.shadowCastingMode = initialShadowMode;
     }
 
-    // Removed Update()
+    private bool ShouldIgnoreWallCollision(Collider col)
+    {
+        if (col.gameObject.GetComponent<TeleportableObject>() == null)
+        {
+            return false;
+        }
+
+        Bounds triggerBounds = _disableWallCollisionTrigger.bounds;
+        Bounds objBounds = col.bounds;
+        
+        Vector3 intersectionMin  = Vector3.Max(triggerBounds.min, objBounds.min);
+        Vector3 intersectionMax  = Vector3.Min(triggerBounds.max, objBounds.max);
+        Vector3 intersectionSize = intersectionMax - intersectionMin;
+
+        if (intersectionSize.x >= 0 && intersectionSize.y >= 0 && intersectionSize.z >= 0)
+        {
+            float intersectionVolume = intersectionSize.x * intersectionSize.y * intersectionSize.z;
+            float objVolume = objBounds.size.x * objBounds.size.y * objBounds.size.z;
+            if (intersectionVolume >= (objVolume * 0.5f))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     void OnTriggerEnter(Collider other)
     {
         if (!_isActive) return;
-        IgnoreWallCollision(other, true); // TODO: why this here
+        // IgnoreWallCollision(other, true);
         if (other.gameObject.name.ToLower() == "player")
         {
             BackPhantom.Init();
@@ -421,7 +450,7 @@ public class PortalLogic : MonoBehaviour
     void OnTriggerStay(Collider other)
     {
         if (!_isActive) return;
-        IgnoreWallCollision(other, true);
+        IgnoreWallCollision(other, ShouldIgnoreWallCollision(other));
         if (other.gameObject.name.ToLower() == "player")
         {
             BackPhantom.Sync(gameObject, GetOtherPortal());
@@ -431,7 +460,7 @@ public class PortalLogic : MonoBehaviour
     void OnTriggerExit(Collider other)
     {
         if (!_isActive) return;
-        IgnoreWallCollision(other, false);
+        // IgnoreWallCollision(other, false);
         if (other.gameObject.name.ToLower() == "player")
         {
             BackPhantom.Destroy();
