@@ -9616,6 +9616,10 @@ PrefabInstance:
       propertyPath: m_Name
       value: Player
       objectReference: {fileID: 0}
+    - target: {fileID: 1853179589833906305, guid: 756cc81ec0bef684696cc6b9026aaec2, type: 3}
+      propertyPath: near clip plane
+      value: 0.1
+      objectReference: {fileID: 0}
     - target: {fileID: 8273283262846255199, guid: 756cc81ec0bef684696cc6b9026aaec2, type: 3}
       propertyPath: m_LocalPosition.x
       value: 2
