@@ -1030,18 +1030,8 @@ public class FPSInput : MonoBehaviour
     }
 
     // ===================== ANIMATION PROPERTIES =====================
-    public float HorizontalSpeed
-    {
-        get
-        {
-            if (_rb == null) return 0f;
-            return new Vector3(_rb.linearVelocity.x, 0, _rb.linearVelocity.z).magnitude;
-        }
-    }
-
     public bool IsJumping => _hasJumped;
     public bool IsGrounded => _isGrounded;
-    public bool IsFalling => _rb.linearVelocity.y < 5f;
 
     // ===================== FAITHPLATE LAUNCH CONTROL =====================
     /// <summary>

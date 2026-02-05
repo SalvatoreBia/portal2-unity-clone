@@ -1,5 +1,5 @@
 fileFormatVersion: 2
-guid: 137e77ba46ae34946b34322a68b8ab5c
+guid: d002a65dc51c3d844af1b2275b42c9d4
 ModelImporter:
   serializedVersion: 24200
   internalIDToNameTable: []
@@ -19,7 +19,7 @@ ModelImporter:
     animationImportErrors: 
     animationImportWarnings: "\nClip 'mixamo.com' has import animation warnings that
       might lower retargeting quality:\nNote: Activate translation DOF on avatar
-      to improve retargeting quality.\n\t'l.shoulder_Armature' is inbetween humanoid
+      to improve retargeting quality.\n\t'r.shoulder_Armature' is inbetween humanoid
       transforms and has rotation animation that will be discarded.\n"
     animationRetargetingWarnings: 
     animationDoRetargetingWarnings: 0
@@ -34,11 +34,11 @@ ModelImporter:
     extraUserProperties: []
     clipAnimations:
     - serializedVersion: 16
-      name: idle
+      name: Jump Loop
       takeName: mixamo.com
       internalID: -203655887218126122
       firstFrame: 0
-      lastFrame: 257
+      lastFrame: 30
       wrapMode: 0
       orientationOffsetY: 0
       level: 0

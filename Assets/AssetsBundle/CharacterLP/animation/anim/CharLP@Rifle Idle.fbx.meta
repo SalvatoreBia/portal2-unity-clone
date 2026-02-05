@@ -1,5 +1,5 @@
 fileFormatVersion: 2
-guid: fcc86747fb8c91b44b3127555451df10
+guid: 707bd30421cd23f47a59bc50e8d849b5
 ModelImporter:
   serializedVersion: 24200
   internalIDToNameTable: []
@@ -19,14 +19,13 @@ ModelImporter:
     animationImportErrors: 
     animationImportWarnings: "\nClip 'mixamo.com' has import animation warnings that
       might lower retargeting quality:\nNote: Activate translation DOF on avatar
-      to improve retargeting quality.\n\t'r.shoulder_Armature' is inbetween humanoid
-      transforms and has rotation animation that will be discarded.\n\t'l.shoulder_Armature'
-      is inbetween humanoid transforms and has rotation animation that will be discarded.\n"
+      to improve retargeting quality.\n\t'l.shoulder_Armature' is inbetween humanoid
+      transforms and has rotation animation that will be discarded.\n"
     animationRetargetingWarnings: 
     animationDoRetargetingWarnings: 0
     importAnimatedCustomProperties: 0
     importConstraints: 0
-    animationCompression: 1
+    animationCompression: 3
     animationRotationError: 0.5
     animationPositionError: 0.5
     animationScaleError: 0.5
@@ -35,11 +34,11 @@ ModelImporter:
     extraUserProperties: []
     clipAnimations:
     - serializedVersion: 16
-      name: run
+      name: Rifle Idle
       takeName: mixamo.com
       internalID: -203655887218126122
       firstFrame: 0
-      lastFrame: 20
+      lastFrame: 257
       wrapMode: 0
       orientationOffsetY: 0
       level: 0
