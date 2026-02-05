@@ -366,20 +366,19 @@ public class PropTeleportStrategy : ITeleportStrategy
             return; 
         }
 
-        // --- 2. Authority Check ---
-        // Who caused the error? Who moved more since last frame?
-        
-        Vector3 currentOrigPos = _context.transform.position;
-        Vector3 currentClonePos = _context.Clone.transform.position;
+        // --- 2. Authority Check via Collision Detection ---
+        // Clone is master if it was pushed this frame (detected by CloneCollisionRelay)
+        CloneCollisionRelay relay = _context.Clone.GetComponent<CloneCollisionRelay>();
+        bool cloneIsMaster = relay != null && relay.WasPushedThisFrame;
 
-        float origMoveDelta = Vector3.Distance(currentOrigPos, _lastOrigPos);
-        float cloneMoveDelta = Vector3.Distance(currentClonePos, _lastClonePos);
-
-        // Simple strict authority: Clone only takes over if it moved significantly more than original.
-        // This implies the Clone was pushed or interacted with.
-        // Otherwise, Original is default master.
-        const float AUTHORITY_BIAS = 0.01f; // Bias towards Original
-        bool cloneIsMaster = (cloneMoveDelta > origMoveDelta + AUTHORITY_BIAS);
+        // Fallback: Velocity-based authority (clone accelerating independently)
+        if (!cloneIsMaster)
+        {
+            Vector3 expectedCloneVel = deltaOrigToClone * origRb.linearVelocity;
+            float velocityError = (cloneRb.linearVelocity - expectedCloneVel).magnitude;
+            // Clone is master if its velocity diverges significantly from expected
+            cloneIsMaster = velocityError > 0.5f && cloneRb.linearVelocity.magnitude > origRb.linearVelocity.magnitude + 0.1f;
+        }
 
         if (cloneIsMaster)
         {
@@ -426,10 +425,10 @@ public class PropTeleportStrategy : ITeleportStrategy
         // Calculate Slave Target Rotation
         Quaternion targetSlaveRot = rotationDelta * masterT.rotation;
 
-        // Apply HARD Sync - Instant Snap
-        // using MovePosition ensures physics collisions still work (vs transform.position)
-        slaveRb.MovePosition(targetSlavePos);
-        slaveRb.MoveRotation(targetSlaveRot);
+        // Apply HARD Sync - Immediate position snap for responsiveness
+        // Use transform directly instead of MovePosition to eliminate interpolation delay
+        slaveT.position = targetSlavePos;
+        slaveT.rotation = targetSlaveRot;
 
         // Overwrite Velocity - No Blending
         // Slave must strictly match Master's velocity state
@@ -459,6 +458,12 @@ public class PropTeleportStrategy : ITeleportStrategy
         CalculateCloneTransform(fromPortal, toPortal, _context.transform, out Vector3 spawnPos, out Quaternion spawnRot);
         
         _context.Clone = Object.Instantiate(_context.gameObject, spawnPos, spawnRot);
+        
+        // Add collision relay for authority detection
+        if (_context.Clone.GetComponent<CloneCollisionRelay>() == null)
+        {
+            _context.Clone.AddComponent<CloneCollisionRelay>();
+        }
         
         // Ensure original name doesn't have trailing underscore
         if (_context.gameObject.name.EndsWith("_"))
