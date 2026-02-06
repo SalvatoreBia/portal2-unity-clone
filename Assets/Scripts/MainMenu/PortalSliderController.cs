@@ -29,6 +29,7 @@ public class PortalSliderController : MonoBehaviour, IPointerEnterHandler, IPoin
     public void OnPointerEnter(PointerEventData eventData)
     {
         UpdateColor(handleHover);
+        PortalButtonController.TriggerHoverSound();
     }
 
     public void OnPointerExit(PointerEventData eventData)
@@ -48,6 +49,8 @@ public class PortalSliderController : MonoBehaviour, IPointerEnterHandler, IPoin
             UpdateColor(handleHover);
         else
             UpdateColor(handleIdle);
+
+        PortalButtonController.TriggerClickSound();
     }
 
     private void UpdateColor(Color col)
