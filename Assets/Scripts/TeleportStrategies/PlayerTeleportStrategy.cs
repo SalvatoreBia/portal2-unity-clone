@@ -11,12 +11,20 @@ public class PlayerTeleportStrategy : ITeleportStrategy
     private Vector3 _oldLinearVelocity;
     private Vector3 _oldAngularVelocity;
 
+    // Fix: Infinite loop detection
+    private float _lastTeleportTime = -100f;
+    private int _rapidTeleportCount = 0;
+
     private GameObject _phantom;
     
     // Portal tracking for LateUpdate sync
     private GameObject _currentFromPortal;
     private GameObject _currentToPortal;
     private bool _isInPortalZone;
+    
+    // Fix: Cooldown to prevent teleport loops
+    private float _teleportCooldownTime = 0f;
+    private const float TELEPORT_COOLDOWN = 0.15f; 
 
     private Animator _phantomAnimator;
     private Animator _playerAnimator;
@@ -34,13 +42,31 @@ public class PlayerTeleportStrategy : ITeleportStrategy
 
     public void LateUpdate()
     {
-        _lastPosition = _context.transform.position;
-        
         // Sync Phantom visual position every frame if we are in the portal zone
         if (_isInPortalZone && _phantom != null && _currentFromPortal != null && _currentToPortal != null)
         {
             UpdatePhantom(_currentFromPortal, _currentToPortal);
+            
+            // Fix: Visual Flash Prevention
+            // Check if we are behind the portal before rendering to avoid seeing the wall
+            // Cooldown check removed to prevent visual lag (seeing behind wall). 
+            // Loop prevention is now handled by the "Nudge" strategy in Teleport().
+            // if (Time.time >= _teleportCooldownTime)
+            {
+                 Vector3 localPos = _currentFromPortal.transform.InverseTransformPoint(_context.transform.position);
+                 if (localPos.z < -0.01f) // Slightly behind
+                 {
+                     Rigidbody rb = _context.GetComponent<Rigidbody>();
+                     _oldLinearVelocity = rb.linearVelocity;
+                     _oldAngularVelocity = rb.angularVelocity;
+                     
+                     PerformTeleport(_currentFromPortal, _currentToPortal);
+                 }
+            }
         }
+        
+        // Updated at the end of the frame for accurate delta calculation
+        _lastPosition = _context.transform.position;
     }
 
     public void OnPortalEnter(GameObject fromPortal, GameObject toPortal)
@@ -73,6 +99,9 @@ public class PlayerTeleportStrategy : ITeleportStrategy
     public void OnPortalStay(GameObject fromPortal, GameObject toPortal)
     {
         if (toPortal == null) return;
+        
+        // Fix: Check cooldown
+        // if (Time.time < _teleportCooldownTime) return;
 
         UpdatePhantom(fromPortal, toPortal);
         
@@ -80,45 +109,31 @@ public class PlayerTeleportStrategy : ITeleportStrategy
         _currentToPortal = toPortal;
         _isInPortalZone = true;
 
-
-
         Vector3 localPosNow = fromPortal.transform.InverseTransformPoint(_context.transform.position);
         Vector3 localPosLast = fromPortal.transform.InverseTransformPoint(_lastPosition);
 
         float currentPlayerDot = localPosNow.z;
         float lastPlayerDot = localPosLast.z;
         
-        // Teleport when crossing the portal plane (Z=0)
-        // Verifica che stiamo effettivamente attraversando il piano del portale
-        // e che ci stiamo muovendo nella direzione corretta (verso il portale, non allontanandoci)
+        // Teleport when crossing the portal plane (Z=0) from positive to negative
         bool crossedPlane = (currentPlayerDot < 0.0f && lastPlayerDot >= 0.0f);
         
-        // Controllo aggiuntivo: verifica la direzione del movimento
-        // La velocità del player dovrebbe avere una componente positiva verso il portale (Z locale negativo = attraversamento)
-        Rigidbody rb = _context.GetComponent<Rigidbody>();
-
-        // If the velocity is 0 then you should not teleport
-        if (rb.linearVelocity.sqrMagnitude <= 0.001f) return;
-
-        Vector3 localVelocity = fromPortal.transform.InverseTransformDirection(rb.linearVelocity);
-        bool movingThroughPortal = localVelocity.z < -0.1f; // Si muove verso Z negativo (attraverso il portale)
+        // Fix: Use POSITION DELTA for movement direction check instead of rigidbody velocity.
+        // This solves the "Rapid A/D" issue where physics velocity might be reversed.
+        Vector3 positionDelta = _context.transform.position - _lastPosition;
+        Vector3 localDelta = fromPortal.transform.InverseTransformDirection(positionDelta);
+        bool movingThroughPortal = localDelta.z < -0.001f;
         
         // Permetti teleport anche se la velocità è bassa ma abbiamo chiaramente attraversato
         bool clearCrossing = (currentPlayerDot < -0.05f && lastPlayerDot >= 0.0f);
         
         if (crossedPlane && (movingThroughPortal || clearCrossing))
         {
+            Rigidbody rb = _context.GetComponent<Rigidbody>();
             _oldLinearVelocity = rb.linearVelocity;
             _oldAngularVelocity = rb.angularVelocity;
 
-            Teleport(fromPortal, toPortal);
-            
-
-            
-            // Force immediate creation of the "reverse" phantom for visual continuity
-            // Note: from the perspective of the teleported player (at toPortal), 
-            // the entrance is toPortal and exit is fromPortal (backwards)
-            OnPortalEnter(toPortal, fromPortal);
+            PerformTeleport(fromPortal, toPortal);
         }
     }
 
@@ -126,9 +141,20 @@ public class PlayerTeleportStrategy : ITeleportStrategy
     {
         return _isInPortalZone;
     }
+    
+    private void PerformTeleport(GameObject fromPortal, GameObject toPortal)
+    {
+        Teleport(fromPortal, toPortal);
+        
+        // Fix: Set cooldown and update state immediately
+        _teleportCooldownTime = Time.time + TELEPORT_COOLDOWN;
+        _lastPosition = _context.transform.position;
+        OnPortalEnter(toPortal, fromPortal);
+    }
 
     private void Teleport(GameObject fromPortal, GameObject toPortal)
     {
+        Debug.Log("[PlayerTeleportStrategy] Teleporting player from " + fromPortal.name + " to " + toPortal.name);
         if (_phantom != null)
         {
             _phantom.SetActive(false);
@@ -190,7 +216,29 @@ public class PlayerTeleportStrategy : ITeleportStrategy
 
         Vector3 targetPosition = fromPortal.transform.InverseTransformPoint(_context.transform.position);
 
-        const float exitOffset = 0.05f;
+        const float defaultExitOffset = 0.05f;
+        float exitOffset = defaultExitOffset;
+
+        // Fix: Infinite loop detection
+        // Used a counter to avoid false positives (e.g. just standing in the portal).
+        // Only trigger "nudge" if we teleport rapidly multiple times in a row.
+        float timeDelta = Time.time - _lastTeleportTime;
+        if (timeDelta < 0.05f)
+        {
+            _rapidTeleportCount++;
+        }
+        else
+        {
+            _rapidTeleportCount = 0;
+        }
+
+        if (_rapidTeleportCount > 2)
+        {
+             exitOffset = 0.1f; // Reduced from 0.2f (less aggressive)
+             Debug.LogWarning("[PlayerTeleportStrategy] Infinite loop detected! Nudging player out.");
+        }
+        _lastTeleportTime = Time.time;
+
         targetPosition = new Vector3(
             -targetPosition.x,
             targetPosition.y,

@@ -57,8 +57,84 @@ public class PlayerManager : MonoBehaviour, IGameManager {
     }
 
     // ================= ANIMATION STATE PROXY =================
-    public float MoveSpeed => fpsInput != null ? fpsInput.HorizontalSpeed : 0f;
-    public bool IsJumping => fpsInput != null ? fpsInput.IsJumping : false;
-    public bool IsGrounded => fpsInput != null ? fpsInput.IsGrounded : false;
-    public bool IsFalling => fpsInput != null ? fpsInput.IsFalling : false;
+    // ================= ANIMATION STATE LOGIC =================
+    private float _jumpAnimTimer;
+    private bool _wasJumping;
+
+    void Update()
+    {
+        if (fpsInput != null)
+        {
+            // Detect Rising Edge of Jump (False -> True)
+            bool isJumping = fpsInput.IsJumping;
+            if (isJumping && !_wasJumping)
+            {
+                // Start pulse
+                _jumpAnimTimer = 0.1f;
+            }
+            _wasJumping = isJumping;
+        }
+
+        // Countdown led by time
+        if (_jumpAnimTimer > 0)
+        {
+            _jumpAnimTimer -= Time.deltaTime;
+        }
+    }
+
+    public float AnimationSpeed
+    {
+        get
+        {
+            if (fpsInput == null) return 0f;
+            // Use rigidbody velocity directly for horizontal speed
+            Vector3 vel = fpsInput.GetComponent<Rigidbody>().linearVelocity;
+            return new Vector3(vel.x, 0, vel.z).magnitude;
+        }
+    }
+
+    public bool AnimationIsJumping => _jumpAnimTimer > 0;
+    
+    // "Falling" per l'animator: true se sotto i piedi c'è aria per 2 metri
+    public bool AnimationIsFalling
+    {
+        get
+        {
+            if (_player == null) return false;
+            // Raycast verso il basso di 2 metri
+            // Se NON colpiamo nulla, siamo in "falling" (aria sotto)
+            return !Physics.Raycast(_player.transform.position, Vector3.down, 2.0f);
+        }
+    }
+
+    // "WalkForward": true se ci muoviamo nei 180 gradi frontali
+    public bool AnimationWalkForward
+    {
+        get
+        {
+            if (fpsInput == null || _player == null) return false;
+            
+            Vector3 vel = fpsInput.GetComponent<Rigidbody>().linearVelocity;
+            Vector3 horizontalVel = new Vector3(vel.x, 0, vel.z);
+
+            // Se siamo fermi, non stiamo camminando "avanti" (o comunque default idle)
+            if (horizontalVel.sqrMagnitude < 0.01f) return false;
+
+            // Dot product tra direzione movimento e forward del player
+            // Dot > 0 significa che l'angolo è < 90 gradi (quindi nei 180 frontali)
+            // Aggiungiamo una piccola tolleranza (-0.1f) se necessario, o usiamo 0 puro.
+            // Richiesta: "nei 180 gradi davanti a lui" -> Dot >= 0
+            float dot = Vector3.Dot(horizontalVel.normalized, _player.transform.forward);
+            return dot >= -0.01f; // Lievissima tolleranza per imprecisioni
+        }
+    }
+
+    // ================= KILL LOGIC =================
+    public void Kill()
+    {
+        if (Managers.GameMenu != null)
+        {
+            Managers.GameMenu.ShowGameOver();
+        }
+    }
 }

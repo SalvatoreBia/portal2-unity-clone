@@ -4,11 +4,6 @@ using UnityEngine.SceneManagement;
 public class GameMenuManager : MonoBehaviour, IGameManager
 {
     [SerializeField] private GameMenuController controller;
-    [SerializeField] private float loadingDuration = 0.8f;
-
-    private bool isPaused = false;
-    private bool isOrangePortalPlaced = false;
-    private bool isBluePortalPlaced = false;
 
     void Awake()
     {
@@ -32,177 +27,29 @@ public class GameMenuManager : MonoBehaviour, IGameManager
         {
             Debug.LogError("GameMenuController not found in the scene!");
         }
-        
-        // ASSICURA CHE IL TEMPO SCORRA (Reset TimeScale)
-        Time.timeScale = 1f;
-
-        // Assicurati che il gioco parta in stato di "Loading"
-        if (controller != null)
+        else
         {
-            controller.StartLoading(loadingDuration, SceneManager.GetActiveScene().name);
+            controller.StartupSequence();
         }
-
-        ToggleGameplayScripts(false);
-        
-        Cursor.lockState = CursorLockMode.Locked;
-        Cursor.visible = false;
 
         status = ManagerStatus.Started;
     }
 
-    public void StartGame()
-    {
-        if (controller != null)
-        {
-            controller.SetLoadingPanel(false);
-            controller.SetUIDPanel(true);
-        }
+    public void StartGame() => controller?.StartGame();
 
-        // Abilita controlli
-        ToggleGameplayScripts(true);
+    public void Pause() => controller?.Pause();
 
-        // Assicura che il cursore sia bloccato per il gameplay
-        Cursor.lockState = CursorLockMode.Locked;
-        Cursor.visible = false;
+    public void Unpause() => controller?.Unpause();
 
-        loadGUI();
-        
-        // Sicurezza aggiuntiva
-        Time.timeScale = 1f;
-    }
+    public void ShowGameOver() => controller?.ShowGameOver();
 
-    void Update()
-    {
-        // Input per testare la pausa (Tasto Escape)
-        // Permetti la pausa SOLO se il loading panel non è attivo (gioco iniziato)
-        if (controller != null && controller.IsLoading) return;
+    public void PlaceOrangePortal() => controller?.PlaceOrangePortal();
 
-        if (Input.GetKeyDown(KeyCode.Escape))
-        {
-            if (isPaused) Unpause();
-            else Pause();
-        }
-    }
+    public void PlaceBluePortal() => controller?.PlaceBluePortal();
 
-    public void Pause()
-    {
-        isPaused = true;
-        
-        if (controller != null)
-        {
-            controller.SetPausePanel(true);
-            controller.SetUIDPanel(false);
-        }
+    public void UnplaceOrangePortal() => controller?.UnplaceOrangePortal();
 
-        // Blocca il tempo
-        Time.timeScale = 0f;
+    public void UnplaceBluePortal() => controller?.UnplaceBluePortal();
 
-        // Sblocca il cursore per poter cliccare i pulsanti del menu
-        Cursor.lockState = CursorLockMode.None;
-        Cursor.visible = true;
-
-        // Disabilita controlli e movimento camera per "bloccare" il gioco completamente
-        ToggleGameplayScripts(false);
-    }
-
-    public void Unpause()
-    {
-        isPaused = false;
-
-        if (controller != null)
-        {
-            controller.SetPausePanel(false);
-            controller.SetUIDPanel(true);
-        }
-
-        // Ripristina il tempo
-        Time.timeScale = 1f;
-
-        // Blocca il cursore e lo nasconde (ritorno al gameplay)
-        Cursor.lockState = CursorLockMode.Locked;
-        Cursor.visible = false;
-
-        // Riabilita controlli
-        ToggleGameplayScripts(true);
-    }
-
-    private void ToggleGameplayScripts(bool enable)
-    {
-        // Gestione MouseLook (Camera Rotation)
-        MouseLook[] mouseLooks = FindObjectsByType<MouseLook>(FindObjectsInactive.Include, FindObjectsSortMode.None);
-        foreach (var ml in mouseLooks) ml.enabled = enable;
-
-        // Gestione movimento/input giocatore
-        FPSInput[] inputs = FindObjectsByType<FPSInput>(FindObjectsInactive.Include, FindObjectsSortMode.None);
-        foreach (var inp in inputs) inp.enabled = enable;
-
-        // Gestione sparo portali
-        PortalShooting[] shooters = FindObjectsByType<PortalShooting>(FindObjectsInactive.Include, FindObjectsSortMode.None);
-        foreach (var ps in shooters) ps.enabled = enable;
-    }
-
-    public void QuitGame()
-    {
-        Debug.Log("Quitting game...");
-        Application.Quit();
-    }
-
-    public void LoadMainMenu()
-    {
-        Debug.Log("Loading main menu...");
-        SceneManager.LoadScene("MainMenu");
-    }
-
-    public void loadGUI()
-    {
-        if (controller != null)
-        {
-            controller.SetUIDPanel(true);
-        }
-
-        Cursor.lockState = CursorLockMode.Locked;
-        Cursor.visible = false;
-
-        ReloadPortalPointer();
-    }
-
-    public void PlaceOrangePortal()
-    {
-        isOrangePortalPlaced = true;
-        ReloadPortalPointer();
-    }
-
-    public void PlaceBluePortal()
-    {
-        isBluePortalPlaced = true;
-        ReloadPortalPointer();
-    }
-
-    public void UnplaceOrangePortal()
-    {
-        isOrangePortalPlaced = false;
-        ReloadPortalPointer();
-    }
-
-    public void UnplaceBluePortal()
-    {
-        isBluePortalPlaced = false;
-        ReloadPortalPointer();
-    }
-
-    private void ReloadPortalPointer()
-    {
-        if (controller != null)
-        {
-            controller.UpdatePortalIcons(isBluePortalPlaced, isOrangePortalPlaced);
-        }
-    }
-
-    public void SetCrosshairState(bool canPlace)
-    {
-        if (controller != null)
-        {
-            controller.SetCrosshairIcon(canPlace);
-        }
-    }
+    public void SetCrosshairState(bool canPlace) => controller?.SetCrosshairIcon(canPlace);
 }

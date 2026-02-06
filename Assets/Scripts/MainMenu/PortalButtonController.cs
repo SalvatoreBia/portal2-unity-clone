@@ -24,6 +24,13 @@ public class PortalButtonController : MonoBehaviour, IPointerEnterHandler, IPoin
     [Header("Settings")]
     [Range(0.7f, 1.0f)] public float pressMultiplier = 0.92f;
 
+    // Static Events for Centralized Audio
+    public static event System.Action OnHoverSound;
+    public static event System.Action OnClickSound;
+
+    public static void TriggerHoverSound() => OnHoverSound?.Invoke();
+    public static void TriggerClickSound() => OnClickSound?.Invoke();
+
     void Awake()
     {
         _buttonText = GetComponentInChildren<TMP_Text>();
@@ -44,6 +51,7 @@ public class PortalButtonController : MonoBehaviour, IPointerEnterHandler, IPoin
     public void OnPointerEnter(PointerEventData eventData)
     {
         ApplyState(bgHover, textHover);
+        OnHoverSound?.Invoke();
     }
 
     public void OnPointerExit(PointerEventData eventData)
@@ -57,6 +65,7 @@ public class PortalButtonController : MonoBehaviour, IPointerEnterHandler, IPoin
         // PRESS: Sfondo diventa chiaro (200,200,200) e testo diventa Arancione
         ApplyState(bgPressed, textPressed);
         transform.localScale = _baseScale * pressMultiplier;
+        OnClickSound?.Invoke();
     }
 
     public void OnPointerUp(PointerEventData eventData)

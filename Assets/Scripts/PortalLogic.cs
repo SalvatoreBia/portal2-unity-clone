@@ -64,6 +64,18 @@ public class PortalLogic : MonoBehaviour
         renderer.material = m;
     }
 
+    public void SetFrameActive(bool active)
+    {
+        if (_frame != null)
+        {
+            // Disable ALL renderers in the frame hierarchy (the frame is a nested prefab with children)
+            foreach (var r in _frame.GetComponentsInChildren<Renderer>(true))
+            {
+                r.enabled = active;
+            }
+        }
+    }
+
     public Material GetSurfaceMaterial()
     {
         if (_surface == null)
@@ -238,39 +250,42 @@ public class PortalLogic : MonoBehaviour
             PortalLogic p = _activePortals[i];
             if (p == null || p._surface == null) continue;
             
-            Transform t = p._surface.transform;
+            Transform surfaceT = p._surface.transform;
             
             // Position
-            _portalPositions[i] = t.position;
+            _portalPositions[i] = surfaceT.position;
             
-            // Orientation (Right / Up)
-            _portalRight[i] = t.right;
-            _portalUp[i] = t.up;
+            // Orientation - use SURFACE's axes
+            // This ensures the clipping box rotates exactly with the visual surface
+            _portalRight[i] = surfaceT.right;
+            _portalUp[i] = surfaceT.up;
             
             // Size (Radii) for CLIPPING HOLE
+            // Use HARDCODED dimensions based on the Prefab/Colider size (1.57 x 2.75)
+            // Use a conservative scale (0.85) to ensure the hole is strictly INSIDE the frame border
+            // This avoids any issues with scale calculations or incorrect AABB sizing
             
-            float radX = 1.0f;
-            float radY = 1.0f;
+            const float PREFAB_WIDTH = 1.57f;
+            const float PREFAB_HEIGHT = 2.75f;
+            const float SAFE_CLIP_SCALE = 0.85f;
             
-            if (p._initializedState)
+            float radX = (PREFAB_WIDTH * 0.5f) * SAFE_CLIP_SCALE;
+            float radY = (PREFAB_HEIGHT * 0.5f) * SAFE_CLIP_SCALE;
+            
+            // If the portal is physically scaled in the world, apply that scale
+            // Use parent lossyScale as approximation (or just 1.0 if not scaled)
+            Transform parent = p.transform; // Portal Root
+            if (parent != null)
             {
-                // Calculate "Original Global Scale" approximation
-                // Global = ParentGlobal * Local
-                Vector3 parentScale = t.parent != null ? t.parent.lossyScale : Vector3.one;
-                
-                radX = (parentScale.x * p._originalScale.x) * 0.5f;
-                radY = (parentScale.y * p._originalScale.y) * 0.5f;
-            }
-            else
-            {
-                // Fallback if not initialized (shouldn't happen in game loop)
-                radX = t.lossyScale.x * 0.5f;
-                radY = t.lossyScale.y * 0.5f;
+                // Project parent scale onto surface axes to handle non-uniform scaling roughly
+                // But for standard portals, just assume uniform scaling of root
+                 radX *= parent.lossyScale.x;
+                 radY *= parent.lossyScale.y;
             }
 
             // Box Clipping Adjustment
-            // Use 1.0f to match the frame exactly. 
-            float clipperScale = 1.0f;
+            // Already applied via SAFE_CLIP_SCALE
+            float clipperScale = 1.0f; 
             
             _portalSizes[i] = new Vector4(radX * clipperScale, radY * clipperScale, 1.0f, 0.0f);
         }
@@ -388,23 +403,34 @@ public class PortalLogic : MonoBehaviour
         
         if (_otherPortalMaterial != null) _otherPortalMaterial.SetInt("displayMask", 0);
 
-        for (int i = startIndex; i < recursionLimit; i++)
+        // Hide the OTHER portal's frame so we don't see the back of it blocking the view
+        PortalLogic otherLogic = _otherPortal.GetComponent<PortalLogic>();
+        if (otherLogic != null) otherLogic.SetFrameActive(false);
+
+        try
         {
-            // Check for safe position
-            if (float.IsNaN(renderPositions[i].x) || float.IsInfinity(renderPositions[i].x))
+            for (int i = startIndex; i < recursionLimit; i++)
             {
-               continue;
+                // Check for safe position
+                if (float.IsNaN(renderPositions[i].x) || float.IsInfinity(renderPositions[i].x))
+                {
+                   continue;
+                }
+    
+                _camera.transform.SetPositionAndRotation(renderPositions[i], renderRotations[i]);
+                
+                if (_otherPortalMaterial != null && i == startIndex)
+                {
+                    _otherPortalMaterial.SetInt("displayMask", 1);
+                }
+    
+                SetupObliqueClipPlane(_camera, baseProjection);
+                _camera.Render();
             }
-
-            _camera.transform.SetPositionAndRotation(renderPositions[i], renderRotations[i]);
-            
-            if (_otherPortalMaterial != null && i == startIndex)
-            {
-                _otherPortalMaterial.SetInt("displayMask", 1);
-            }
-
-            SetupObliqueClipPlane(_camera, baseProjection);
-            _camera.Render();
+        }
+        finally
+        {
+            if (otherLogic != null) otherLogic.SetFrameActive(true);
         }
 
         // Restore
@@ -547,7 +573,10 @@ public class PortalLogic : MonoBehaviour
 
     static Vector4 CameraSpacePlane(Camera cam, Vector3 pos, Vector3 normal, float sideSign)
     {
-        Vector3 offsetPos = pos + normal * 0.0f; // Reduced from 0.01f to prevent slicing artifacts
+        // Offset the clip plane slightly INTO the portal to ensure the frame geometry is fully clipped
+        // This fixes artifacts when portals are parallel (frame extends past the zero-offset plane)
+        // Keep offset small (0.02) to avoid interacting with nearClipLimit and causing flashing
+        Vector3 offsetPos = pos + normal * 0.02f;
         Matrix4x4 m = cam.worldToCameraMatrix;
         Vector3 cpos = m.MultiplyPoint(offsetPos);
         // Vector3 point = m.inverse.MultiplyPoint(new Vector3(0.0f, 0.0f, 0.0f));
