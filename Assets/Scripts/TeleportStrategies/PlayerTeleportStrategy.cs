@@ -33,10 +33,13 @@ public class PlayerTeleportStrategy : ITeleportStrategy
     private const float FLOOR_PORTAL_DOT_THRESHOLD = 0.85f;
     private const float FLOOR_CAMERA_LERP_TIME = 0.2f;
 
-    public PlayerTeleportStrategy(TeleportableObject context, float graceDistance)
+    private readonly SoundSource _teleportSound;
+
+    public PlayerTeleportStrategy(TeleportableObject context, float graceDistance, SoundSource teleportSound)
     {
         _context = context;
         _teleportGraceDistance = graceDistance;
+        _teleportSound = teleportSound;
     }
 
     public void FixedUpdate()
@@ -150,6 +153,8 @@ public class PlayerTeleportStrategy : ITeleportStrategy
     {
         Teleport(fromPortal, toPortal);
         
+        _teleportSound?.PlayOneShot();
+
         // Fix: Set cooldown and update state immediately
         _teleportCooldownTime = Time.time + TELEPORT_COOLDOWN;
         _lastPosition = _context.transform.position;

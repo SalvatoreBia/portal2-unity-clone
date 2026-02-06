@@ -71,6 +71,12 @@ public class SoundSource : MonoBehaviour {
         }
     }
 
+    public void PlayOneShot() {
+        if (_isActive && _audioSource != null && _audioSource.clip != null) {
+            _audioSource.PlayOneShot(_audioSource.clip);
+        }
+    }
+
     public void Stop() {
         if (_audioSource != null) {
             _audioSource.Stop();
