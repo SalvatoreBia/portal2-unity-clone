@@ -22,6 +22,7 @@ public class PortalGunSway : MonoBehaviour
     public float landSmooth = 5f;
 
     [Header("Rinculo (Shot)")]
+    public bool enableRecoil = true;
     public float recoilRotAmount = 3f; // Rotazione verso l'alto
     public float recoilPosAmount = 0.05f; // Movimento all'indietro
     public float recoilSpeed = 10f; // Velocità di ritorno
@@ -107,7 +108,7 @@ public class PortalGunSway : MonoBehaviour
         float currentVerticalVel = playerRigidbody.linearVelocity.y;
 
         // Rileva l'impatto: se cadeva velocemente e ora si è fermato
-        if (_lastVerticalVelocity < -3.0f && currentVerticalVel >= -0.1f)
+        if (enableBobbing && _lastVerticalVelocity < -3.0f && currentVerticalVel >= -0.1f)
         {
             _impactOffset = -landImpactIntensity;
         }
@@ -145,6 +146,8 @@ public class PortalGunSway : MonoBehaviour
 
     public void Shot()
     {
+        if (!enableRecoil) return;
+
         // Rinculo impulsivo
         _currentRecoilRotX -= recoilRotAmount;
         _currentRecoilZ -= recoilPosAmount;

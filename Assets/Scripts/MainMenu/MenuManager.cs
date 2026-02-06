@@ -1,25 +1,41 @@
 using UnityEngine;
-using UnityEngine.SceneManagement; // Necessario per cambiare scene
+using UnityEngine.SceneManagement;
 using UnityEngine.UI;
-using System.Collections;
+using TMPro; 
+using System.Collections.Generic;
 
+/// <summary>
+/// Manages the main menu UI, level selection, and settings.
+/// </summary>
 public class MenuManager : MonoBehaviour
 {
-    [Header("Pannelli UI")]
+    [Header("UI Panels")]
     public GameObject mainMenuPanel;
     public GameObject settingsPanel;
     public GameObject creditsPanel;
     public GameObject levelsPanel;
 
-    [Header("Impostazioni Audio")]
+    [Header("Audio Settings")]
     public Slider musicSlider;
     public Slider effectsSlider;
+    public Toggle weaponEffectsToggle;
     public AudioSource menuMusic;
     
     [Header("UI Sounds")]
     public AudioClip hoverSound;
     public AudioClip clickSound;
     private AudioSource _uiAudioSource;
+
+    [System.Serializable]
+    public struct LevelData
+    {
+        public string levelName;   // Key used in PlayerPrefs and SceneName
+        public string displayName; // Optional text to display on the button
+        public Button button;      // Reference to the UI Button
+    }
+
+    [Header("Levels Configuration")]
+    public List<LevelData> levels;
 
     void Awake()
     {
@@ -37,6 +53,15 @@ public class MenuManager : MonoBehaviour
     {
         PortalButtonController.OnHoverSound -= PlayHoverSound;
         PortalButtonController.OnClickSound -= PlayClickSound;
+    }
+
+    void Start()
+    {
+        ShowMainMenu();
+        UpdateLevelButtons();
+        SetupLevelButtons();
+
+        InitializeAudioSettings();
     }
 
     private void PlayHoverSound()
@@ -57,65 +82,51 @@ public class MenuManager : MonoBehaviour
         }
     }
 
-    void Start()
+    private void InitializeAudioSettings()
     {
-        Debug.Log("MenuManager: Start called.");
-
-        // All'avvio, mostriamo solo il menu principale
-        ShowMainMenu();
-
-        // --- Gestione Audio Standalone con PlayerPrefs ---
-
-        // Configurazione Slider Musica
+        // Music Slider
         if (musicSlider != null)
         {
-            // Carica volume salvato (default 1.0f)
             float savedMusicVolume = PlayerPrefs.GetFloat("MusicVolume", 1.0f);
-            Debug.Log($"MenuManager: Loading Music Volume: {savedMusicVolume}");
-            
             musicSlider.value = savedMusicVolume;
 
-            // Applica volume alla musica del menu se presente
             if (menuMusic != null) 
             {
                 menuMusic.volume = savedMusicVolume;
                 if (!menuMusic.isPlaying) menuMusic.Play();
             }
 
-            // Listener per aggiornare PlayerPrefs e AudioSource
             musicSlider.onValueChanged.AddListener(value => {
                 PlayerPrefs.SetFloat("MusicVolume", value);
-                PlayerPrefs.Save(); // Salva immediatamente per persistenza
+                PlayerPrefs.Save();
                 if (menuMusic != null) menuMusic.volume = value;
             });
         }
-        else
-        {
-             Debug.LogWarning("MenuManager: 'musicSlider' is NOT assigned!");
-        }
 
-        // Configurazione Slider Effetti
+        // Effects Slider
         if (effectsSlider != null)
         {
-            // Carica volume salvato (default 1.0f)
             float savedEffectsVolume = PlayerPrefs.GetFloat("EffectsVolume", 1.0f);
-            Debug.Log($"MenuManager: Loading Effects Volume: {savedEffectsVolume}");
-            
             effectsSlider.value = savedEffectsVolume;
 
-            // Listener per aggiornare PlayerPrefs
             effectsSlider.onValueChanged.AddListener(value => {
                 PlayerPrefs.SetFloat("EffectsVolume", value);
                 PlayerPrefs.Save();
             });
         }
-        else
+
+        // Weapon Effects Toggle
+        if (weaponEffectsToggle != null)
         {
-             Debug.LogWarning("MenuManager: 'effectsSlider' is NOT assigned!");
+            int savedEffects = PlayerPrefs.GetInt("WeaponEffects", 1);
+            weaponEffectsToggle.isOn = (savedEffects == 1);
+            
+            weaponEffectsToggle.onValueChanged.AddListener(isOn => {
+                PlayerPrefs.SetInt("WeaponEffects", isOn ? 1 : 0);
+                PlayerPrefs.Save();
+            });
         }
     }
-
-    // --- Gestione Pannelli ---
 
     public void ShowMainMenu()
     {
@@ -127,7 +138,9 @@ public class MenuManager : MonoBehaviour
     {
         DeactivateAllPanels();
         levelsPanel.SetActive(true);
+        UpdateLevelButtons();
     }
+
     public void ShowSettings()
     {
         DeactivateAllPanels();
@@ -142,13 +155,11 @@ public class MenuManager : MonoBehaviour
 
     private void DeactivateAllPanels()
     {
-        mainMenuPanel.SetActive(false);
-        settingsPanel.SetActive(false);
-        creditsPanel.SetActive(false);
-        levelsPanel.SetActive(false);
+        if (mainMenuPanel) mainMenuPanel.SetActive(false);
+        if (settingsPanel) settingsPanel.SetActive(false);
+        if (creditsPanel) creditsPanel.SetActive(false);
+        if (levelsPanel) levelsPanel.SetActive(false);
     }
-
-    // --- Azioni Comuni ---
 
     public void StartGame(string sceneName)
     {
@@ -157,7 +168,111 @@ public class MenuManager : MonoBehaviour
 
     public void QuitGame()
     {
-        Debug.Log("Il gioco sta chiudendo...");
         Application.Quit();
+    }
+
+    public void StartLastLevel()
+    {
+        if (PlayerPrefs.HasKey("LastLevel"))
+        {
+            SceneManager.LoadScene(PlayerPrefs.GetString("LastLevel"));
+        }
+        else
+        {
+            // Fallback default
+            SceneManager.LoadScene("Livello_1");
+        }
+    }
+
+    /// <summary>
+    /// Checks if a level is unlocked based on PlayerPrefs.
+    /// Level 1 is always unlocked.
+    /// </summary>
+    public bool isLevelUnlocked(string levelName)
+    {
+        if (levelName == "Livello_1") return true;
+
+        if (PlayerPrefs.HasKey(levelName))
+        {
+            return PlayerPrefs.GetInt(levelName) == 1;
+        }
+        else
+        {
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// Unlocks all levels configured in the list.
+    /// </summary>
+    public void UnlockAllLevels()
+    {
+        if (levels != null)
+        {
+            foreach (var lvl in levels)
+            {
+                PlayerPrefs.SetInt(lvl.levelName, 1);
+            }
+        }
+        PlayerPrefs.Save();
+        UpdateLevelButtons();
+    }
+
+    /// <summary>
+    /// Resets all progress but ensures Level 1 remains unlocked.
+    /// </summary>
+    public void ResetProgress()
+    {
+        PlayerPrefs.DeleteAll();
+        PlayerPrefs.SetInt("Livello_1", 1); 
+        PlayerPrefs.Save();
+        UpdateLevelButtons();
+    }
+
+    /// <summary>
+    /// Updates the interactable state of level buttons based on unlock status.
+    /// </summary>
+    private void UpdateLevelButtons()
+    {
+        if (levels == null) return;
+
+        foreach (var lvl in levels)
+        {
+            if (lvl.button != null)
+            {
+                bool unlocked = isLevelUnlocked(lvl.levelName);
+                lvl.button.interactable = unlocked;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Automatically assigns OnClick listeners and Display Name text to level buttons.
+    /// </summary>
+    private void SetupLevelButtons()
+    {
+        if (levels == null) return;
+
+        foreach (var lvl in levels)
+        {
+            if (lvl.button != null)
+            {
+                // Set Button Text if provided
+                if (!string.IsNullOrEmpty(lvl.displayName))
+                {
+                    TMP_Text btnText = lvl.button.GetComponentInChildren<TMP_Text>();
+                    if (btnText != null)
+                    {
+                        btnText.text = lvl.displayName;
+                    }
+                }
+
+                // Add Load Scene Listener
+                // Capture variable for usage in closure/lambda
+                string sceneName = lvl.levelName;
+                lvl.button.onClick.RemoveAllListeners();
+                lvl.button.onClick.AddListener(() => StartGame(sceneName));
+            }
+        }
     }
 }
