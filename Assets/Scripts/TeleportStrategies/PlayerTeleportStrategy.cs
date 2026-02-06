@@ -29,6 +29,10 @@ public class PlayerTeleportStrategy : ITeleportStrategy
     private Animator _phantomAnimator;
     private Animator _playerAnimator;
 
+    private Coroutine _cameraLerpRoutine;
+    private const float FLOOR_PORTAL_DOT_THRESHOLD = 0.85f;
+    private const float FLOOR_CAMERA_LERP_TIME = 0.2f;
+
     public PlayerTeleportStrategy(TeleportableObject context, float graceDistance)
     {
         _context = context;
@@ -195,8 +199,15 @@ public class PlayerTeleportStrategy : ITeleportStrategy
         // Old logic: Quaternion.AngleAxis(180f, dest.transform.up)
         Quaternion portalDelta = destFullRotation * Quaternion.AngleAxis(180f, toPortal.transform.up) * Quaternion.Inverse(srcFullRotation);
 
-        bool forceUpwardExit = cameraTransform != null && ShouldFlipCameraUp(fromPortal.transform, toPortal.transform, cameraWorldRotation);
-        bool forceDownwardExit = !forceUpwardExit && cameraTransform != null && ShouldFlipCameraDown(fromPortal.transform, toPortal.transform, cameraWorldRotation);
+        bool floorLerp = cameraTransform != null && ShouldLerpToFloor(fromPortal.transform, toPortal.transform);
+
+        bool forceUpwardExit = false;
+        bool forceDownwardExit = false;
+        if (!floorLerp && cameraTransform != null)
+        {
+            forceUpwardExit = ShouldFlipCameraUp(fromPortal.transform, toPortal.transform, cameraWorldRotation);
+            forceDownwardExit = !forceUpwardExit && ShouldFlipCameraDown(fromPortal.transform, toPortal.transform, cameraWorldRotation);
+        }
 
         float srcY = fromPortal.transform.eulerAngles.y;
         float destY = toPortal.transform.eulerAngles.y;
@@ -299,15 +310,25 @@ public class PlayerTeleportStrategy : ITeleportStrategy
 
             if (cameraMouseLook != null)
             {
-                cameraMouseLook.SetPitch(pitch);
-                Vector3 localEuler = cameraTransform.localEulerAngles;
-                localEuler.y = 0f;
-                localEuler.z = 0f;
-                cameraTransform.localEulerAngles = localEuler;
+                if (floorLerp)
+                {
+                    StartCameraPitchLerp(cameraTransform, cameraMouseLook, 0f, FLOOR_CAMERA_LERP_TIME);
+                }
+                else
+                {
+                    ApplyCameraPitch(cameraTransform, cameraMouseLook, pitch);
+                }
             }
             else
             {
-                cameraTransform.localRotation = Quaternion.Euler(pitch, 0f, 0f);
+                if (floorLerp)
+                {
+                    StartCameraPitchLerp(cameraTransform, null, 0f, FLOOR_CAMERA_LERP_TIME);
+                }
+                else
+                {
+                    cameraTransform.localRotation = Quaternion.Euler(pitch, 0f, 0f);
+                }
             }
         }
 
@@ -503,6 +524,57 @@ public class PlayerTeleportStrategy : ITeleportStrategy
         float angleToUp = Vector3.Angle(camForward, srcForward);
 
         return angleToUp <= LOOK_UP_ANGLE_THRESHOLD;
+    }
+
+    private bool ShouldLerpToFloor(Transform srcPortal, Transform destPortal)
+    {
+        return Vector3.Dot(srcPortal.forward, Vector3.up) > FLOOR_PORTAL_DOT_THRESHOLD
+            && Vector3.Dot(destPortal.forward, Vector3.up) > FLOOR_PORTAL_DOT_THRESHOLD;
+    }
+
+    private void StartCameraPitchLerp(Transform cameraTransform, MouseLook cameraMouseLook, float targetPitch, float duration)
+    {
+        if (_cameraLerpRoutine != null)
+        {
+            _context.StopCoroutine(_cameraLerpRoutine);
+            _cameraLerpRoutine = null;
+        }
+
+        _cameraLerpRoutine = _context.StartCoroutine(LerpCameraPitch(cameraTransform, cameraMouseLook, targetPitch, duration));
+    }
+
+    private IEnumerator LerpCameraPitch(Transform cameraTransform, MouseLook cameraMouseLook, float targetPitch, float duration)
+    {
+        float startPitch = NormalizeAngle(cameraTransform.localEulerAngles.x);
+        float elapsed = 0f;
+
+        while (elapsed < duration)
+        {
+            elapsed += Time.deltaTime;
+            float t = duration <= 0f ? 1f : Mathf.Clamp01(elapsed / duration);
+            float pitch = Mathf.LerpAngle(startPitch, targetPitch, t);
+            ApplyCameraPitch(cameraTransform, cameraMouseLook, pitch);
+            yield return null;
+        }
+
+        ApplyCameraPitch(cameraTransform, cameraMouseLook, targetPitch);
+        _cameraLerpRoutine = null;
+    }
+
+    private void ApplyCameraPitch(Transform cameraTransform, MouseLook cameraMouseLook, float pitch)
+    {
+        if (cameraMouseLook != null)
+        {
+            cameraMouseLook.SetPitch(pitch);
+            Vector3 localEuler = cameraTransform.localEulerAngles;
+            localEuler.y = 0f;
+            localEuler.z = 0f;
+            cameraTransform.localEulerAngles = localEuler;
+        }
+        else
+        {
+            cameraTransform.localRotation = Quaternion.Euler(pitch, 0f, 0f);
+        }
     }
     private static float NormalizeAngle(float angle)
     {
