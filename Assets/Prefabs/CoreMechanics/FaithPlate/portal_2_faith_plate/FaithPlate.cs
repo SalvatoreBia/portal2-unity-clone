@@ -40,8 +40,7 @@ public class FaithPlate : MonoBehaviour
                 }
 
                 // 3. Calcola direzione
-                forzaInAvanti = -forzaInAvanti; // Inverte la direzione per coerenza con il modello
-                Vector3 spintaFinale = (transform.up * forzaVersoAlto) + (transform.forward * forzaInAvanti);
+                Vector3 spintaFinale = (transform.up * forzaVersoAlto) + (transform.forward * (-(forzaInAvanti)));
 
                 // 4. IL TRUCCO: Azzera velocità E stacca il player da terra
                 rb.linearVelocity = Vector3.zero; 
