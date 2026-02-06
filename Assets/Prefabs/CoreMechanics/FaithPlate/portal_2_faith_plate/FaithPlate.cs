@@ -45,8 +45,9 @@ public class FaithPlate : MonoBehaviour
                 // 4. IL TRUCCO: Azzera velocità E stacca il player da terra
                 rb.linearVelocity = Vector3.zero; 
                 
-                // Spostiamo il player 10cm in su per evitare l'attrito del pavimento
-                other.transform.position += Vector3.up * 0.1f;
+                // Spostiamo il player in su per superare il groundCheckDistance (1.1f)
+                // ed evitare che il ground check blocchi l'input prematuramente
+                other.transform.position += Vector3.up * 0.3f;
 
                 // 5. Applica forza ignorando la massa (più consistente)
                 rb.AddForce(spintaFinale, ForceMode.VelocityChange);

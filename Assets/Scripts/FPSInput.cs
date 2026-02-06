@@ -444,7 +444,12 @@ public class FPSInput : MonoBehaviour
             // A valid ground was found
             _isGrounded = true;
             _hasJumped = false;
-            _launchedByFaithPlate = false; // Reset: atterrato
+            // Reset FaithPlate launch solo quando effettivamente atterrato (velocità Y <= 0)
+            // Evita reset prematuro mentre il player sta ancora salendo
+            if (_launchedByFaithPlate && _rb.linearVelocity.y <= 0.1f)
+            {
+                _launchedByFaithPlate = false;
+            }
             return;
         }
         
@@ -521,6 +526,9 @@ public class FPSInput : MonoBehaviour
 
     void ApplyJumpForces()
     {
+        // Blocca salto se lanciato dalla FaithPlate
+        if (_launchedByFaithPlate) return;
+        
         if(_jumpPressed) _hasJumped = true;
 
         if (_jumpPressed && _isGrounded)
