@@ -18,6 +18,7 @@ public class ProjectileDestructionEffect : MonoBehaviour
     public void Initialize(Vector3 normal, Material portalMaterial)
     {
         ParticleSystem ps = gameObject.AddComponent<ParticleSystem>();
+        ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
         ParticleSystemRenderer psr = gameObject.GetComponent<ParticleSystemRenderer>();
 
         var main = ps.main;
