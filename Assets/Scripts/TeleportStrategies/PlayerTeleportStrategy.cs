@@ -42,6 +42,18 @@ public class PlayerTeleportStrategy : ITeleportStrategy
 
     public void LateUpdate()
     {
+        // Se i portali sono stati distrutti (es. risparati altrove) mentre il player
+        // era nella zona portale, forza il cleanup dello stato per evitare:
+        // - phantom incastrato nel muro
+        // - impossibilità di sparare portali (IsOnPortalSurface() bloccato a true)
+        // - player che attraversa il muro senza portale
+        if (_isInPortalZone && (_currentFromPortal == null || _currentToPortal == null))
+        {
+            ForceExitPortalZone();
+            _lastPosition = _context.transform.position;
+            return;
+        }
+
         // Sync Phantom visual position every frame if we are in the portal zone
         if (_isInPortalZone && _phantom != null && _currentFromPortal != null && _currentToPortal != null)
         {
@@ -67,6 +79,25 @@ public class PlayerTeleportStrategy : ITeleportStrategy
         
         // Updated at the end of the frame for accurate delta calculation
         _lastPosition = _context.transform.position;
+    }
+
+    /// <summary>
+    /// Forza l'uscita dalla zona portale quando il portale viene distrutto/spostato.
+    /// Pulisce phantom, resetta stato e permette di sparare nuovi portali.
+    /// </summary>
+    private void ForceExitPortalZone()
+    {
+        _isInPortalZone = false;
+        _currentFromPortal = null;
+        _currentToPortal = null;
+
+        if (_phantom != null)
+        {
+            _phantom.SetActive(false);
+            Object.Destroy(_phantom);
+            _phantom = null;
+            _phantomAnimator = null;
+        }
     }
 
     public void OnPortalEnter(GameObject fromPortal, GameObject toPortal)

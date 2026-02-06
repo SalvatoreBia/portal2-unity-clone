@@ -27,6 +27,7 @@ public class PortalLogic : MonoBehaviour
     private Renderer screenRenderer;
 
     private BoxCollider _disableWallCollisionTrigger;
+    private HashSet<Collider> _collidersInTrigger = new HashSet<Collider>();
 
     public void ResetSurfaceMaterial()
     {
@@ -156,6 +157,14 @@ public class PortalLogic : MonoBehaviour
 
     void OnDestroy()
     {
+        // Quando il portale viene distrutto (es. risparato altrove), Unity NON chiama
+        // OnTriggerExit. Dobbiamo ri-abilitare le collisioni col muro per tutti gli
+        // oggetti che erano nel trigger, altrimenti il player attraversa il muro.
+        ReEnableAllWallCollisions();
+
+        // Distruggi il BackPhantom se il player era nel trigger
+        BackPhantom.Destroy();
+
         // Quando un portale viene distrutto, aggiorna le proprietà shader globali
         // per rimuovere gli artefatti visivi (i "buchi" rimasti)
         if (_activePortals.Contains(this))
@@ -175,6 +184,27 @@ public class PortalLogic : MonoBehaviour
         // Distruggi gli oggetti del portale
         if (_surface != null) Destroy(_surface);
         if (_frame != null) Destroy(_frame);
+    }
+
+    /// <summary>
+    /// Ri-abilita le collisioni col muro per tutti i collider che erano nel trigger.
+    /// Chiamato in OnDestroy per evitare che il player passi attraverso il muro
+    /// quando il portale viene spostato.
+    /// </summary>
+    private void ReEnableAllWallCollisions()
+    {
+        if (transform.parent == null) return;
+        Collider parentCollider = transform.parent.GetComponent<Collider>();
+        if (parentCollider == null) return;
+
+        foreach (var col in _collidersInTrigger)
+        {
+            if (col != null)
+            {
+                Physics.IgnoreCollision(col, parentCollider, false);
+            }
+        }
+        _collidersInTrigger.Clear();
     }
     
     // Store original position/scale for dynamic movement logic
@@ -603,6 +633,7 @@ public class PortalLogic : MonoBehaviour
     void OnTriggerEnter(Collider other)
     {
         if (!_isActive) return;
+        _collidersInTrigger.Add(other);
         // IgnoreWallCollision(other, true);
         if (other.gameObject.name.ToLower() == "player")
         {
@@ -613,6 +644,7 @@ public class PortalLogic : MonoBehaviour
     void OnTriggerStay(Collider other)
     {
         if (!_isActive) return;
+        if (!_collidersInTrigger.Contains(other)) _collidersInTrigger.Add(other);
         IgnoreWallCollision(other, ShouldIgnoreWallCollision(other));
         if (other.gameObject.name.ToLower() == "player")
         {
@@ -623,6 +655,7 @@ public class PortalLogic : MonoBehaviour
     void OnTriggerExit(Collider other)
     {
         if (!_isActive) return;
+        _collidersInTrigger.Remove(other);
         IgnoreWallCollision(other, false);
         if (other.gameObject.name.ToLower() == "player")
         {
