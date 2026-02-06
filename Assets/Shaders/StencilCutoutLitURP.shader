@@ -121,8 +121,10 @@ Shader "Custom/StencilCutoutLitURP"
                     // Check if point is within the box defined by radX, radY
                     bool insideBox = abs(dx) < radX && abs(dy) < radY;
                     
-                    // Discard if inside box AND within depth threshold (e.g. 0.5m)
-                    if (insideBox && abs(dz) < 0.5)
+                    // Discard if inside box AND within depth threshold
+                    // Increased from 0.5 to 2.0 to handle slight floor tilts/misalignments
+                    // Since we constrain Width/Height, a deeper cylinder is safe.
+                    if (insideBox && abs(dz) < 2.0)
                     {
                         discard;
                     }

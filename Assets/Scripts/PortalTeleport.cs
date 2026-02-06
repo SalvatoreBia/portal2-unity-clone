@@ -9,12 +9,24 @@ public class PortalTeleport : MonoBehaviour
 
     void Start()
     {
-        _portalLogic = GetComponentInParent<PortalLogic>();
+        if (_portalLogic == null)
+        {
+            _portalLogic = GetComponentInParent<PortalLogic>();
+        }
 
         if (_portalLogic == null)
         {
-            Debug.LogError("PortalTeleport: Cannot find PortalLogic component in parents!", this);
-            enabled = false;
+            // Debug.LogError("PortalTeleport: Cannot find PortalLogic component in parents!", this);
+            // Don't disable immediately, wait for manual initialization
+        }
+    }
+
+    public void Initialize(PortalLogic logic)
+    {
+        _portalLogic = logic;
+        if (_portalLogic == null)
+        {
+             Debug.LogError("PortalTeleport: Initialized with null PortalLogic!", this);
         }
     }
 

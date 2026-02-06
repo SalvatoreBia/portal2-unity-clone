@@ -178,6 +178,10 @@ public class PortalLogic : MonoBehaviour
     private Vector3 _originalScale = Vector3.one;
     private bool _initializedState = false;
 
+    // Frame offset for manual sync
+    private Vector3 _originalFrameLocalPos;
+    private Quaternion _originalFrameLocalRot;
+
     void Start()
     {
         nearClipLimit = 0.002f; // Force small clip for portal camera
@@ -190,6 +194,19 @@ public class PortalLogic : MonoBehaviour
         {
             _originalLocalPos = _surface.transform.localPosition;
             _originalScale = _surface.transform.localScale;
+            
+            // Inject dependency to ALL PortalTeleport components in the hierarchy (Surface, Frame, etc.)
+            // Do this BEFORE detaching anything.
+            var teleports = GetComponentsInChildren<PortalTeleport>(true);
+            foreach (var pt in teleports)
+            {
+                pt.Initialize(this);
+            }
+            
+            // Detach surface to prevent inheriting shear from non-uniformly scaled parents (e.g. Floor)
+            _surface.transform.SetParent(null, false); 
+            _surface.transform.localScale = _originalScale; // Reset to unsheared local scale
+            
             _initializedState = true;
         }
 
@@ -201,7 +218,22 @@ public class PortalLogic : MonoBehaviour
             {
                 frameRenderer.material.SetFloat("_IgnorePortalClipping", 1.0f);
             }
+            
+            // Capture Frame offsets before detach
+            _originalFrameLocalPos = _frame.transform.localPosition;
+            _originalFrameLocalRot = _frame.transform.localRotation;
+
+            // Detach Frame as well to prevent Shear
+            _frame.transform.SetParent(null, false);
+            // Assuming frame scale should be matched or preserved. 
+            // Often frames are (1,1,1) locally. 
         }
+    }
+    
+    void OnDestroy()
+    {
+        if (_surface != null) Destroy(_surface);
+        if (_frame != null) Destroy(_frame);
     }
     
     // ... existing ...
@@ -222,16 +254,30 @@ public class PortalLogic : MonoBehaviour
     
     private void UpdateSurfaceState()
     {
-        // Static flush placement. 
-        // No movement, just tiny epsilon to avoid Z-fighting with wall at 0.
-        // We rely on Camera Near Clip adjustment (in UpdateGlobal) to handle visibility.
+        // Sync Position and Rotation from Root (this.transform)
+        // We use the Root's rotation (Quaternion) which is inherently orthogonal, removing any shear.
+        _surface.transform.rotation = transform.rotation;
         
-        Vector3 newPos = _originalLocalPos;
-        newPos.z = _originalLocalPos.z - 0.001f;
-        _surface.transform.localPosition = newPos;
+        // Calculate position offset in Root's local space, then transform to World
+        // Note: If Root is sheared, TransformPoint uses the sheared matrix. 
+        // This puts the point "where it would be if attached", but since we apply orthogonal rotation, 
+        // the visual center is correct.
+        Vector3 offset = _originalLocalPos;
+        offset.z -= 0.001f; // Epsilon offset
+        _surface.transform.position = transform.TransformPoint(offset);
         
         // Slightly larger scale to ensure it covers the hole edges perfectly
-        _surface.transform.localScale = _originalScale * 1.005f;
+        _surface.transform.localScale = _originalScale * 1.000f;
+        
+        // Sync Frame
+        if (_frame != null)
+        {
+            // Apply root rotation * local rotation
+            _frame.transform.rotation = transform.rotation * _originalFrameLocalRot;
+            
+             // Calculate correct world position for frame
+            _frame.transform.position = transform.TransformPoint(_originalFrameLocalPos);
+        }
     }
 
     private static void UpdateGlobalShaderProperties()
@@ -271,40 +317,75 @@ public class PortalLogic : MonoBehaviour
             if (p == null || p._surface == null) continue;
             
             Transform surfaceT = p._surface.transform;
+            Transform portalRootT = p.transform;
             
-            // Position
-            _portalPositions[i] = surfaceT.position;
+            // Position - use Portal ROOT position
+            // The Surface is offset by -1mm (z - 0.001f) in UpdateSurfaceState.
+            // But the physical hole (and wall) is at the Portal Root position.
+            // Using Root position ensures the clip box is centered exactly on the wall/floor hole.
+            _portalPositions[i] = portalRootT.position;
             
             // Orientation - use SURFACE's axes
-            // This ensures the clipping box rotates exactly with the visual surface
-            _portalRight[i] = surfaceT.right;
-            _portalUp[i] = surfaceT.up;
+            // FORCE ORTHOGONALITY to prevent shearing artifacts
+            Vector3 surfForward = surfaceT.forward;
+            Vector3 surfRight = surfaceT.right;
+            
+            // Check for Floor/Ceiling alignment (Vertical Normal)
+            // If so, FLATTEN the basis to avoid trapezoidal intersection with the floor
+            // caused by micro-tilts in the X/Z rotation.
+            if (Mathf.Abs(Vector3.Dot(surfForward, Vector3.up)) > 0.9f)
+            {
+                 surfRight.y = 0;
+                 surfRight.Normalize();
+                 // Create Up vector that is purely horizontal (Cross of Up(Y) and Right)
+                 Vector3 surfUp = Vector3.Cross(surfForward.y > 0 ? Vector3.up : Vector3.down, surfRight);
+                 
+                 _portalRight[i] = surfRight;
+                 _portalUp[i] = surfUp;
+            }
+            else
+            {
+                // Standard Wall Logic
+                Vector3 surfUp = Vector3.Cross(surfForward, surfRight); 
+                _portalRight[i] = surfRight;
+                _portalUp[i] = surfUp;
+            }
             
             // Size (Radii) for CLIPPING HOLE
             // Use HARDCODED dimensions based on the Prefab/Colider size (1.57 x 2.75)
-            // Use a conservative scale (0.85) to ensure the hole is strictly INSIDE the frame border
-            // This avoids any issues with scale calculations or incorrect AABB sizing
+            // Tuning Scale: 
+            // 1.00 -> Artifacts (Overflow).
+            // 0.96 -> Gap visible (Yellow box inside frame).
+            // 0.99 -> Should be the sweet spot (Closing the gap without overflow).
             
             const float PREFAB_WIDTH = 1.57f;
             const float PREFAB_HEIGHT = 2.75f;
-            const float SAFE_CLIP_SCALE = 0.85f;
+            const float PURE_CLIP_SCALE = 0.99f; 
             
-            float radX = (PREFAB_WIDTH * 0.5f) * SAFE_CLIP_SCALE;
-            float radY = (PREFAB_HEIGHT * 0.5f) * SAFE_CLIP_SCALE;
+            float radX = (PREFAB_WIDTH * 0.5f) * PURE_CLIP_SCALE;
+            float radY = (PREFAB_HEIGHT * 0.5f) * PURE_CLIP_SCALE;
+            
+            // Debug Visualization (Disabled)
+            // Debug.DrawRay(_portalPositions[i], _portalRight[i] * radX, Color.red);
+            // Debug.DrawRay(_portalPositions[i], _portalUp[i] * radY, Color.green);
             
             // If the portal is physically scaled in the world, apply that scale
-            // Use parent lossyScale as approximation (or just 1.0 if not scaled)
             Transform parent = p.transform; // Portal Root
             if (parent != null)
             {
-                // Project parent scale onto surface axes to handle non-uniform scaling roughly
-                // But for standard portals, just assume uniform scaling of root
-                 radX *= parent.lossyScale.x;
-                 radY *= parent.lossyScale.y;
+                 // Fix for trapezoidal distortion on rotated portals:
+                 // Use scale along local axes extracted from the matrix instead of global lossyScale.
+                 Matrix4x4 m = parent.localToWorldMatrix;
+                 // Cast to Vector3 to ensure we only check spatial magnitude (though w should be 0)
+                 float scaleX = ((Vector3)m.GetColumn(0)).magnitude;
+                 float scaleY = ((Vector3)m.GetColumn(1)).magnitude;
+                 
+                 radX *= scaleX;
+                 radY *= scaleY;
             }
 
             // Box Clipping Adjustment
-            // Already applied via SAFE_CLIP_SCALE
+            // Applied via PURE_CLIP_SCALE
             float clipperScale = 1.0f; 
             
             _portalSizes[i] = new Vector4(radX * clipperScale, radY * clipperScale, 1.0f, 0.0f);
