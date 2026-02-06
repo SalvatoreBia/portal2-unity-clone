@@ -21,6 +21,15 @@ public class PlayerManager : MonoBehaviour, IGameManager {
         {
             if (fpsInput == null) fpsInput = _player.GetComponent<FPSInput>();
             if (portalGunSway == null) portalGunSway = _player.GetComponentInChildren<PortalGunSway>();
+
+            if (portalGunSway != null)
+            {
+                // 1 = Active, 0 = Inactive
+                bool effectsActive = PlayerPrefs.GetInt("WeaponEffects", 1) == 1;
+                portalGunSway.enableSway = effectsActive;
+                portalGunSway.enableBobbing = effectsActive;
+                portalGunSway.enableRecoil = effectsActive;
+            }
         }
     }
 

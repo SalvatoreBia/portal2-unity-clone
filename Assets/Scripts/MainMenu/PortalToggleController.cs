@@ -1,56 +1,94 @@
 using UnityEngine;
 using UnityEngine.UI;
 using UnityEngine.EventSystems;
+using TMPro;
 
-[RequireComponent(typeof(Toggle))]
-public class PortalToggleController : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler
+public class PortalToggleController : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler, IPointerDownHandler, IPointerUpHandler, IPointerClickHandler
 {
+    private TMP_Text _toggleText;
+    private Image _backgroundImage;
     private Toggle _toggle;
-    private Image _bgImage;
-    private Image _checkmarkImage;
+    private Vector3 _baseScale;
 
-    [Header("Background (Hover)")]
-    public Color32 bgIdle = new Color32(45, 45, 45, 255);
-    public Color32 bgHover = new Color32(65, 65, 65, 255);
+    [Header("Background Colors")]
+    // Grigio scuro che stacca dallo sfondo #1A1A1A
+    public Color32 bgIdle = new Color32(45, 45, 45, 255);     
+    public Color32 bgHover = new Color32(65, 65, 65, 255);    
+    // Sfondo chiaro durante la pressione
+    public Color32 bgPressed = new Color32(200, 200, 200, 255); 
 
-    [Header("Checkmark (Stato)")]
-    public Color32 checkActive = new Color32(0, 180, 255, 255); // Blu Portal
-    public Color32 checkDisabled = new Color32(100, 100, 100, 255); // Grigio spento
+    [Header("Text Colors")]
+    public Color32 textIdle = new Color32(200, 200, 200, 255);
+    public Color32 textHover = new Color32(0, 180, 255, 255);  // Blu Portal (Atlas)
+    public Color32 textPressed = new Color32(255, 120, 0, 255); // Arancione Portal (P-Body)
+
+    [Header("Settings")]
+    [Range(0.7f, 1.0f)] public float pressMultiplier = 0.92f;
 
     void Awake()
     {
         _toggle = GetComponent<Toggle>();
+        _toggleText = GetComponentInChildren<TMP_Text>();
+        
+        // Se c'è un target graphic nel toggle, usalo come background, altrimenti prendi l'immagine del componente
+        if (_toggle != null && _toggle.targetGraphic != null)
+        {
+            _backgroundImage = _toggle.targetGraphic as Image;
+        }
+        
+        if (_backgroundImage == null)
+            _backgroundImage = GetComponentInChildren<Image>();
 
-        // Trova i riferimenti in base alla tua gerarchia
-        Transform bgTransform = transform.Find("Background");
-        if (bgTransform != null) _bgImage = bgTransform.GetComponent<Image>();
+        // Memorizza la scala impostata nell'editor
+        _baseScale = transform.localScale; 
+        
+        ApplyState(bgIdle, textIdle);
+    }
 
-        Transform checkTransform = transform.Find("Checkmark");
-        if (checkTransform != null) _checkmarkImage = checkTransform.GetComponent<Image>();
-
-        // Inizializzazione
-        if (_bgImage != null) _bgImage.color = bgIdle;
-        UpdateVisuals(_toggle.isOn);
-
-        // Ascolta il cambio di stato
-        _toggle.onValueChanged.AddListener(UpdateVisuals);
+    void OnEnable()
+    {
+        transform.localScale = _baseScale;
+        ApplyState(bgIdle, textIdle);
     }
 
     public void OnPointerEnter(PointerEventData eventData)
     {
-        if (_bgImage != null) _bgImage.color = bgHover;
+        ApplyState(bgHover, textHover);
+        PortalButtonController.TriggerHoverSound();
     }
 
     public void OnPointerExit(PointerEventData eventData)
     {
-        if (_bgImage != null) _bgImage.color = bgIdle;
+        ApplyState(bgIdle, textIdle);
+        transform.localScale = _baseScale;
     }
 
-    private void UpdateVisuals(bool isOn)
+    public void OnPointerDown(PointerEventData eventData)
     {
-        if (_checkmarkImage != null)
-        {
-            _checkmarkImage.color = isOn ? checkActive : checkDisabled;
-        }
+        ApplyState(bgPressed, textPressed);
+        transform.localScale = _baseScale * pressMultiplier;
+        // Sound removed from here
+    }
+
+    public void OnPointerClick(PointerEventData eventData)
+    {
+        PortalButtonController.TriggerClickSound();
+    }
+
+    public void OnPointerUp(PointerEventData eventData)
+    {
+        transform.localScale = _baseScale;
+        
+        // Se il mouse è ancora sul bottone torna allo stato Hover
+        if (eventData.hovered.Contains(gameObject))
+            ApplyState(bgHover, textHover);
+        else
+            ApplyState(bgIdle, textIdle);
+    }
+
+    private void ApplyState(Color bCol, Color tCol)
+    {
+        if (_backgroundImage != null) _backgroundImage.color = bCol;
+        if (_toggleText != null) _toggleText.color = tCol;
     }
 }

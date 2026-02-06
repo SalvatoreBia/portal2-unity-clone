@@ -31,37 +31,77 @@ public class PortalButtonController : MonoBehaviour, IPointerEnterHandler, IPoin
     public static void TriggerHoverSound() => OnHoverSound?.Invoke();
     public static void TriggerClickSound() => OnClickSound?.Invoke();
 
+    [Header("Disabled Colors")]
+    public Color32 bgDisabled = new Color32(80, 80, 80, 255);
+    public Color32 textDisabled = new Color32(120, 120, 120, 255);
+    [Range(0.1f, 1.0f)] public float disabledScaleMultiplier = 0.85f;
+
+    private Button _button;
+    private bool _wasInteractable = true;
+
     void Awake()
     {
         _buttonText = GetComponentInChildren<TMP_Text>();
         _buttonImage = GetComponent<Image>();
-        
+        _button = GetComponent<Button>();
+
         // Memorizza la scala impostata nell'editor (es. 0.8)
         _baseScale = transform.localScale; 
         
-        ApplyState(bgIdle, textIdle);
+        UpdateVisualState();
     }
 
     void OnEnable()
     {
         transform.localScale = _baseScale;
-        ApplyState(bgIdle, textIdle);
+        if (_button != null) _wasInteractable = _button.interactable;
+        UpdateVisualState();
+    }
+
+    void Update()
+    {
+        if (_button != null && _button.interactable != _wasInteractable)
+        {
+            _wasInteractable = _button.interactable;
+            UpdateVisualState();
+        }
+    }
+
+    private void UpdateVisualState()
+    {
+        if (_button != null && !_button.interactable)
+        {
+            ApplyState(bgDisabled, textDisabled);
+            transform.localScale = _baseScale * disabledScaleMultiplier;
+        }
+        else
+        {
+             // Reset to Idle when re-enabled (Mouse enter will handle hover if needed)
+            ApplyState(bgIdle, textIdle);
+            transform.localScale = _baseScale;
+        }
     }
 
     public void OnPointerEnter(PointerEventData eventData)
     {
+        if (_button != null && !_button.interactable) return;
+
         ApplyState(bgHover, textHover);
         OnHoverSound?.Invoke();
     }
 
     public void OnPointerExit(PointerEventData eventData)
     {
+        if (_button != null && !_button.interactable) return;
+
         ApplyState(bgIdle, textIdle);
         transform.localScale = _baseScale;
     }
 
     public void OnPointerDown(PointerEventData eventData)
     {
+        if (_button != null && !_button.interactable) return;
+
         // PRESS: Sfondo diventa chiaro (200,200,200) e testo diventa Arancione
         ApplyState(bgPressed, textPressed);
         transform.localScale = _baseScale * pressMultiplier;
@@ -70,6 +110,8 @@ public class PortalButtonController : MonoBehaviour, IPointerEnterHandler, IPoin
 
     public void OnPointerUp(PointerEventData eventData)
     {
+        if (_button != null && !_button.interactable) return;
+
         transform.localScale = _baseScale;
         
         // Se il mouse è ancora sul bottone torna allo stato Hover (Blu)
