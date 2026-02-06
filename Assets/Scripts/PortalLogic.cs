@@ -2,6 +2,7 @@ using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.SocialPlatforms;
 using UnityEngine.UIElements;
+using System.Collections.Generic;
 
 public class PortalLogic : MonoBehaviour
 {
@@ -128,7 +129,7 @@ public class PortalLogic : MonoBehaviour
 
     // --- Portal Clipping Globals ---
     private static float _cachedMainNear = -1.0f;
-    private static System.Collections.Generic.List<PortalLogic> _activePortals = new System.Collections.Generic.List<PortalLogic>();
+    private static List<PortalLogic> _activePortals = new();
     private static Vector4[] _portalPositions = new Vector4[2];
     private static Vector4[] _portalRight = new Vector4[2];
     private static Vector4[] _portalUp = new Vector4[2];
@@ -151,6 +152,25 @@ public class PortalLogic : MonoBehaviour
     {
         PortalCameraRenderer.UnregisterPortal(this);
         if (_activePortals.Contains(this)) _activePortals.Remove(this);
+    }
+
+    void OnDestroy()
+    {
+        // Quando un portale viene distrutto, aggiorna le proprietà shader globali
+        // per rimuovere gli artefatti visivi (i "buchi" rimasti)
+        if (_activePortals.Contains(this))
+        {
+            _activePortals.Remove(this);
+        }
+        
+        // Forza l'aggiornamento delle proprietà shader globali
+        UpdateGlobalShaderProperties();
+        
+        // Se non ci sono più portali attivi, resetta tutto a 0
+        if (_activePortals.Count == 0)
+        {
+            Shader.SetGlobalInt(_ID_PortalCount, 0);
+        }
     }
     
     // Store original position/scale for dynamic movement logic
@@ -556,23 +576,29 @@ public class PortalLogic : MonoBehaviour
         }
 
         Vector3 localPos = _surface.transform.InverseTransformPoint(obj.transform.position);
+        Debug.Log("POSITION : " + localPos);
         float tilt = Mathf.Abs(GetPortalTilt());
 
-        // caso 1 : il portale è verticale
-        //          mi basta solo controllare gli assi x e z
-        bool xCondition  = localPos.x <= 0.25f && localPos.x >= -0.25f;
-        bool zCondition  = localPos.z <= 1.0f;
-        bool isAlreadyOnSurface = localPos.z <= 0.8f;
-        if (tilt <= .001f && ((xCondition && zCondition) || isAlreadyOnSurface))
+        if (tilt <= .001f)
         {
-            return true;
+            // caso 1 : il portale è verticale
+            bool xCondition  = Mathf.Abs(localPos.x) <= 0.25f;
+            bool yCondition  = Mathf.Abs(localPos.y) <= 0.15f;
+            bool zCondition  = localPos.z <= 1.0f;
+            bool isAlreadyOnSurface = localPos.z <= 0.8f;
+            
+            return (xCondition && yCondition && zCondition) || isAlreadyOnSurface;
         }
+        else
+        {
+            // caso 2 : il portale è orizzontale
+            bool yCondition = Mathf.Abs(localPos.y) <= 0.3f;
+            bool xCondition = Mathf.Abs(localPos.x) <= 0.20f;
+            bool zCondition = localPos.z <= 1.5f;
+            bool isAlreadyOnSurface = localPos.z <= 1.4f && Mathf.Abs(localPos.x) <= 0.8f && Mathf.Abs(localPos.y) <= 1.4f;
 
-        // caso 2 : il portale è orizzontale
-        //        : devo controllare tutti e tre gli assi
-        Debug.Log("TILT : " + tilt);
-
-        return false;
+            return (xCondition && yCondition && zCondition) || isAlreadyOnSurface;
+        }
     }
 
     void OnTriggerEnter(Collider other)

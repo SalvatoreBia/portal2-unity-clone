@@ -9227,6 +9227,7 @@ GameObject:
   - component: {fileID: 1700864408}
   - component: {fileID: 1700864407}
   - component: {fileID: 1700864412}
+  - component: {fileID: 1700864413}
   m_Layer: 0
   m_Name: Managers
   m_TagString: Untagged
@@ -9311,7 +9312,20 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::GameMenuManager
   controller: {fileID: 1734792839}
-  loadingDuration: 0.8
+--- !u!114 &1700864413
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1700864406}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 277039be84f8a9744b5953cf08428b5a, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::SoundManager
+  _musicVolume: 1
+  _effectsVolume: 1
 --- !u!114 &1734792839 stripped
 MonoBehaviour:
   m_CorrespondingSourceObject: {fileID: 6296316254978531772, guid: 7e78579724e202c40a56653b1f6ed0e7, type: 3}
@@ -9967,7 +9981,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 4570997548608161896, guid: 88e743dc929a38aff8ccdec17d9a4c54, type: 3}
       propertyPath: m_LocalPosition.y
-      value: -4
+      value: -19.6
       objectReference: {fileID: 0}
     - target: {fileID: 4570997548608161896, guid: 88e743dc929a38aff8ccdec17d9a4c54, type: 3}
       propertyPath: m_LocalPosition.z
