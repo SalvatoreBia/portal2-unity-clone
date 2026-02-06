@@ -22,6 +22,13 @@ public class FPSInput : MonoBehaviour
     public float speed = 5.0f;
     [Range(0f, 1f)] public float airControl = 0.7f;
 
+    [Header("Sprint Settings")]
+    [Tooltip("Moltiplicatore velocità durante la corsa (es: 2.0 = doppia velocità)")]
+    public float sprintSpeedMultiplier = 2.0f;
+    [Tooltip("Livelli in cui la corsa è abilitata (1 = Livello_1, 2 = Livello_2, 3 = Livello_3)")]
+    public int[] sprintEnabledLevels = new int[] { 1, 2, 3 };
+    private bool _isSprinting;
+
     [Header("Jump Parameters")]
     public float jumpForce = 4.0f;
     [SerializeField] private float groundCheckDistance = 1.1f;
@@ -175,6 +182,31 @@ public class FPSInput : MonoBehaviour
     {
         _inputX = Input.GetAxisRaw("Horizontal");
         _inputZ = Input.GetAxisRaw("Vertical");
+        
+        // Sprint con Shift (solo se abilitato nel livello corrente)
+        _isSprinting = Input.GetKey(KeyCode.LeftShift) && IsSprintEnabledInCurrentLevel();
+    }
+
+    bool IsSprintEnabledInCurrentLevel()
+    {
+        string sceneName = UnityEngine.SceneManagement.SceneManager.GetActiveScene().name;
+        
+        // Estrae il numero del livello dal nome della scena (es: "Livello_1" -> 1)
+        if (sceneName.StartsWith("Livello_"))
+        {
+            if (int.TryParse(sceneName.Substring(8), out int levelNumber))
+            {
+                foreach (int enabledLevel in sprintEnabledLevels)
+                {
+                    if (enabledLevel == levelNumber) return true;
+                }
+            }
+            return false;
+        }
+        
+        // Per scene di test o altre scene, la corsa è sempre disabilitata
+        // (puoi cambiare questo comportamento se vuoi)
+        return false;
     }
 
     void HandleJumpInput()
@@ -488,10 +520,13 @@ public class FPSInput : MonoBehaviour
             }
         }
 
+        // Calcola la velocità effettiva (con o senza sprint)
+        float currentSpeed = _isSprinting ? speed * sprintSpeedMultiplier : speed;
+
         if (_isGrounded)
         {
             // A terra: controllo completo
-            Vector3 worldMove = transform.TransformDirection(input) * speed;
+            Vector3 worldMove = transform.TransformDirection(input) * currentSpeed;
 
             // Applica restrizione
             if (restrictionDir != Vector3.zero)
@@ -505,7 +540,7 @@ public class FPSInput : MonoBehaviour
         else
         {
             // In aria: controllo ridotto
-            Vector3 worldMove = transform.TransformDirection(input) * speed * airControl;
+            Vector3 worldMove = transform.TransformDirection(input) * currentSpeed * airControl;
 
             // Applica restrizione anche in aria
             if (restrictionDir != Vector3.zero)
