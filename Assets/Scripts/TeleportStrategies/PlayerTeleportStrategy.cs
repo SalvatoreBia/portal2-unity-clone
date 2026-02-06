@@ -528,8 +528,7 @@ public class PlayerTeleportStrategy : ITeleportStrategy
 
     private bool ShouldLerpToFloor(Transform srcPortal, Transform destPortal)
     {
-        return Vector3.Dot(srcPortal.forward, Vector3.up) > FLOOR_PORTAL_DOT_THRESHOLD
-            && Vector3.Dot(destPortal.forward, Vector3.up) > FLOOR_PORTAL_DOT_THRESHOLD;
+        return Vector3.Dot(destPortal.forward, Vector3.up) > FLOOR_PORTAL_DOT_THRESHOLD;
     }
 
     private void StartCameraPitchLerp(Transform cameraTransform, MouseLook cameraMouseLook, float targetPitch, float duration)
