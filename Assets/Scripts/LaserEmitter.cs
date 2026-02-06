@@ -121,18 +121,38 @@ public class LaserEmitter : MonoBehaviour
 
     private void HandlePortalHit(GameObject hitObject, RaycastHit hit, Vector3 direction)
     {
-        hitObject = hitObject.transform.parent.gameObject;
+        PortalLogic hitPortalLogic = hitObject.GetComponentInParent<PortalLogic>();
+        if (hitPortalLogic == null)
+        {
+            hitPortalLogic = hitObject.GetComponentInChildren<PortalLogic>();
+        }
+
+        if (hitPortalLogic == null)
+        {
+            PortalTeleport portalTeleport = hitObject.GetComponentInParent<PortalTeleport>();
+            if (portalTeleport == null)
+            {
+                portalTeleport = hitObject.GetComponentInChildren<PortalTeleport>();
+            }
+
+            if (portalTeleport != null)
+            {
+                hitPortalLogic = portalTeleport.GetPortalLogic();
+            }
+        }
+
+        if (hitPortalLogic == null) return;
 
         GameObject bp = Managers.Portal.GetPortal("blue");
         GameObject op = Managers.Portal.GetPortal("orange");
 
-        if (bp != null && op != null)
-        {
-            GameObject src  = bp == hitObject ? bp : op;
-            GameObject dest = bp != hitObject ? bp : op;
+        if (bp == null || op == null) return;
 
-            ShootReplicasRecursively(hit, src, dest, direction);
-        }
+        GameObject hitPortalRoot = hitPortalLogic.gameObject;
+        GameObject src = bp == hitPortalRoot ? bp : op;
+        GameObject dest = bp != hitPortalRoot ? bp : op;
+
+        ShootReplicasRecursively(hit, src, dest, direction);
     }
 
     private void HandleLaserCubeHit(LaserEmitter emitter)
