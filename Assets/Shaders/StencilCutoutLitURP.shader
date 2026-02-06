@@ -195,7 +195,10 @@ Shader "Custom/StencilCutoutLitURP"
                 half3 ambient = SampleSH(normalWS) * albedo.rgb;
                 half3 diffuse = mainLight.color * albedo.rgb * NdotL * mainLight.shadowAttenuation;
 
-                return half4(ambient + diffuse, albedo.a);
+                // Add minimum ambient light to prevent pure black (makes surfaces more grey)
+                half3 minAmbient = albedo.rgb * 0.3;
+                
+                return half4(ambient + diffuse + minAmbient, albedo.a);
             }
             ENDHLSL
         }
