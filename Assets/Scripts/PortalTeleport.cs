@@ -30,6 +30,11 @@ public class PortalTeleport : MonoBehaviour
         }
     }
 
+    public PortalLogic GetPortalLogic()
+    {
+        return _portalLogic;
+    }
+
     void OnTriggerEnter(Collider other)
     {
         if (!_portalLogic.IsActive()) return;
