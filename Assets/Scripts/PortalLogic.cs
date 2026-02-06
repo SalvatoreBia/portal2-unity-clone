@@ -171,6 +171,10 @@ public class PortalLogic : MonoBehaviour
         {
             Shader.SetGlobalInt(_ID_PortalCount, 0);
         }
+        
+        // Distruggi gli oggetti del portale
+        if (_surface != null) Destroy(_surface);
+        if (_frame != null) Destroy(_frame);
     }
     
     // Store original position/scale for dynamic movement logic
@@ -228,12 +232,6 @@ public class PortalLogic : MonoBehaviour
             // Assuming frame scale should be matched or preserved. 
             // Often frames are (1,1,1) locally. 
         }
-    }
-    
-    void OnDestroy()
-    {
-        if (_surface != null) Destroy(_surface);
-        if (_frame != null) Destroy(_frame);
     }
     
     // ... existing ...
