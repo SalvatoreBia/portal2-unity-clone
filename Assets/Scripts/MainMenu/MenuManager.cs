@@ -75,10 +75,10 @@ public class MenuManager : MonoBehaviour
 
     private void PlayClickSound()
     {
-        if (clickSound != null && _uiAudioSource != null)
+        if (clickSound != null)
         {
             float vol = PlayerPrefs.GetFloat("EffectsVolume", 1.0f);
-            _uiAudioSource.PlayOneShot(clickSound, vol);
+            AudioUtils.PlaySoundPersistent(clickSound, vol);
         }
     }
 
