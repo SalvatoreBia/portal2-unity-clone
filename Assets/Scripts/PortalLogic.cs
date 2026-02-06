@@ -584,7 +584,7 @@ public class PortalLogic : MonoBehaviour
             xCondition  = Mathf.Abs(localPos.x) <= 0.25f;
             yCondition  = Mathf.Abs(localPos.y) <= 0.15f;
             zCondition  = localPos.z <= 1.0f;
-            isAlreadyOnSurface = localPos.z <= 0.8f;
+            isAlreadyOnSurface = xCondition && yCondition && localPos.z <= 0.8f;
             
             return (xCondition && yCondition && zCondition) || isAlreadyOnSurface;
         }
@@ -594,9 +594,7 @@ public class PortalLogic : MonoBehaviour
             yCondition = Mathf.Abs(localPos.y) <= 0.3f;
             xCondition = Mathf.Abs(localPos.x) <= 0.20f;
             zCondition = localPos.z <= 1.5f;
-            isAlreadyOnSurface = localPos.z <= 1.2f;
-
-            Debug.Log("xCondition : " + xCondition + "\nxCondition : " + yCondition + "\nzCondition : " + zCondition + "\nisAlreadyOnSurface : " + isAlreadyOnSurface);
+            isAlreadyOnSurface = xCondition && yCondition && localPos.z <= 1.2f;
 
             return (xCondition && yCondition && zCondition) || isAlreadyOnSurface;
         }
