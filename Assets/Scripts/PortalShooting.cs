@@ -46,9 +46,9 @@ public class PortalShooting : MonoBehaviour
     private const float durataDebugScene = 0.5f;
 
     [Header("Portal Gun Connection")]
+    [SerializeField] private SoundSource _portalGunSoundSource;
     [SerializeField] private PortalGunAnimation _portalGunAnimation;
     [SerializeField] private PortalGunSway _portalGunSway;
-    [SerializeField] private Transform _portalGunShootPoint;
 
 
     [Header("Portal Dimensions")]
@@ -210,12 +210,14 @@ public class PortalShooting : MonoBehaviour
                     FireProjectile(_blueMaterial, "blue");
                     _portalGunAnimation?.Launch_Blue();
                     _portalGunSway?.Shot();
+                    _portalGunSoundSource?.PlayOneShot();
                 }
                 else if (Input.GetMouseButtonDown(1))
                 {
                     FireProjectile(_orangeMaterial, "orange");
                     _portalGunAnimation?.Launch_Red();
                     _portalGunSway?.Shot();
+                    _portalGunSoundSource?.PlayOneShot();
                 }
             }
         }

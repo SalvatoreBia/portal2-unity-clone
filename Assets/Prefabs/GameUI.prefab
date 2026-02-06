@@ -922,7 +922,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!224 &5543308054659436434
 RectTransform:
   m_ObjectHideFlags: 0
@@ -3733,8 +3733,6 @@ MonoBehaviour:
   loadingDuck: {fileID: 1568624563751194143}
   loadingTitle: {fileID: 5239267550764599366}
   loadingDuration: 0.8
-  pauseMenuDefaultButton: {fileID: 2282528008915240019}
-  deathMenuDefaultButton: {fileID: 5610485573980909350}
 --- !u!1 &8939476274348243258
 GameObject:
   m_ObjectHideFlags: 0

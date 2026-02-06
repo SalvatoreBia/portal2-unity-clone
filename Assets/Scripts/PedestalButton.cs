@@ -5,57 +5,51 @@ using UnityEngine.Events; // NUOVO: Necessario per gli eventi
 public class PedestalButton : MonoBehaviour
 {
     private Animator anim;
-    private bool isHeld;
+    private bool inCooldown;
+    private float cooldownTime = 1.5f;
+    private float _currentCooldown;
 
-    [Header("Eventi")] // NUOVO
-    public UnityEvent OnPressed;  // NUOVO: Evento quando si attiva
-    public UnityEvent OnReleased; // NUOVO: Evento quando si disattiva
+    [Header("Eventi")] 
+    public UnityEvent OnPressed;
 
-    [Header("Settings")]
-    [SerializeField] private float minPressDuration = 2.0f;
-    private float lastPressTime = -10f;
+    [Header("Audio")]
+    [SerializeField] private SoundSource _pressSoundSource;
 
     void Awake()
     {
         anim = GetComponent<Animator>();
     }
 
+    void Update()
+    {
+        if (inCooldown)
+        {
+            _currentCooldown -= Time.deltaTime;
+            if (_currentCooldown <= 0)
+            {
+                inCooldown = false;
+            }
+        }
+    }
+
     public void Press()
     {
-        if (isHeld) return;
-        
-        // Se stavo aspettando di rilasciarlo ma lo ripremo, annullo il rilascio
-        CancelInvoke(nameof(Release));
-        
-        isHeld = true;
-        lastPressTime = Time.time;
+        if (inCooldown) return;
+
         anim.SetBool("held", true);
-        Debug.Log("[PedestalButton] Evento OnPressed invocato");
+
         OnPressed?.Invoke();
+        _pressSoundSource?.PlayOneShot();
+
+        inCooldown = true;
+        _currentCooldown = cooldownTime;
     }
 
-    public void StopPress()
+    void LateUpdate()
     {
-        if (!isHeld) return;
-
-        float timeSincePress = Time.time - lastPressTime;
-        if (timeSincePress >= minPressDuration)
+        if (inCooldown)
         {
-            Release();
+            anim.SetBool("held", false);
         }
-        else
-        {
-            Invoke(nameof(Release), minPressDuration - timeSincePress);
-        }
-    }
-
-    private void Release()
-    {
-        if (!isHeld) return; 
-
-        isHeld = false;
-        anim.SetBool("held", false);
-        Debug.Log("[PedestalButton] Evento OnReleased invocato");
-        OnReleased?.Invoke();
     }
 }

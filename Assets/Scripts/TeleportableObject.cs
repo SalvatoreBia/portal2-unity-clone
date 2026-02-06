@@ -25,6 +25,9 @@ public class TeleportableObject : MonoBehaviour
     [SerializeField] private float _teleportCooldown = 0.1f;
     [SerializeField] private float _teleportGraceDistance = 0.2f;
 
+    [Header("Audio")]
+    [SerializeField] private SoundSource _teleportSoundSource;
+
     private ITeleportStrategy _strategy;
 
     void Awake()
@@ -37,7 +40,7 @@ public class TeleportableObject : MonoBehaviour
         if (isPlayer)
         {
             if (_teleportGraceDistance == 0.3f) _teleportGraceDistance = 0.5f;
-            _strategy = new PlayerTeleportStrategy(this, _teleportGraceDistance);
+            _strategy = new PlayerTeleportStrategy(this, _teleportGraceDistance, _teleportSoundSource);
         }
         else
         {

@@ -52,8 +52,7 @@ public class FPSInput : MonoBehaviour
     [Header("Button Interaction")]
     [SerializeField] private float buttonMaxDistance = 2.5f;
     [SerializeField] private LayerMask buttonMask; // opzionale: layer dei soli "Button"
-    private ButtonTrigger _currentButton;          // bottone attualmente sotto al mirino
-    private bool _buttonHeld;                      // stiamo tenendo premuto il bottone?
+    // Rimosso: _currentButton, _buttonHeld (gestione demandata al bottone stesso)
     
     private bool _eDownBuffered;
     private bool _eHeldBuffered;
@@ -153,7 +152,7 @@ public class FPSInput : MonoBehaviour
         HandleButtonInteraction();
 
         // 2) Pickup/Drop oggetti (bloccato se sto premendo un bottone):
-        if (!_buttonHeld) HandlePickupInput();
+        HandlePickupInput();
 
         // Reset degli eventi one-shot (down/up) dopo l'elaborazione
         _eDownBuffered = false;
@@ -218,50 +217,29 @@ public class FPSInput : MonoBehaviour
 
     // ===================== INTERAZIONE BOTTONE =====================
 
+    // ===================== INTERAZIONE BOTTONE =====================
+
     void HandleButtonInteraction()
     {
         // Se sto trasportando un oggetto, NON posso premere il bottone
-        if (heldObj != null)
-        {
-            // se per qualche motivo avevamo un bottone attivo, rilascialo
-            if (_buttonHeld && _currentButton != null)
-                ReleaseButton();
-            return;
-        }
+        if (heldObj != null) return;
 
-        // Determina se stiamo guardando un ButtonTrigger entro distanza massima
-        ButtonTrigger lookedButton = RaycastButton();
+        // Determina se stiamo guardando un PedestalButton entro distanza massima
+        PedestalButton lookedButton = RaycastButton();
 
-        // Aggiorna riferimento corrente SOLO se non stiamo già tenendo premuto
-        // un bottone: in tal caso dobbiamo mantenere il riferimento al bottone
-        // originariamente premuto così da poter chiamare StopPress su quello.
-        if (!_buttonHeld)
-            _currentButton = lookedButton;
+        // Evidenziazione o UI hint potrebbe andare qui (opzionale)
 
-        // Usa i buffer dell'input (set in Update, processati qui in LateUpdate)
-        // PRESS
+        // PRESS (Momentary)
         if (_eDownBuffered && lookedButton != null)
         {
             lookedButton.Press();
-            _buttonHeld = true;
+            // Non settiamo _buttonHeld perché il bottone gestisce la sua animazione
         }
 
-        // RELEASE tramite rilascio del tasto
-        if (_buttonHeld && _eUpBuffered)
-        {
-            ReleaseButton();
-            return;
-        }
-
-        // HOLD: se sto tenendo E, ma NON sto più guardando il bottone attivo -> rilascio
-        if (_buttonHeld && _eHeldBuffered)
-        {
-            if (lookedButton == null)
-                ReleaseButton();
-        }
+        // Il resto della logica hold/release non serve più per il PedestalButton
     }
 
-    ButtonTrigger RaycastButton()
+    PedestalButton RaycastButton()
     {
         if (!playerCamera) return null;
 
@@ -272,18 +250,12 @@ public class FPSInput : MonoBehaviour
 
         if (!hitSomething) return null;
 
-        // Cerchiamo un ButtonTrigger esattamente sull’oggetto colpito
-        var trigger = hit.collider.GetComponent<ButtonTrigger>();
-        return trigger;
+        // Cerchiamo un PedestalButton direttamente o nei genitori
+        var button = hit.collider.GetComponentInParent<PedestalButton>();
+        return button;
     }
 
-    void ReleaseButton()
-    {
-        if (_currentButton != null)
-            _currentButton.StopPress();
-
-        _buttonHeld = false;
-    }
+    // ReleaseButton non serve più
 
     // ===================== PICKUP OGGETTI =====================
 
