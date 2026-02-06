@@ -32,6 +32,7 @@ public class PlayerTeleportStrategy : ITeleportStrategy
     private Coroutine _cameraLerpRoutine;
     private const float FLOOR_PORTAL_DOT_THRESHOLD = 0.85f;
     private const float FLOOR_CAMERA_LERP_TIME = 0.2f;
+    private const float DEFAULT_CAMERA_LERP_TIME = 0.12f;
 
     public PlayerTeleportStrategy(TeleportableObject context, float graceDistance)
     {
@@ -310,25 +311,15 @@ public class PlayerTeleportStrategy : ITeleportStrategy
 
             if (cameraMouseLook != null)
             {
-                if (floorLerp)
-                {
-                    StartCameraPitchLerp(cameraTransform, cameraMouseLook, 0f, FLOOR_CAMERA_LERP_TIME);
-                }
-                else
-                {
-                    ApplyCameraPitch(cameraTransform, cameraMouseLook, pitch);
-                }
+                float targetPitch = floorLerp ? 0f : pitch;
+                float duration = floorLerp ? FLOOR_CAMERA_LERP_TIME : DEFAULT_CAMERA_LERP_TIME;
+                StartCameraPitchLerp(cameraTransform, cameraMouseLook, targetPitch, duration);
             }
             else
             {
-                if (floorLerp)
-                {
-                    StartCameraPitchLerp(cameraTransform, null, 0f, FLOOR_CAMERA_LERP_TIME);
-                }
-                else
-                {
-                    cameraTransform.localRotation = Quaternion.Euler(pitch, 0f, 0f);
-                }
+                float targetPitch = floorLerp ? 0f : pitch;
+                float duration = floorLerp ? FLOOR_CAMERA_LERP_TIME : DEFAULT_CAMERA_LERP_TIME;
+                StartCameraPitchLerp(cameraTransform, null, targetPitch, duration);
             }
         }
 
