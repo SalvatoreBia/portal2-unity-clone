@@ -475,23 +475,29 @@ public class PortalLogic : MonoBehaviour
         }
 
         Vector3 localPos = _surface.transform.InverseTransformPoint(obj.transform.position);
+        Debug.Log("POSITION : " + localPos);
         float tilt = Mathf.Abs(GetPortalTilt());
 
-        // caso 1 : il portale è verticale
-        //          mi basta solo controllare gli assi x e z
-        bool xCondition  = localPos.x <= 0.25f && localPos.x >= -0.25f;
-        bool zCondition  = localPos.z <= 1.0f;
-        bool isAlreadyOnSurface = localPos.z <= 0.8f;
-        if (tilt <= .001f && ((xCondition && zCondition) || isAlreadyOnSurface))
+        if (tilt <= .001f)
         {
-            return true;
+            // caso 1 : il portale è verticale
+            bool xCondition  = Mathf.Abs(localPos.x) <= 0.25f;
+            bool yCondition  = Mathf.Abs(localPos.y) <= 0.15f;
+            bool zCondition  = localPos.z <= 1.0f;
+            bool isAlreadyOnSurface = localPos.z <= 0.8f;
+            
+            return (xCondition && yCondition && zCondition) || isAlreadyOnSurface;
         }
+        else
+        {
+            // caso 2 : il portale è orizzontale
+            bool yCondition = Mathf.Abs(localPos.y) <= 0.3f;
+            bool xCondition = Mathf.Abs(localPos.x) <= 0.20f;
+            bool zCondition = localPos.z <= 1.5f;
+            bool isAlreadyOnSurface = localPos.z <= 1.4f && Mathf.Abs(localPos.x) <= 0.8f && Mathf.Abs(localPos.y) <= 1.4f;
 
-        // caso 2 : il portale è orizzontale
-        //        : devo controllare tutti e tre gli assi
-        Debug.Log("TILT : " + tilt);
-
-        return false;
+            return (xCondition && yCondition && zCondition) || isAlreadyOnSurface;
+        }
     }
 
     void OnTriggerEnter(Collider other)
