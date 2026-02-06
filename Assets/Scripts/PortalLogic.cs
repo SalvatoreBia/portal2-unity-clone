@@ -2,6 +2,7 @@ using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.SocialPlatforms;
 using UnityEngine.UIElements;
+using System.Collections.Generic;
 
 public class PortalLogic : MonoBehaviour
 {
@@ -128,7 +129,7 @@ public class PortalLogic : MonoBehaviour
 
     // --- Portal Clipping Globals ---
     private static float _cachedMainNear = -1.0f;
-    private static System.Collections.Generic.List<PortalLogic> _activePortals = new System.Collections.Generic.List<PortalLogic>();
+    private static List<PortalLogic> _activePortals = new();
     private static Vector4[] _portalPositions = new Vector4[2];
     private static Vector4[] _portalRight = new Vector4[2];
     private static Vector4[] _portalUp = new Vector4[2];
@@ -151,6 +152,25 @@ public class PortalLogic : MonoBehaviour
     {
         PortalCameraRenderer.UnregisterPortal(this);
         if (_activePortals.Contains(this)) _activePortals.Remove(this);
+    }
+
+    void OnDestroy()
+    {
+        // Quando un portale viene distrutto, aggiorna le proprietà shader globali
+        // per rimuovere gli artefatti visivi (i "buchi" rimasti)
+        if (_activePortals.Contains(this))
+        {
+            _activePortals.Remove(this);
+        }
+        
+        // Forza l'aggiornamento delle proprietà shader globali
+        UpdateGlobalShaderProperties();
+        
+        // Se non ci sono più portali attivi, resetta tutto a 0
+        if (_activePortals.Count == 0)
+        {
+            Shader.SetGlobalInt(_ID_PortalCount, 0);
+        }
     }
     
     // Store original position/scale for dynamic movement logic
