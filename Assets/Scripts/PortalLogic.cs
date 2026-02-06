@@ -574,26 +574,29 @@ public class PortalLogic : MonoBehaviour
         }
 
         Vector3 localPos = _surface.transform.InverseTransformPoint(obj.transform.position);
-        Debug.Log("POSITION : " + localPos);
         float tilt = Mathf.Abs(GetPortalTilt());
 
+        bool xCondition, yCondition, zCondition;
+        bool isAlreadyOnSurface;
         if (tilt <= .001f)
         {
             // caso 1 : il portale è verticale
-            bool xCondition  = Mathf.Abs(localPos.x) <= 0.25f;
-            bool yCondition  = Mathf.Abs(localPos.y) <= 0.15f;
-            bool zCondition  = localPos.z <= 1.0f;
-            bool isAlreadyOnSurface = localPos.z <= 0.8f;
+            xCondition  = Mathf.Abs(localPos.x) <= 0.25f;
+            yCondition  = Mathf.Abs(localPos.y) <= 0.15f;
+            zCondition  = localPos.z <= 1.0f;
+            isAlreadyOnSurface = localPos.z <= 0.8f;
             
             return (xCondition && yCondition && zCondition) || isAlreadyOnSurface;
         }
         else
         {
             // caso 2 : il portale è orizzontale
-            bool yCondition = Mathf.Abs(localPos.y) <= 0.3f;
-            bool xCondition = Mathf.Abs(localPos.x) <= 0.20f;
-            bool zCondition = localPos.z <= 1.5f;
-            bool isAlreadyOnSurface = localPos.z <= 1.4f && Mathf.Abs(localPos.x) <= 0.8f && Mathf.Abs(localPos.y) <= 1.4f;
+            yCondition = Mathf.Abs(localPos.y) <= 0.3f;
+            xCondition = Mathf.Abs(localPos.x) <= 0.20f;
+            zCondition = localPos.z <= 1.5f;
+            isAlreadyOnSurface = localPos.z <= 1.2f;
+
+            Debug.Log("xCondition : " + xCondition + "\nxCondition : " + yCondition + "\nzCondition : " + zCondition + "\nisAlreadyOnSurface : " + isAlreadyOnSurface);
 
             return (xCondition && yCondition && zCondition) || isAlreadyOnSurface;
         }
@@ -622,7 +625,7 @@ public class PortalLogic : MonoBehaviour
     void OnTriggerExit(Collider other)
     {
         if (!_isActive) return;
-        // IgnoreWallCollision(other, false);
+        IgnoreWallCollision(other, false);
         if (other.gameObject.name.ToLower() == "player")
         {
             BackPhantom.Destroy();
@@ -739,6 +742,7 @@ public class PortalLogic : MonoBehaviour
         return Vector3.Dot(transform.forward, Vector3.up);
     }
 
+    /*
     public void AdjustTriggerSize()
     {
         Vector3 newCenter = new(0f, 0f, _disableWallCollisionTrigger.center.z);
@@ -752,6 +756,7 @@ public class PortalLogic : MonoBehaviour
 
         _disableWallCollisionTrigger.center = newCenter;
     }
+    */
 
 
 }

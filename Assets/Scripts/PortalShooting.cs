@@ -978,7 +978,7 @@ public class PortalShooting : MonoBehaviour
         logic.AssignColor(portalMaterial);
 
         portalRef.transform.SetParent(parent, true);
-        logic.AdjustTriggerSize();
+        // logic.AdjustTriggerSize();
         Managers.Portal.SetPortal(portalRef, portalColor);
 
         if (Managers.GameMenu != null)
