@@ -1,5 +1,6 @@
 using NUnit.Framework;
 using UnityEngine;
+using UnityEngine.SocialPlatforms;
 using UnityEngine.UIElements;
 
 public class PortalLogic : MonoBehaviour
@@ -436,6 +437,7 @@ public class PortalLogic : MonoBehaviour
         screenRenderer.shadowCastingMode = initialShadowMode;
     }
 
+    /*
     private bool ShouldIgnoreWallCollision(Collider col)
     {
         if (col.gameObject.GetComponent<TeleportableObject>() == null)
@@ -459,6 +461,35 @@ public class PortalLogic : MonoBehaviour
                 return true;
             }
         }
+
+        return false;
+    }
+    */
+
+    private bool ShouldIgnoreWallCollision(Collider col)
+    {
+        GameObject obj = col.gameObject;
+        if (obj.GetComponent<TeleportableObject>() == null)
+        {
+            return false;
+        }
+
+        Vector3 localPos = _surface.transform.InverseTransformPoint(obj.transform.position);
+        float tilt = Mathf.Abs(GetPortalTilt());
+
+        // caso 1 : il portale è verticale
+        //          mi basta solo controllare gli assi x e z
+        bool xCondition  = localPos.x <= 0.25f && localPos.x >= -0.25f;
+        bool zCondition  = localPos.z <= 1.0f;
+        bool isAlreadyOnSurface = localPos.z <= 0.8f;
+        if (tilt <= .001f && ((xCondition && zCondition) || isAlreadyOnSurface))
+        {
+            return true;
+        }
+
+        // caso 2 : il portale è orizzontale
+        //        : devo controllare tutti e tre gli assi
+        Debug.Log("TILT : " + tilt);
 
         return false;
     }
@@ -598,22 +629,23 @@ public class PortalLogic : MonoBehaviour
         return _isActive;
     }
 
+    private float GetPortalTilt()
+    {
+        return Vector3.Dot(transform.forward, Vector3.up);
+    }
+
     public void AdjustTriggerSize()
     {
-        BoxCollider trigger = GetComponent<BoxCollider>();
-
-        Vector3 newCenter = new Vector3(0f, 0f, trigger.center.z);
-
-        float dot = Vector3.Dot(transform.forward, Vector3.up);
-
-        Vector3 oldSize = trigger.size;
-        trigger.size = new Vector3(
+        Vector3 newCenter = new(0f, 0f, _disableWallCollisionTrigger.center.z);
+        float dot = GetPortalTilt();
+        Vector3 oldSize = _disableWallCollisionTrigger.size;
+        _disableWallCollisionTrigger.size = new Vector3(
             oldSize.x - (triggerScaleFactorX * dot),
             oldSize.y - (triggerScaleFactorY * dot),
             oldSize.z + triggerZExpansion
         );
 
-        trigger.center = newCenter;
+        _disableWallCollisionTrigger.center = newCenter;
     }
 
 
