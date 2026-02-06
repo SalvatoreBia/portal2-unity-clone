@@ -40,10 +40,10 @@ public class GameMenuController : MonoBehaviour
 
     private void PlayClickSound()
     {
-        if (clickSound != null && _uiAudioSource != null)
+        if (clickSound != null)
         {
             float vol = PlayerPrefs.GetFloat("EffectsVolume", 1.0f);
-            _uiAudioSource.PlayOneShot(clickSound, vol);
+            AudioUtils.PlaySoundPersistent(clickSound, vol);
         }
     }
 
@@ -164,6 +164,22 @@ public class GameMenuController : MonoBehaviour
             if (isPaused) Unpause();
             else Pause();
         }
+
+        if (isPaused || IsDeathPanelActive)
+        {
+            if (Input.GetKeyDown(KeyCode.R))
+            {
+                RestartLevel();
+            }
+            else if (Input.GetKeyDown(KeyCode.M))
+            {
+                LoadMainMenu();
+            }
+            else if (Input.GetKeyDown(KeyCode.Q))
+            {
+                QuitGame();
+            }
+        }
     }
 
     /// <summary>
@@ -200,6 +216,8 @@ public class GameMenuController : MonoBehaviour
         Time.timeScale = 1f;
     }
 
+
+
     /// <summary>
     /// Pauses the game.
     /// </summary>
@@ -216,6 +234,8 @@ public class GameMenuController : MonoBehaviour
         Cursor.visible = true;
 
         ToggleGameplayScripts(false);
+
+
     }
 
     /// <summary>
@@ -251,6 +271,8 @@ public class GameMenuController : MonoBehaviour
 
         ToggleGameplayScripts(false);
     }
+
+
 
     public void RestartLevel()
     {
