@@ -459,6 +459,7 @@ GameObject:
   - component: {fileID: 4895310335526070136}
   - component: {fileID: 6486521896486256343}
   - component: {fileID: 7349271445688699036}
+  - component: {fileID: 8130092567929706062}
   m_Layer: 0
   m_Name: DoorLP
   m_TagString: Untagged
@@ -503,6 +504,7 @@ MonoBehaviour:
   rightDoor: {fileID: 4943674317424246279}
   openDistance: 1.2
   speed: 5
+  _soundSource: {fileID: 8130092567929706062}
 --- !u!82 &7349271445688699036
 AudioSource:
   m_ObjectHideFlags: 0
@@ -514,7 +516,7 @@ AudioSource:
   serializedVersion: 4
   OutputAudioMixerGroup: {fileID: 0}
   m_audioClip: {fileID: 0}
-  m_Resource: {fileID: 0}
+  m_Resource: {fileID: 8300000, guid: 2215605a641c5f448b6eced232cfbff2, type: 3}
   m_PlayOnAwake: 0
   m_Volume: 1
   m_Pitch: 1
@@ -600,6 +602,21 @@ AudioSource:
     m_PreInfinity: 2
     m_PostInfinity: 2
     m_RotationOrder: 4
+--- !u!114 &8130092567929706062
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3977241808602408381}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e3317d2f428e1254c98a73fe3454eadb, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::SoundSource
+  _type: 1
+  _maxVolume: 1
+  _isActive: 1
 --- !u!1 &5382237748214638757
 GameObject:
   m_ObjectHideFlags: 0
