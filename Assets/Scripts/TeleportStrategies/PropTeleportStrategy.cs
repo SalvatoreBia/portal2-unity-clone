@@ -210,6 +210,21 @@ public class PropTeleportStrategy : ITeleportStrategy
             // Store portal references
             _currentFromPortal = fromPortal;
             _currentToPortal = toPortal;
+            
+            // Disable collision between clone and destination wall
+            // The clone spawns behind the destination portal and may not trigger OnTriggerEnter
+            PortalLogic toPortalLogic = toPortal.GetComponent<PortalLogic>();
+            if (toPortalLogic != null && _context.Clone != null)
+            {
+                Collider cloneCollider = _context.Clone.GetComponent<Collider>();
+                if (cloneCollider != null)
+                {
+                    // Use RegisterClone to ensure consistent state and prevent double counting
+                    // This handles tracking and collision disabling in one go
+                    toPortalLogic.RegisterClone(cloneCollider);
+                    Debug.Log($"[PROP_TELEPORT] Registered clone override with dest wall");
+                }
+            }
             _isInPortalZone = true;
 
             // Initialize safety tracking
@@ -249,29 +264,8 @@ public class PropTeleportStrategy : ITeleportStrategy
         // Cooldown check
         if (Time.time < _context.GetNextTeleportTime()) return;
 
-        // Disable collision with the wall where the portal is placed
-        Collider wallCollider = GetParentCollider(fromPortal.transform, 1);
-        if (wallCollider != null)
-        {
-            Collider propCollider = _context.gameObject.GetComponent<Collider>();
-            if (propCollider != null)
-            {
-                Physics.IgnoreCollision(propCollider, wallCollider);
-            }
-        }
-
-        // Disable collision for Clone with destination wall
-        Collider destWallCollider = GetParentCollider(toPortal.transform, 1);
-        if (destWallCollider != null)
-        {
-            if (_context.Clone != null) {
-                Collider cloneCollider = _context.Clone.GetComponent<Collider>();
-                if (cloneCollider != null)
-                {
-                    Physics.IgnoreCollision(cloneCollider, destWallCollider);
-                }
-            }
-        }
+        // NOTE: Wall collision is now managed by PortalLogic's OnTriggerEnter/Exit
+        // with reference counting - no need to manually disable here
 
         // Check if held by player - improved detection
         _isHeld = _context.isHeld;  // Primary check: TeleportableObject flag
@@ -709,6 +703,23 @@ public class PropTeleportStrategy : ITeleportStrategy
                 cloneTeleportable.OnPortalEnter(toPortal, fromPortal);
             }
 
+            // FIX: Restore collision with the source portal's wall (for original)
+            // Teleportation bypasses OnTriggerExit, so we must explicitly restore collisions
+            PortalLogic sourcePortalLogic = fromPortal.GetComponent<PortalLogic>();
+            if (sourcePortalLogic != null)
+            {
+                Collider propCollider = _context.GetComponent<Collider>();
+                if (propCollider != null)
+                {
+                    sourcePortalLogic.RestoreCollisionForObject(propCollider);
+                }
+            }
+            
+            // NOTE: Clone collision with destination wall is NOT restored here
+            // The clone will naturally exit the destination portal's trigger,
+            // which will restore collision via OnTriggerExit (with distance check)
+            // Restoring it here immediately would cause a physics push
+
             // Reset portal zone state before destroying
             _isInPortalZone = false;
             _currentFromPortal = null;
@@ -796,6 +807,19 @@ public class PropTeleportStrategy : ITeleportStrategy
                 // Force immediate creation of the "reverse" clone for visual continuity
                 cloneTeleportable.OnPortalEnter(toPortal, fromPortal);
             }
+
+            // FIX: Restore collision with the source portal's wall (for original)
+            PortalLogic sourcePortalLogic = fromPortal.GetComponent<PortalLogic>();
+            if (sourcePortalLogic != null)
+            {
+                Collider propCollider = _context.GetComponent<Collider>();
+                if (propCollider != null)
+                {
+                    sourcePortalLogic.RestoreCollisionForObject(propCollider);
+                }
+            }
+            
+            // NOTE: Clone collision with destination wall is NOT restored here
 
             // Reset portal zone state before destroying
             _isInPortalZone = false;

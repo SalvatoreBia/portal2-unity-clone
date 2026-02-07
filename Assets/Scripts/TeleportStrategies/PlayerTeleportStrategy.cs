@@ -479,6 +479,18 @@ public class PlayerTeleportStrategy : ITeleportStrategy
 
         _context.transform.SetPositionAndRotation(targetPosition, finalRot);
         Physics.SyncTransforms();
+        
+        // FIX: Restore collision with the source portal's wall
+        // Teleportation bypasses OnTriggerExit, so we must explicitly restore collisions
+        PortalLogic sourcePortalLogic = fromPortal.GetComponent<PortalLogic>();
+        if (sourcePortalLogic != null)
+        {
+            Collider playerCollider = _context.GetComponent<Collider>();
+            if (playerCollider != null)
+            {
+                sourcePortalLogic.RestoreCollisionForObject(playerCollider);
+            }
+        }
 
         if (cameraTransform != null)
         {
