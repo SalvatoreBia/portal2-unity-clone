@@ -38,9 +38,12 @@ public class PropTeleportStrategy : ITeleportStrategy
     private const float FLOOR_PORTAL_DOT_THRESHOLD = 0.85f;
     private const float MIN_FLOOR_EXIT_SPEED = 3.0f;
 
-    private static Quaternion GetPortalDelta(Transform fromPortal, Transform toPortal)
+    private static Quaternion CalculateRotationThroughPortal(Transform fromPortal, Transform toPortal, Quaternion originalRotation)
     {
-        return toPortal.rotation * Quaternion.AngleAxis(180f, toPortal.up) * Quaternion.Inverse(fromPortal.rotation);
+        // Usa lo stesso approccio di BackPhantom per una trasformazione corretta della rotazione
+        Quaternion halfTurn = Quaternion.Euler(0, 180, 0);
+        Quaternion relativeRot = Quaternion.Inverse(fromPortal.rotation) * originalRotation;
+        return toPortal.rotation * halfTurn * relativeRot;
     }
 
     public PropTeleportStrategy(TeleportableObject context)
@@ -394,28 +397,31 @@ public class PropTeleportStrategy : ITeleportStrategy
             }
         }
 
-        // Calculate transformation matrices
-        Quaternion deltaOrigToClone = GetPortalDelta(fromPortal.transform, toPortal.transform);
-        Quaternion deltaCloneToOrig = Quaternion.Inverse(deltaOrigToClone);
-
         // --- 1. Resting Deadzone check ---
         // Calculate where the clone *should* be
         Vector3 localPos = fromPortal.transform.InverseTransformPoint(_context.transform.position);
         Vector3 mirroredLocalPos = new Vector3(-localPos.x, localPos.y, -localPos.z);
         Vector3 targetClonePos = toPortal.transform.TransformPoint(mirroredLocalPos);
+        Quaternion targetCloneRot = CalculateRotationThroughPortal(fromPortal.transform, toPortal.transform, _context.transform.rotation);
 
         float positionError = Vector3.Distance(cloneRb.position, targetClonePos);
+        float rotationError = Quaternion.Angle(cloneRb.rotation, targetCloneRot);
 
         // If error is tiny AND both objects are relatively slow, do nothing.
         // This prevents micro-jitter when resting on the floor.
         const float RESTING_ERROR_THRESHOLD = 0.02f;
+        const float RESTING_ROTATION_THRESHOLD = 1.0f;
         const float RESTING_VELOCITY_THRESHOLD = 0.1f;
+        const float RESTING_ANGULAR_VELOCITY_THRESHOLD = 0.1f;
 
-        if (positionError < RESTING_ERROR_THRESHOLD && 
-            origRb.linearVelocity.magnitude < RESTING_VELOCITY_THRESHOLD && 
-            cloneRb.linearVelocity.magnitude < RESTING_VELOCITY_THRESHOLD)
+        if (positionError < RESTING_ERROR_THRESHOLD &&
+            rotationError < RESTING_ROTATION_THRESHOLD &&
+            origRb.linearVelocity.magnitude < RESTING_VELOCITY_THRESHOLD &&
+            cloneRb.linearVelocity.magnitude < RESTING_VELOCITY_THRESHOLD &&
+            origRb.angularVelocity.magnitude < RESTING_ANGULAR_VELOCITY_THRESHOLD &&
+            cloneRb.angularVelocity.magnitude < RESTING_ANGULAR_VELOCITY_THRESHOLD)
         {
-            return; 
+            return;
         }
 
         // --- 2. Authority Check via Collision Detection ---
@@ -438,7 +444,7 @@ public class PropTeleportStrategy : ITeleportStrategy
         if (cloneIsMaster)
         {
             // Sync Clone (Master) -> Original (Slave)
-            SyncHard(fromPortal, toPortal, deltaCloneToOrig, 
+            SyncHard(fromPortal, toPortal, 
                 _context.Clone.transform, cloneRb, 
                 _context.transform, origRb, 
                 true);
@@ -446,7 +452,7 @@ public class PropTeleportStrategy : ITeleportStrategy
         else
         {
             // Sync Original (Master) -> Clone (Slave)
-            SyncHard(fromPortal, toPortal, deltaOrigToClone,
+            SyncHard(fromPortal, toPortal,
                 _context.transform, origRb, 
                 _context.Clone.transform, cloneRb, 
                 false);
@@ -461,7 +467,6 @@ public class PropTeleportStrategy : ITeleportStrategy
 
     private void SyncHard(
         GameObject fromPortal, GameObject toPortal,
-        Quaternion rotationDelta,
         Transform masterT, Rigidbody masterRb,
         Transform slaveT, Rigidbody slaveRb,
         bool isCloneToOrig)
@@ -477,8 +482,8 @@ public class PropTeleportStrategy : ITeleportStrategy
         Vector3 mirroredLocalPos = new Vector3(-localPos.x, localPos.y, -localPos.z);
         Vector3 targetSlavePos = slavePortal.TransformPoint(mirroredLocalPos);
 
-        // Calculate Slave Target Rotation
-        Quaternion targetSlaveRot = rotationDelta * masterT.rotation;
+        // Calculate Slave Target Rotation using the correct formula
+        Quaternion targetSlaveRot = CalculateRotationThroughPortal(masterPortal, slavePortal, masterT.rotation);
 
         // Apply HARD Sync - Immediate position snap for responsiveness
         // Use transform directly instead of MovePosition to eliminate interpolation delay
@@ -506,10 +511,8 @@ public class PropTeleportStrategy : ITeleportStrategy
         Vector3 targetLocalPos = new Vector3(-localPos.x, localPos.y, -localPos.z);
         position = toPortal.transform.TransformPoint(targetLocalPos);
 
-        // Calculate rotation
-        Quaternion delta = GetPortalDelta(fromPortal.transform, toPortal.transform);
-
-        rotation = delta * original.rotation;
+        // Calculate rotation using the corrected formula
+        rotation = CalculateRotationThroughPortal(fromPortal.transform, toPortal.transform, original.rotation);
     }
 
     private void CreateClone(GameObject fromPortal, GameObject toPortal)
@@ -612,8 +615,7 @@ public class PropTeleportStrategy : ITeleportStrategy
         Vector3 targetClonePos = toPortal.transform.TransformPoint(mirroredLocalPos);
 
         // Calculate rotation
-        Quaternion delta = GetPortalDelta(fromPortal.transform, toPortal.transform);
-        Quaternion targetCloneRot = delta * _context.transform.rotation;
+        Quaternion targetCloneRot = CalculateRotationThroughPortal(fromPortal.transform, toPortal.transform, _context.transform.rotation);
 
         // Apply to clone
         Rigidbody cloneRb = _context.Clone.GetComponent<Rigidbody>();
