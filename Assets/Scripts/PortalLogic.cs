@@ -964,7 +964,10 @@ public class PortalLogic : MonoBehaviour
         // Offset the clip plane slightly INTO the portal to ensure the frame geometry is fully clipped
         // This fixes artifacts when portals are parallel (frame extends past the zero-offset plane)
         // Keep offset small (0.02) to avoid interacting with nearClipLimit and causing flashing
-        Vector3 offsetPos = pos + normal * 0.02f;
+        // Offset the clip plane slightly INTO the portal to ensure the frame geometry is fully clipped
+        // PREVIOUSLY: 0.02f (2cm) -> Caused a visible gap/seam with clones
+        // FIX: Reduced to 0.001f (1mm) to minimize the gap while still avoiding Z-fighting.
+        Vector3 offsetPos = pos + normal * 0.001f;
         Matrix4x4 m = cam.worldToCameraMatrix;
         Vector3 cpos = m.MultiplyPoint(offsetPos);
         // Vector3 point = m.inverse.MultiplyPoint(new Vector3(0.0f, 0.0f, 0.0f));
