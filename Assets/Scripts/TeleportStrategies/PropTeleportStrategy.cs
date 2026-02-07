@@ -38,9 +38,12 @@ public class PropTeleportStrategy : ITeleportStrategy
     private const float FLOOR_PORTAL_DOT_THRESHOLD = 0.85f;
     private const float MIN_FLOOR_EXIT_SPEED = 3.0f;
 
-    private static Quaternion GetPortalDelta(Transform fromPortal, Transform toPortal)
+    private static Quaternion CalculateRotationThroughPortal(Transform fromPortal, Transform toPortal, Quaternion originalRotation)
     {
-        return toPortal.rotation * Quaternion.AngleAxis(180f, toPortal.up) * Quaternion.Inverse(fromPortal.rotation);
+        // Usa lo stesso approccio di BackPhantom per una trasformazione corretta della rotazione
+        Quaternion halfTurn = Quaternion.Euler(0, 180, 0);
+        Quaternion relativeRot = Quaternion.Inverse(fromPortal.rotation) * originalRotation;
+        return toPortal.rotation * halfTurn * relativeRot;
     }
 
     public PropTeleportStrategy(TeleportableObject context)
@@ -52,6 +55,22 @@ public class PropTeleportStrategy : ITeleportStrategy
     public void FixedUpdate()
     {
         if (!_isInPortalZone) return;
+
+        // === FIX: Validazione portali nel FixedUpdate ===
+        // Se uno dei portali è stato distrutto/disabilitato, pulisci lo stato
+        if (_currentFromPortal != null && !_currentFromPortal.activeInHierarchy)
+        {
+            Debug.LogWarning("[PropTeleportStrategy] Portale di partenza distrutto durante FixedUpdate. Esco dalla zona.");
+            OnPortalExit();
+            return;
+        }
+
+        if (_currentToPortal != null && !_currentToPortal.activeInHierarchy)
+        {
+            Debug.LogWarning("[PropTeleportStrategy] Portale di destinazione distrutto durante FixedUpdate. Esco dalla zona.");
+            OnPortalExit();
+            return;
+        }
 
         // Update Local Tracking if portal exists
         if (_currentFromPortal != null)
@@ -174,11 +193,17 @@ public class PropTeleportStrategy : ITeleportStrategy
 
     public void OnPortalEnter(GameObject fromPortal, GameObject toPortal)
     {
+        Debug.Log($"[PROP_TELEPORT] OnPortalEnter - Object: {_context.gameObject.name}, From: {fromPortal?.name}, To: {toPortal?.name}");
         if (toPortal != null && _context.Clone == null)
         {
             // Skip if this is already a clone
-            if (_context.gameObject.name.EndsWith("_")) return;
+            if (_context.gameObject.name.EndsWith("_")) 
+            {
+                Debug.Log($"[PROP_TELEPORT] Skipping - this is already a clone: {_context.gameObject.name}");
+                return;
+            }
             
+            Debug.Log($"[PROP_TELEPORT] Creating clone for {_context.gameObject.name}");
             CreateClone(fromPortal, toPortal);
             SetClonePositionAndRotation(fromPortal, toPortal);
             
@@ -202,6 +227,8 @@ public class PropTeleportStrategy : ITeleportStrategy
             // Initialize Local Tracking
             _lastLocalPos = fromPortal.transform.InverseTransformPoint(_context.transform.position);
             _lastLocalRot = Quaternion.Inverse(fromPortal.transform.rotation) * _context.transform.rotation;
+            
+            Debug.Log($"[PROP_TELEPORT] OnPortalEnter complete for {_context.gameObject.name}");
         }
     }
 
@@ -209,6 +236,15 @@ public class PropTeleportStrategy : ITeleportStrategy
     {
         // Skip if this is already a clone
         if (_context.gameObject.name.EndsWith("_")) return;
+        
+        // === FIX: Validazione che il portale di destinazione sia ancora valido ===
+        // Se toPortal è stato distrutto/disabilitato, interrompi
+        if (toPortal == null || !toPortal.activeInHierarchy)
+        {
+            Debug.LogWarning("[PropTeleportStrategy] Portale di destinazione non valido in OnPortalStay. Esco dalla zona.");
+            OnPortalExit();
+            return;
+        }
         
         // Cooldown check
         if (Time.time < _context.GetNextTeleportTime()) return;
@@ -288,6 +324,15 @@ public class PropTeleportStrategy : ITeleportStrategy
         // Teleport when crossing the portal plane (Z goes from positive to negative)
         if (currentDot < 0.0f && lastDot >= 0.0f)
         {
+            // === FIX: Validazione portali prima di teleportare ===
+            // Se uno dei portali non è più valido, annulla il teleporto
+            if (!fromPortal.activeInHierarchy || !toPortal.activeInHierarchy)
+            {
+                Debug.LogWarning("[PropTeleportStrategy] Tentativo di teleportare attraverso portale non valido. Annullo.");
+                OnPortalExit();
+                return;
+            }
+
             Debug.Log(_context.isHeld);
             CompleteTeleport(fromPortal, toPortal, _context.isHeld);
         }
@@ -295,6 +340,7 @@ public class PropTeleportStrategy : ITeleportStrategy
 
     public void OnPortalExit()
     {
+        Debug.Log($"[PROP_TELEPORT] OnPortalExit - Object: {_context.gameObject.name}, HasClone: {_context.Clone != null}");
         // Check if exit is due to portal destruction
         if (_isInPortalZone)
         {
@@ -312,9 +358,11 @@ public class PropTeleportStrategy : ITeleportStrategy
         // Destroy clone when exiting portal without teleporting
         if (_context.Clone != null)
         {
+            Debug.Log($"[PROP_TELEPORT] Destroying clone: {_context.Clone.name}");
             Object.Destroy(_context.Clone);
             _context.Clone = null;
         }
+        Debug.Log($"[PROP_TELEPORT] OnPortalExit complete");
     }
 
     private void SynchronizePhysics(GameObject fromPortal, GameObject toPortal)
@@ -349,28 +397,31 @@ public class PropTeleportStrategy : ITeleportStrategy
             }
         }
 
-        // Calculate transformation matrices
-        Quaternion deltaOrigToClone = GetPortalDelta(fromPortal.transform, toPortal.transform);
-        Quaternion deltaCloneToOrig = Quaternion.Inverse(deltaOrigToClone);
-
         // --- 1. Resting Deadzone check ---
         // Calculate where the clone *should* be
         Vector3 localPos = fromPortal.transform.InverseTransformPoint(_context.transform.position);
         Vector3 mirroredLocalPos = new Vector3(-localPos.x, localPos.y, -localPos.z);
         Vector3 targetClonePos = toPortal.transform.TransformPoint(mirroredLocalPos);
+        Quaternion targetCloneRot = CalculateRotationThroughPortal(fromPortal.transform, toPortal.transform, _context.transform.rotation);
 
         float positionError = Vector3.Distance(cloneRb.position, targetClonePos);
+        float rotationError = Quaternion.Angle(cloneRb.rotation, targetCloneRot);
 
         // If error is tiny AND both objects are relatively slow, do nothing.
         // This prevents micro-jitter when resting on the floor.
         const float RESTING_ERROR_THRESHOLD = 0.02f;
+        const float RESTING_ROTATION_THRESHOLD = 1.0f;
         const float RESTING_VELOCITY_THRESHOLD = 0.1f;
+        const float RESTING_ANGULAR_VELOCITY_THRESHOLD = 0.1f;
 
-        if (positionError < RESTING_ERROR_THRESHOLD && 
-            origRb.linearVelocity.magnitude < RESTING_VELOCITY_THRESHOLD && 
-            cloneRb.linearVelocity.magnitude < RESTING_VELOCITY_THRESHOLD)
+        if (positionError < RESTING_ERROR_THRESHOLD &&
+            rotationError < RESTING_ROTATION_THRESHOLD &&
+            origRb.linearVelocity.magnitude < RESTING_VELOCITY_THRESHOLD &&
+            cloneRb.linearVelocity.magnitude < RESTING_VELOCITY_THRESHOLD &&
+            origRb.angularVelocity.magnitude < RESTING_ANGULAR_VELOCITY_THRESHOLD &&
+            cloneRb.angularVelocity.magnitude < RESTING_ANGULAR_VELOCITY_THRESHOLD)
         {
-            return; 
+            return;
         }
 
         // --- 2. Authority Check via Collision Detection ---
@@ -393,7 +444,7 @@ public class PropTeleportStrategy : ITeleportStrategy
         if (cloneIsMaster)
         {
             // Sync Clone (Master) -> Original (Slave)
-            SyncHard(fromPortal, toPortal, deltaCloneToOrig, 
+            SyncHard(fromPortal, toPortal, 
                 _context.Clone.transform, cloneRb, 
                 _context.transform, origRb, 
                 true);
@@ -401,7 +452,7 @@ public class PropTeleportStrategy : ITeleportStrategy
         else
         {
             // Sync Original (Master) -> Clone (Slave)
-            SyncHard(fromPortal, toPortal, deltaOrigToClone,
+            SyncHard(fromPortal, toPortal,
                 _context.transform, origRb, 
                 _context.Clone.transform, cloneRb, 
                 false);
@@ -416,7 +467,6 @@ public class PropTeleportStrategy : ITeleportStrategy
 
     private void SyncHard(
         GameObject fromPortal, GameObject toPortal,
-        Quaternion rotationDelta,
         Transform masterT, Rigidbody masterRb,
         Transform slaveT, Rigidbody slaveRb,
         bool isCloneToOrig)
@@ -432,8 +482,8 @@ public class PropTeleportStrategy : ITeleportStrategy
         Vector3 mirroredLocalPos = new Vector3(-localPos.x, localPos.y, -localPos.z);
         Vector3 targetSlavePos = slavePortal.TransformPoint(mirroredLocalPos);
 
-        // Calculate Slave Target Rotation
-        Quaternion targetSlaveRot = rotationDelta * masterT.rotation;
+        // Calculate Slave Target Rotation using the correct formula
+        Quaternion targetSlaveRot = CalculateRotationThroughPortal(masterPortal, slavePortal, masterT.rotation);
 
         // Apply HARD Sync - Immediate position snap for responsiveness
         // Use transform directly instead of MovePosition to eliminate interpolation delay
@@ -461,10 +511,8 @@ public class PropTeleportStrategy : ITeleportStrategy
         Vector3 targetLocalPos = new Vector3(-localPos.x, localPos.y, -localPos.z);
         position = toPortal.transform.TransformPoint(targetLocalPos);
 
-        // Calculate rotation
-        Quaternion delta = GetPortalDelta(fromPortal.transform, toPortal.transform);
-
-        rotation = delta * original.rotation;
+        // Calculate rotation using the corrected formula
+        rotation = CalculateRotationThroughPortal(fromPortal.transform, toPortal.transform, original.rotation);
     }
 
     private void CreateClone(GameObject fromPortal, GameObject toPortal)
@@ -567,8 +615,7 @@ public class PropTeleportStrategy : ITeleportStrategy
         Vector3 targetClonePos = toPortal.transform.TransformPoint(mirroredLocalPos);
 
         // Calculate rotation
-        Quaternion delta = GetPortalDelta(fromPortal.transform, toPortal.transform);
-        Quaternion targetCloneRot = delta * _context.transform.rotation;
+        Quaternion targetCloneRot = CalculateRotationThroughPortal(fromPortal.transform, toPortal.transform, _context.transform.rotation);
 
         // Apply to clone
         Rigidbody cloneRb = _context.Clone.GetComponent<Rigidbody>();
@@ -585,7 +632,22 @@ public class PropTeleportStrategy : ITeleportStrategy
 
     private void CompleteTeleport(GameObject fromPortal, GameObject toPortal, bool isHeld)
     {
-        if (_context.Clone == null) return;
+        Debug.Log($"[PROP_COMPLETE_TELEPORT] Starting - Object: {_context.gameObject.name}, IsHeld: {isHeld}, HasClone: {_context.Clone != null}");
+        // === FIX: Validazione portali prima del complete teleport ===
+        // Se uno dei portali è stato distrutto/disabilitato, annulla il teleporto
+        if (fromPortal == null || toPortal == null || 
+            !fromPortal.activeInHierarchy || !toPortal.activeInHierarchy)
+        {
+            Debug.LogWarning($"[PROP_COMPLETE_TELEPORT] Portal(s) not valid! From: {fromPortal?.name ?? "NULL"} (active: {fromPortal?.activeInHierarchy}), To: {toPortal?.name ?? "NULL"} (active: {toPortal?.activeInHierarchy})");
+            OnPortalExit();
+            return;
+        }
+
+        if (_context.Clone == null)
+        {
+            Debug.LogWarning($"[PROP_COMPLETE_TELEPORT] Clone is NULL! Aborting.");
+            return;
+        }
 
         // Transfer velocity to clone
         Rigidbody cloneRb = _context.Clone.GetComponent<Rigidbody>();
@@ -747,15 +809,17 @@ public class PropTeleportStrategy : ITeleportStrategy
 
     private void DestroyObjectInWall()
     {
-        Debug.Log("Destroying object in wall");
+        Debug.LogError($"[PROP_DESTROY_IN_WALL] DESTROYING OBJECT IN WALL: {_context.gameObject.name}. Clone: {_context.Clone?.name ?? "NULL"}");
         // Cleanup Clone
         if (_context.Clone != null)
         {
+            Debug.Log($"[PROP_DESTROY_IN_WALL] Destroying clone: {_context.Clone.name}");
             Object.Destroy(_context.Clone);
             _context.Clone = null;
         }
 
         // Cleanup Original
+        Debug.Log($"[PROP_DESTROY_IN_WALL] Destroying original: {_context.gameObject.name}");
         Object.Destroy(_context.gameObject);
 
         // Reset State

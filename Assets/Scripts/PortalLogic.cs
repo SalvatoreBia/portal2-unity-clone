@@ -23,6 +23,8 @@ public class PortalLogic : MonoBehaviour
     private Renderer screenRenderer;
 
     private BoxCollider _disableWallCollisionTrigger;
+    private readonly HashSet<Collider> _ignoredColliders = new();
+    private readonly HashSet<TeleportableObject> _objectsInTrigger = new();
 
     public void ResetSurfaceMaterial()
     {
@@ -31,17 +33,109 @@ public class PortalLogic : MonoBehaviour
 
     public void SetOtherPortal(GameObject p, Material m)
     {
+        // Se stiamo sostituendo il portale collegato, forza l'uscita di tutti gli oggetti nel trigger
+        bool wasReplaced = _otherPortal != null && _otherPortal != p;
+        
         _otherPortal = p;
         _otherPortalMaterial = m;
-        if (renderTexture != null)
+        if (renderTexture != null && _otherPortalMaterial != null)
         {
             _otherPortalMaterial.SetTexture("_MainTex", renderTexture);
             _otherPortalMaterial.SetInt("displayMask", 1);
         }
+        
+        if (wasReplaced)
+        {
+            Debug.Log($"[PORTAL_LOGIC] Other portal was replaced for {name}. Forcing collision reset.");
+            ResetIgnoredCollisions();
+        }
+    }
+
+    public void ClearOtherPortal()
+    {
+        Debug.Log($"[PORTAL_LOGIC] ClearOtherPortal called on {name}. Forcing exit on {_objectsInTrigger.Count} objects and resetting collisions.");
+        _otherPortal = null;
+        _otherPortalMaterial = null;
+        
+        // Forza l'uscita su tutti i TeleportableObjects attualmente nel trigger
+        ForceExitAllObjectsInTrigger();
+        
+        // FIX: Notifica anche tutti i PortalTeleport children per forzare l'uscita
+        NotifyPortalTeleportsOfInvalidLink();
+        
+        ResetIgnoredCollisions();
+    }
+    
+    private void NotifyPortalTeleportsOfInvalidLink()
+    {
+        try
+        {
+            // Trova tutti i TeleportableObject nella scena che potrebbero essere nel nostro trigger
+            TeleportableObject[] allTeleportables = Object.FindObjectsByType<TeleportableObject>(FindObjectsSortMode.None);
+            foreach (var to in allTeleportables)
+            {
+                try
+                {
+                    if (to == null || !to) continue;
+                    
+                    ITeleportStrategy strategy = to.GetStrategy();
+                    if (strategy is PlayerTeleportStrategy playerStrategy)
+                    {
+                        if (playerStrategy.IsOnPortalSurface())
+                        {
+                            // FIX: Controlla sia origine che destinazione
+                            if (playerStrategy.IsCurrentFromPortal(gameObject) || playerStrategy.IsCurrentToPortal(gameObject))
+                            {
+                                Debug.Log($"[PORTAL_LOGIC] Forcing player exit because this portal ({name}) lost its link.");
+                                to.OnPortalExit();
+                            }
+                        }
+                    }
+                }
+                catch (System.Exception) { }
+            }
+        }
+        catch (System.Exception) { }
+    }
+    
+    private void ForceExitAllObjectsInTrigger()
+    {
+        // Crea una copia per evitare modifiche durante l'iterazione
+        var objectsCopy = new List<TeleportableObject>(_objectsInTrigger);
+        
+        foreach (var to in objectsCopy)
+        {
+            try
+            {
+                if (to != null && to)
+                {
+                    Debug.Log($"[PORTAL_LOGIC] Forcing OnPortalExit on {to.gameObject.name} due to portal link change.");
+                    to.OnPortalExit();
+                }
+            }
+            catch (System.Exception) { }
+        }
+        
+        _objectsInTrigger.Clear();
     }
 
     public GameObject GetOtherPortal()
     {
+        // Validate the reference is still valid
+        if (_otherPortal == null) return null;
+        
+        // Unity implicit bool check catches destroyed objects
+        if (!_otherPortal) 
+        {
+            _otherPortal = null;
+            return null;
+        }
+        
+        if (!_otherPortal.activeInHierarchy)
+        {
+            return null;
+        }
+        
         return _otherPortal;
     }
 
@@ -146,12 +240,29 @@ public class PortalLogic : MonoBehaviour
 
     void OnDisable()
     {
+        ResetIgnoredCollisions();
         PortalCameraRenderer.UnregisterPortal(this);
         if (_activePortals.Contains(this)) _activePortals.Remove(this);
     }
 
     void OnDestroy()
     {
+        ResetIgnoredCollisions();
+        
+        // FIX: Notifica i player che stanno usando questo portale come destinazione
+        NotifyPlayersUsingThisAsDestination();
+        
+        // Notifica l'altro portale che questo è stato distrutto
+        if (_otherPortal != null && _otherPortal)
+        {
+            PortalLogic otherLogic = _otherPortal.GetComponent<PortalLogic>();
+            if (otherLogic != null)
+            {
+                Debug.Log($"[PORTAL_LOGIC] {name} being destroyed, notifying linked portal to clear reference.");
+                otherLogic.ClearOtherPortal();
+            }
+        }
+        
         // Quando un portale viene distrutto, aggiorna le proprietà shader globali
         // per rimuovere gli artefatti visivi (i "buchi" rimasti)
         if (_activePortals.Contains(this))
@@ -171,6 +282,43 @@ public class PortalLogic : MonoBehaviour
         // Distruggi gli oggetti del portale
         if (_surface != null) Destroy(_surface);
         if (_frame != null) Destroy(_frame);
+    }
+    
+    /// <summary>
+    /// Notifica tutti i player che stanno usando questo portale (come origine o destinazione)
+    /// Chiamare PRIMA di Destroy() per evitare race condition con ValidatePortalLinks.
+    /// </summary>
+    public void NotifyPlayersBeforeDestruction()
+    {
+        try
+        {
+            TeleportableObject[] allTeleportables = Object.FindObjectsByType<TeleportableObject>(FindObjectsSortMode.None);
+            foreach (var to in allTeleportables)
+            {
+                try
+                {
+                    if (to == null || !to) continue;
+                    
+                    ITeleportStrategy strategy = to.GetStrategy();
+                    if (strategy is PlayerTeleportStrategy playerStrategy)
+                    {
+                        if (playerStrategy.IsCurrentToPortal(gameObject) || playerStrategy.IsCurrentFromPortal(gameObject))
+                        {
+                            Debug.Log($"[PORTAL_LOGIC] Forcing player exit because portal ({name}) is about to be destroyed.");
+                            to.OnPortalExit();
+                        }
+                    }
+                }
+                catch (System.Exception) { }
+            }
+        }
+        catch (System.Exception) { }
+    }
+    
+    private void NotifyPlayersUsingThisAsDestination()
+    {
+        // Ora gestito da NotifyPlayersBeforeDestruction(), ma manteniamo come fallback
+        NotifyPlayersBeforeDestruction();
     }
     
     // Store original position/scale for dynamic movement logic
@@ -563,42 +711,62 @@ public class PortalLogic : MonoBehaviour
 
     private bool ShouldIgnoreWallCollision(Collider col)
     {
-        GameObject obj = col.gameObject;
-        if (obj.GetComponent<TeleportableObject>() == null)
+        try
         {
+            // If portal surface or collider is gone (portal destroyed/replaced) skip any logic
+            if (_surface == null || col == null) return false;
+
+            GameObject obj = col.gameObject;
+            if (obj == null || obj.GetComponent<TeleportableObject>() == null)
+            {
+                return false;
+            }
+
+            Vector3 localPos = _surface.transform.InverseTransformPoint(obj.transform.position);
+            float tilt = Mathf.Abs(GetPortalTilt());
+
+            bool xCondition, yCondition, zCondition;
+            bool isAlreadyOnSurface;
+            if (tilt <= .001f)
+            {
+                // caso 1 : il portale è verticale
+                xCondition  = Mathf.Abs(localPos.x) <= 0.25f;
+                yCondition  = Mathf.Abs(localPos.y) <= 0.15f;
+                zCondition  = localPos.z <= 1.0f;
+                isAlreadyOnSurface = xCondition && yCondition && localPos.z <= 0.8f;
+                
+                return (xCondition && yCondition && zCondition) || isAlreadyOnSurface;
+            }
+            else
+            {
+                // caso 2 : il portale è orizzontale
+                yCondition = Mathf.Abs(localPos.y) <= 0.3f;
+                xCondition = Mathf.Abs(localPos.x) <= 0.20f;
+                zCondition = localPos.z <= 1.5f;
+                isAlreadyOnSurface = xCondition && yCondition && localPos.z <= 1.2f;
+
+                return (xCondition && yCondition && zCondition) || isAlreadyOnSurface;
+            }
+        }
+        catch (MissingReferenceException ex)
+        {
+            Debug.LogWarning($"[PORTAL_LOGIC] ShouldIgnoreWallCollision skipped due to destroyed reference. Collider: {col?.name ?? "NULL"}, Surface: {_surface?.name ?? "NULL"}. Exception: {ex.Message}");
             return false;
-        }
-
-        Vector3 localPos = _surface.transform.InverseTransformPoint(obj.transform.position);
-        float tilt = Mathf.Abs(GetPortalTilt());
-
-        bool xCondition, yCondition, zCondition;
-        bool isAlreadyOnSurface;
-        if (tilt <= .001f)
-        {
-            // caso 1 : il portale è verticale
-            xCondition  = Mathf.Abs(localPos.x) <= 0.25f;
-            yCondition  = Mathf.Abs(localPos.y) <= 0.15f;
-            zCondition  = localPos.z <= 1.0f;
-            isAlreadyOnSurface = xCondition && yCondition && localPos.z <= 0.8f;
-            
-            return (xCondition && yCondition && zCondition) || isAlreadyOnSurface;
-        }
-        else
-        {
-            // caso 2 : il portale è orizzontale
-            yCondition = Mathf.Abs(localPos.y) <= 0.3f;
-            xCondition = Mathf.Abs(localPos.x) <= 0.20f;
-            zCondition = localPos.z <= 1.5f;
-            isAlreadyOnSurface = xCondition && yCondition && localPos.z <= 1.2f;
-
-            return (xCondition && yCondition && zCondition) || isAlreadyOnSurface;
         }
     }
 
     void OnTriggerEnter(Collider other)
     {
         if (!_isActive) return;
+        if (other == null) return;
+        
+        // Traccia i TeleportableObjects che entrano nel trigger
+        TeleportableObject to = other.GetComponent<TeleportableObject>();
+        if (to != null)
+        {
+            _objectsInTrigger.Add(to);
+        }
+        
         // IgnoreWallCollision(other, true);
         if (other.gameObject.name.ToLower() == "player")
         {
@@ -609,20 +777,106 @@ public class PortalLogic : MonoBehaviour
     void OnTriggerStay(Collider other)
     {
         if (!_isActive) return;
-        IgnoreWallCollision(other, ShouldIgnoreWallCollision(other));
-        if (other.gameObject.name.ToLower() == "player")
+        if (other == null) return;
+
+        try
         {
-            BackPhantom.Sync(gameObject, GetOtherPortal());
+            // Check if the collider's gameObject is still valid
+            if (!other || !other.gameObject) return;
+            
+            // FIX: Verifica che esista un portale di destinazione valido prima di ignorare le collisioni
+            // Se non c'è un portale collegato, NON dobbiamo permettere al giocatore di attraversare il muro
+            GameObject otherPortal = GetOtherPortal();
+            bool hasValidDestination = IsValidGameObject(otherPortal);
+            
+            bool shouldIgnore = hasValidDestination && ShouldIgnoreWallCollision(other);
+            bool isIgnored = _ignoredColliders.Contains(other);
+
+            if (shouldIgnore && !isIgnored)
+            {
+                IgnoreWallCollision(other, true);
+                Debug.Log($"[PORTAL_LOGIC] Ignoring collision between {other.name} and portal surface {name}");
+            }
+            else if (!shouldIgnore && isIgnored)
+            {
+                // FIX: Ripristina le collisioni sia quando l'oggetto esce dalla zona,
+                // sia quando il portale di destinazione diventa invalido
+                IgnoreWallCollision(other, false);
+                if (!hasValidDestination)
+                {
+                    Debug.Log($"[PORTAL_LOGIC] Restoring collision between {other.name} and portal surface {name} - no valid destination portal");
+                }
+                else
+                {
+                    Debug.Log($"[PORTAL_LOGIC] Restoring collision between {other.name} and portal surface {name} inside trigger");
+                }
+            }
+
+            if (other.gameObject.name.ToLower() == "player")
+            {
+                if (hasValidDestination)
+                {
+                    BackPhantom.Sync(gameObject, otherPortal);
+                }
+            }
+        }
+        catch (System.Exception)
+        {
+            // Object was destroyed mid-trigger, clean up if possible
+            try { _ignoredColliders.Remove(other); } catch { }
+        }
+    }
+    
+    /// <summary>
+    /// Helper statico per verificare se un GameObject è valido e attivo.
+    /// </summary>
+    private static bool IsValidGameObject(GameObject obj)
+    {
+        if (obj == null) return false;
+        try
+        {
+            if (!obj) return false;
+            return obj.activeInHierarchy;
+        }
+        catch (System.Exception)
+        {
+            return false;
         }
     }
 
     void OnTriggerExit(Collider other)
     {
         if (!_isActive) return;
-        IgnoreWallCollision(other, false);
-        if (other.gameObject.name.ToLower() == "player")
+        if (other == null) return;
+        
+        // Rimuovi dal tracciamento
+        try
         {
-            BackPhantom.Destroy();
+            TeleportableObject to = other.GetComponent<TeleportableObject>();
+            if (to != null)
+            {
+                _objectsInTrigger.Remove(to);
+            }
+        }
+        catch (System.Exception) { }
+        
+        try
+        {
+            if (!other || !other.gameObject) return;
+            
+            if (_ignoredColliders.Contains(other))
+            {
+                IgnoreWallCollision(other, false);
+                Debug.Log($"[PORTAL_LOGIC] Restoring collision between {other.name} and portal surface {name} on exit");
+            }
+            if (other.gameObject.name.ToLower() == "player")
+            {
+                BackPhantom.Destroy();
+            }
+        }
+        catch (System.Exception)
+        {
+            try { _ignoredColliders.Remove(other); } catch { }
         }
     }
 
@@ -639,12 +893,44 @@ public class PortalLogic : MonoBehaviour
     // portable surface where the portal is currently placed
     private void IgnoreWallCollision(Collider other, bool enable)
     {
-        GameObject parentSurface = this.gameObject.transform.parent.gameObject;
-        Collider parentCollider = parentSurface.GetComponent<Collider>();
+        GameObject parentSurface = this.gameObject.transform.parent != null ? this.gameObject.transform.parent.gameObject : null;
+        Collider parentCollider = parentSurface != null ? parentSurface.GetComponent<Collider>() : null;
         if (parentCollider != null)
         {
             Physics.IgnoreCollision(other, parentCollider, enable);
         }
+
+        if (enable)
+        {
+            _ignoredColliders.Add(other);
+        }
+        else
+        {
+            _ignoredColliders.Remove(other);
+        }
+    }
+
+    private void ResetIgnoredCollisions()
+    {
+        GameObject parentSurface = this.gameObject.transform.parent != null ? this.gameObject.transform.parent.gameObject : null;
+        Collider parentCollider = parentSurface != null ? parentSurface.GetComponent<Collider>() : null;
+
+        int restored = 0;
+        foreach (Collider col in _ignoredColliders)
+        {
+            if (col != null && parentCollider != null)
+            {
+                Physics.IgnoreCollision(col, parentCollider, false);
+                restored++;
+            }
+        }
+
+        if (restored > 0)
+        {
+            Debug.Log($"[PORTAL_LOGIC] ResetIgnoredCollisions restored {restored} collider pair(s) for portal {name}");
+        }
+
+        _ignoredColliders.Clear();
     }
     
     void SetupObliqueClipPlane(Camera cam, Matrix4x4 baseProjection)
@@ -678,7 +964,10 @@ public class PortalLogic : MonoBehaviour
         // Offset the clip plane slightly INTO the portal to ensure the frame geometry is fully clipped
         // This fixes artifacts when portals are parallel (frame extends past the zero-offset plane)
         // Keep offset small (0.02) to avoid interacting with nearClipLimit and causing flashing
-        Vector3 offsetPos = pos + normal * 0.02f;
+        // Offset the clip plane slightly INTO the portal to ensure the frame geometry is fully clipped
+        // PREVIOUSLY: 0.02f (2cm) -> Caused a visible gap/seam with clones
+        // FIX: Reduced to 0.001f (1mm) to minimize the gap while still avoiding Z-fighting.
+        Vector3 offsetPos = pos + normal * 0.001f;
         Matrix4x4 m = cam.worldToCameraMatrix;
         Vector3 cpos = m.MultiplyPoint(offsetPos);
         // Vector3 point = m.inverse.MultiplyPoint(new Vector3(0.0f, 0.0f, 0.0f));

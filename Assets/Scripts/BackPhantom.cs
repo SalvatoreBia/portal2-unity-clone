@@ -80,6 +80,8 @@ public class BackPhantom : MonoBehaviour
     public static void Sync(GameObject src, GameObject dest)
     {
         if (_player == null || _phantom == null) return;
+        if (src == null || dest == null) return;
+        if (!src.activeInHierarchy || !dest.activeInHierarchy) return;
 
         Vector3 targetPosition = src.transform.InverseTransformPoint(_player.transform.position);
         targetPosition = new Vector3(

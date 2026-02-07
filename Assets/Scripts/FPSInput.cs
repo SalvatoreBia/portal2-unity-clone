@@ -1111,6 +1111,7 @@ public class FPSInput : MonoBehaviour
 
     public void Stop()
     {
+        Debug.LogError($"[FPS_INPUT_STOP] Player Stop() called! This disables player input. Stack trace: {System.Environment.StackTrace}");
         DropObject();
         _dead = true;
 
