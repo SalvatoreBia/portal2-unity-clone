@@ -255,6 +255,22 @@ public class PlayerTeleportStrategy : ITeleportStrategy
             return false;
         }
 
+        // If we drifted away from the portal plane, force exit to avoid a stuck state.
+        try
+        {
+            Vector3 localPos = _currentFromPortal.transform.InverseTransformPoint(_context.transform.position);
+            if (Mathf.Abs(localPos.z) > _teleportGraceDistance)
+            {
+                ForceResetPortalState();
+                return false;
+            }
+        }
+        catch (System.Exception)
+        {
+            ForceResetPortalState();
+            return false;
+        }
+
         return true;
     }
     
