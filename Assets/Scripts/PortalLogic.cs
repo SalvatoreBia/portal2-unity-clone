@@ -60,7 +60,41 @@ public class PortalLogic : MonoBehaviour
         // Forza l'uscita su tutti i TeleportableObjects attualmente nel trigger
         ForceExitAllObjectsInTrigger();
         
+        // FIX: Notifica anche tutti i PortalTeleport children per forzare l'uscita
+        NotifyPortalTeleportsOfInvalidLink();
+        
         ResetIgnoredCollisions();
+    }
+    
+    private void NotifyPortalTeleportsOfInvalidLink()
+    {
+        try
+        {
+            // Trova tutti i TeleportableObject nella scena che potrebbero essere nel nostro trigger
+            TeleportableObject[] allTeleportables = Object.FindObjectsByType<TeleportableObject>(FindObjectsSortMode.None);
+            foreach (var to in allTeleportables)
+            {
+                try
+                {
+                    if (to == null || !to) continue;
+                    
+                    ITeleportStrategy strategy = to.GetStrategy();
+                    if (strategy is PlayerTeleportStrategy playerStrategy)
+                    {
+                        if (playerStrategy.IsOnPortalSurface())
+                        {
+                            if (playerStrategy.IsCurrentFromPortal(gameObject))
+                            {
+                                Debug.Log($"[PORTAL_LOGIC] Forcing player exit because this portal ({name}) lost its link.");
+                                to.OnPortalExit();
+                            }
+                        }
+                    }
+                }
+                catch (System.Exception) { }
+            }
+        }
+        catch (System.Exception) { }
     }
     
     private void ForceExitAllObjectsInTrigger()
@@ -70,11 +104,15 @@ public class PortalLogic : MonoBehaviour
         
         foreach (var to in objectsCopy)
         {
-            if (to != null && to)
+            try
             {
-                Debug.Log($"[PORTAL_LOGIC] Forcing OnPortalExit on {to.gameObject.name} due to portal link change.");
-                to.OnPortalExit();
+                if (to != null && to)
+                {
+                    Debug.Log($"[PORTAL_LOGIC] Forcing OnPortalExit on {to.gameObject.name} due to portal link change.");
+                    to.OnPortalExit();
+                }
             }
+            catch (System.Exception) { }
         }
         
         _objectsInTrigger.Clear();
@@ -210,6 +248,9 @@ public class PortalLogic : MonoBehaviour
     {
         ResetIgnoredCollisions();
         
+        // FIX: Notifica i player che stanno usando questo portale come destinazione
+        NotifyPlayersUsingThisAsDestination();
+        
         // Notifica l'altro portale che questo è stato distrutto
         if (_otherPortal != null && _otherPortal)
         {
@@ -240,6 +281,35 @@ public class PortalLogic : MonoBehaviour
         // Distruggi gli oggetti del portale
         if (_surface != null) Destroy(_surface);
         if (_frame != null) Destroy(_frame);
+    }
+    
+    private void NotifyPlayersUsingThisAsDestination()
+    {
+        try
+        {
+            // Quando questo portale viene distrutto, notifica tutti i player che lo stavano usando come destinazione
+            TeleportableObject[] allTeleportables = Object.FindObjectsByType<TeleportableObject>(FindObjectsSortMode.None);
+            foreach (var to in allTeleportables)
+            {
+                try
+                {
+                    if (to == null || !to) continue;
+                    
+                    ITeleportStrategy strategy = to.GetStrategy();
+                    if (strategy is PlayerTeleportStrategy playerStrategy)
+                    {
+                        // FIX: Controlla sia se siamo il portale di destinazione sia se siamo il portale di origine
+                        if (playerStrategy.IsCurrentToPortal(gameObject) || playerStrategy.IsCurrentFromPortal(gameObject))
+                        {
+                            Debug.Log($"[PORTAL_LOGIC] Forcing player exit because portal ({name}) is being destroyed.");
+                            to.OnPortalExit();
+                        }
+                    }
+                }
+                catch (System.Exception) { }
+            }
+        }
+        catch (System.Exception) { }
     }
     
     // Store original position/scale for dynamic movement logic
@@ -705,7 +775,12 @@ public class PortalLogic : MonoBehaviour
             // Check if the collider's gameObject is still valid
             if (!other || !other.gameObject) return;
             
-            bool shouldIgnore = ShouldIgnoreWallCollision(other);
+            // FIX: Verifica che esista un portale di destinazione valido prima di ignorare le collisioni
+            // Se non c'è un portale collegato, NON dobbiamo permettere al giocatore di attraversare il muro
+            GameObject otherPortal = GetOtherPortal();
+            bool hasValidDestination = IsValidGameObject(otherPortal);
+            
+            bool shouldIgnore = hasValidDestination && ShouldIgnoreWallCollision(other);
             bool isIgnored = _ignoredColliders.Contains(other);
 
             if (shouldIgnore && !isIgnored)
@@ -715,23 +790,48 @@ public class PortalLogic : MonoBehaviour
             }
             else if (!shouldIgnore && isIgnored)
             {
+                // FIX: Ripristina le collisioni sia quando l'oggetto esce dalla zona,
+                // sia quando il portale di destinazione diventa invalido
                 IgnoreWallCollision(other, false);
-                Debug.Log($"[PORTAL_LOGIC] Restoring collision between {other.name} and portal surface {name} inside trigger");
+                if (!hasValidDestination)
+                {
+                    Debug.Log($"[PORTAL_LOGIC] Restoring collision between {other.name} and portal surface {name} - no valid destination portal");
+                }
+                else
+                {
+                    Debug.Log($"[PORTAL_LOGIC] Restoring collision between {other.name} and portal surface {name} inside trigger");
+                }
             }
 
             if (other.gameObject.name.ToLower() == "player")
             {
-                GameObject otherPortal = GetOtherPortal();
-                if (otherPortal != null && otherPortal.activeInHierarchy)
+                if (hasValidDestination)
                 {
                     BackPhantom.Sync(gameObject, otherPortal);
                 }
             }
         }
-        catch (MissingReferenceException)
+        catch (System.Exception)
         {
             // Object was destroyed mid-trigger, clean up if possible
-            _ignoredColliders.Remove(other);
+            try { _ignoredColliders.Remove(other); } catch { }
+        }
+    }
+    
+    /// <summary>
+    /// Helper statico per verificare se un GameObject è valido e attivo.
+    /// </summary>
+    private static bool IsValidGameObject(GameObject obj)
+    {
+        if (obj == null) return false;
+        try
+        {
+            if (!obj) return false;
+            return obj.activeInHierarchy;
+        }
+        catch (System.Exception)
+        {
+            return false;
         }
     }
 
@@ -741,11 +841,15 @@ public class PortalLogic : MonoBehaviour
         if (other == null) return;
         
         // Rimuovi dal tracciamento
-        TeleportableObject to = other.GetComponent<TeleportableObject>();
-        if (to != null)
+        try
         {
-            _objectsInTrigger.Remove(to);
+            TeleportableObject to = other.GetComponent<TeleportableObject>();
+            if (to != null)
+            {
+                _objectsInTrigger.Remove(to);
+            }
         }
+        catch (System.Exception) { }
         
         try
         {
@@ -761,9 +865,9 @@ public class PortalLogic : MonoBehaviour
                 BackPhantom.Destroy();
             }
         }
-        catch (MissingReferenceException)
+        catch (System.Exception)
         {
-            _ignoredColliders.Remove(other);
+            try { _ignoredColliders.Remove(other); } catch { }
         }
     }
 

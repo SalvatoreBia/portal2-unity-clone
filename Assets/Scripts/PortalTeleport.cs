@@ -35,62 +35,94 @@ public class PortalTeleport : MonoBehaviour
         return _portalLogic;
     }
 
+    /// <summary>
+    /// Helper statico per verificare se un GameObject è valido (non null, non distrutto, attivo).
+    /// </summary>
+    private static bool IsValidGameObject(GameObject obj)
+    {
+        if (obj == null) return false;
+        try
+        {
+            if (!obj) return false;
+            return obj.activeInHierarchy;
+        }
+        catch (System.Exception)
+        {
+            return false;
+        }
+    }
+
     private bool IsPortalValid()
     {
-        // Check if _portalLogic reference is valid (not null and not destroyed)
         if (_portalLogic == null) return false;
         
-        // Unity-specific: destroyed objects compare equal to null but may not be literally null
-        // Using implicit bool conversion catches both cases
-        if (!_portalLogic) return false;
-        
-        // Check if the portal's gameObject is still active
-        if (!_portalLogic.gameObject.activeInHierarchy) return false;
-        
-        return _portalLogic.IsActive();
+        try
+        {
+            if (!_portalLogic) return false;
+            if (!_portalLogic.gameObject.activeInHierarchy) return false;
+            return _portalLogic.IsActive();
+        }
+        catch (System.Exception)
+        {
+            return false;
+        }
     }
 
     void OnTriggerEnter(Collider other)
     {
         if (!IsPortalValid()) return;
-        if (other == null || other.gameObject == null) return;
-        if (other.gameObject.GetComponent<Rigidbody>() == null) return;
-        TeleportableObject to = other.GetComponent<TeleportableObject>();
-        if (to == null) return;
         
-        GameObject otherPortal = _portalLogic.GetOtherPortal();
-        if (otherPortal == null || !otherPortal.activeInHierarchy) return;
-        
-        to.OnPortalEnter(_portalLogic.gameObject, otherPortal);
+        try
+        {
+            if (other == null || !other || other.gameObject == null) return;
+            if (other.gameObject.GetComponent<Rigidbody>() == null) return;
+            TeleportableObject to = other.GetComponent<TeleportableObject>();
+            if (to == null) return;
+            
+            GameObject otherPortal = _portalLogic.GetOtherPortal();
+            if (!IsValidGameObject(otherPortal)) return;
+            
+            to.OnPortalEnter(_portalLogic.gameObject, otherPortal);
+        }
+        catch (System.Exception) { }
     }
 
 
     void OnTriggerStay(Collider other)
     {
         if (!IsPortalValid()) return;
-        if (other == null || other.gameObject == null) return;
-        if (other.gameObject.GetComponent<Rigidbody>() == null) return;
-        TeleportableObject to = other.GetComponent<TeleportableObject>();
-        if (to == null) return;
         
-        GameObject otherPortal = _portalLogic.GetOtherPortal();
-        if (otherPortal == null || !otherPortal.activeInHierarchy)
+        try
         {
-            // Other portal was destroyed/replaced - force exit
-            to.OnPortalExit();
-            return;
+            if (other == null || !other || other.gameObject == null) return;
+            if (other.gameObject.GetComponent<Rigidbody>() == null) return;
+            TeleportableObject to = other.GetComponent<TeleportableObject>();
+            if (to == null) return;
+            
+            GameObject otherPortal = _portalLogic.GetOtherPortal();
+            if (!IsValidGameObject(otherPortal))
+            {
+                // Other portal was destroyed/replaced - force exit
+                to.OnPortalExit();
+                return;
+            }
+            
+            to.OnPortalStay(_portalLogic.gameObject, otherPortal);
         }
-        
-        to.OnPortalStay(_portalLogic.gameObject, otherPortal);
+        catch (System.Exception) { }
     }
 
     void OnTriggerExit(Collider other)
     {
-        if (_portalLogic == null || !_portalLogic) return; // Skip active check for exit
-        if (other == null || other.gameObject == null) return;
-        if (other.gameObject.GetComponent<Rigidbody>() == null) return;
-        TeleportableObject to = other.GetComponent<TeleportableObject>();
-        if (to == null) return;
-        to.OnPortalExit();
+        try
+        {
+            if (_portalLogic == null || !_portalLogic) return;
+            if (other == null || !other || other.gameObject == null) return;
+            if (other.gameObject.GetComponent<Rigidbody>() == null) return;
+            TeleportableObject to = other.GetComponent<TeleportableObject>();
+            if (to == null) return;
+            to.OnPortalExit();
+        }
+        catch (System.Exception) { }
     }
 }
