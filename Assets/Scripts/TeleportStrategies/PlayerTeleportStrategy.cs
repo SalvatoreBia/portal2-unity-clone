@@ -33,6 +33,7 @@ public class PlayerTeleportStrategy : ITeleportStrategy
     private const float FLOOR_PORTAL_DOT_THRESHOLD = 0.85f;
     private const float FLOOR_CAMERA_LERP_TIME = 0.35f;
     private const float DEFAULT_CAMERA_LERP_TIME = 0.25f;
+    private const float MIN_FLOOR_EXIT_SPEED = 3.0f;
 
     private readonly SoundSource _teleportSound;
 
@@ -67,6 +68,13 @@ public class PlayerTeleportStrategy : ITeleportStrategy
                      Rigidbody rb = _context.GetComponent<Rigidbody>();
                      _oldLinearVelocity = rb.linearVelocity;
                      _oldAngularVelocity = rb.angularVelocity;
+
+                     Debug.Log(
+                         "[PlayerTeleportStrategy] Portal enter (Late) src=" + _currentFromPortal.name +
+                         " dest=" + _currentToPortal.name +
+                         " vel=" + _oldLinearVelocity +
+                         " speed=" + _oldLinearVelocity.magnitude +
+                         " time=" + Time.time);
                      
                      PerformTeleport(_currentFromPortal, _currentToPortal);
                  }
@@ -140,6 +148,13 @@ public class PlayerTeleportStrategy : ITeleportStrategy
             Rigidbody rb = _context.GetComponent<Rigidbody>();
             _oldLinearVelocity = rb.linearVelocity;
             _oldAngularVelocity = rb.angularVelocity;
+
+            Debug.Log(
+                "[PlayerTeleportStrategy] Portal enter (Stay) src=" + fromPortal.name +
+                " dest=" + toPortal.name +
+                " vel=" + _oldLinearVelocity +
+                " speed=" + _oldLinearVelocity.magnitude +
+                " time=" + Time.time);
 
             PerformTeleport(fromPortal, toPortal);
         }
@@ -337,34 +352,64 @@ public class PlayerTeleportStrategy : ITeleportStrategy
             }
         }
 
-        Quaternion velocityRotation = portalDelta;
-        Vector3 newVelocity = velocityRotation * _oldLinearVelocity;
+        Debug.Log(
+            "[PlayerTeleportStrategy] Teleport pre-velocity src=" + fromPortal.name +
+            " dest=" + toPortal.name +
+            " rbVel=" + rb.linearVelocity +
+            " rbSpeed=" + rb.linearVelocity.magnitude +
+            " oldVel=" + _oldLinearVelocity +
+            " oldSpeed=" + _oldLinearVelocity.magnitude +
+            " frame=" + Time.frameCount);
 
-        float speed = newVelocity.magnitude;
-        if (speed < 2.0f)
+        Vector3 newVelocity = TransformDirectionAcrossPortals(
+            fromPortal.transform,
+            toPortal.transform,
+            _oldLinearVelocity);
+
+        float entrySpeed = _oldLinearVelocity.magnitude;
+        float targetSpeed = entrySpeed;
+        if (IsFloorPortal(toPortal.transform))
         {
-            Vector3 pushForward = toPortal.transform.forward * 2.0f;
-            pushForward.y = newVelocity.y;
-            newVelocity = pushForward;
+            targetSpeed = Mathf.Max(entrySpeed, MIN_FLOOR_EXIT_SPEED);
+        }
+
+        if (newVelocity.sqrMagnitude > 1e-6f)
+        {
+            newVelocity = newVelocity.normalized * targetSpeed;
+        }
+        else if (targetSpeed > 0f)
+        {
+            newVelocity = toPortal.transform.forward * targetSpeed;
         }
 
         rb.linearVelocity = newVelocity;
-        rb.angularVelocity = velocityRotation * _oldAngularVelocity;
+        rb.angularVelocity = TransformDirectionAcrossPortals(
+            fromPortal.transform,
+            toPortal.transform,
+            _oldAngularVelocity);
 
-        Vector3 destPortalForward = toPortal.transform.forward;
-        float upDot = Vector3.Dot(destPortalForward, Vector3.up);
-
-        if (upDot > 0.7f)
+        if (input != null)
         {
-            float currentUpwardSpeed = rb.linearVelocity.y;
-
-            if (currentUpwardSpeed < 0.5f && _oldLinearVelocity.magnitude > 3.0f)
+            if (IsFloorPortal(toPortal.transform))
             {
-                Vector3 adjustedVelocity = rb.linearVelocity;
-                adjustedVelocity.y = Mathf.Max(currentUpwardSpeed, 10f);
-                rb.linearVelocity = adjustedVelocity;
+                input.SetPortalFallSpeedCap(targetSpeed);
+            }
+            else
+            {
+                input.ClearPortalFallSpeedCap();
             }
         }
+
+        Debug.Log(
+            "[PlayerTeleportStrategy] Portal exit src=" + fromPortal.name +
+            " dest=" + toPortal.name +
+            " entrySpeed=" + entrySpeed +
+            " targetSpeed=" + targetSpeed +
+            " exitVel=" + rb.linearVelocity +
+            " exitSpeed=" + rb.linearVelocity.magnitude +
+            " floor=" + IsFloorPortal(toPortal.transform) +
+            " time=" + Time.time +
+            " frame=" + Time.frameCount);
 
         // === VALVE-STYLE: Gestione oggetto tenuto in mano durante teleport del player ===
         if (input != null)
@@ -495,6 +540,19 @@ public class PlayerTeleportStrategy : ITeleportStrategy
         foreach (var cam in cams) Object.Destroy(cam);
         
         // Keep Renderers and stack logic if needed, but for now we just keep the visual mesh.
+    }
+
+    private static Vector3 TransformDirectionAcrossPortals(Transform fromPortal, Transform toPortal, Vector3 direction)
+    {
+        Vector3 localDir = fromPortal.InverseTransformDirection(direction);
+        localDir = new Vector3(-localDir.x, localDir.y, -localDir.z);
+        return toPortal.TransformDirection(localDir);
+    }
+
+    private static bool IsFloorPortal(Transform portalTransform)
+    {
+        float upDot = Vector3.Dot(portalTransform.forward, Vector3.up);
+        return Mathf.Abs(upDot) > FLOOR_PORTAL_DOT_THRESHOLD;
     }
 
     private bool ShouldFlipCameraUp(Transform srcPortal, Transform destPortal, Quaternion cameraWorldRotation)
