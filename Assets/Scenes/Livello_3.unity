@@ -109909,6 +109909,14 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 1980811058}
     m_Modifications:
+    - target: {fileID: 1144650312378155520, guid: 3afa76f9ee70eff42929245bce174ae6, type: 3}
+      propertyPath: forwardForce
+      value: 18
+      objectReference: {fileID: 0}
+    - target: {fileID: 1144650312378155520, guid: 3afa76f9ee70eff42929245bce174ae6, type: 3}
+      propertyPath: verticalForce
+      value: 16
+      objectReference: {fileID: 0}
     - target: {fileID: 5776017770766027969, guid: 3afa76f9ee70eff42929245bce174ae6, type: 3}
       propertyPath: m_Name
       value: FaithPlateLP
@@ -160344,6 +160352,14 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 1412808385}
     m_Modifications:
+    - target: {fileID: 1144650312378155520, guid: 3afa76f9ee70eff42929245bce174ae6, type: 3}
+      propertyPath: forwardForce
+      value: 18
+      objectReference: {fileID: 0}
+    - target: {fileID: 1144650312378155520, guid: 3afa76f9ee70eff42929245bce174ae6, type: 3}
+      propertyPath: verticalForce
+      value: 16
+      objectReference: {fileID: 0}
     - target: {fileID: 5776017770766027969, guid: 3afa76f9ee70eff42929245bce174ae6, type: 3}
       propertyPath: m_Name
       value: FaithPlateLP
