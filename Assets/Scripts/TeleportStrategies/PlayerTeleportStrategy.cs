@@ -36,11 +36,10 @@ public class PlayerTeleportStrategy : ITeleportStrategy
 
     private readonly SoundSource _teleportSound;
 
-    public PlayerTeleportStrategy(TeleportableObject context, float graceDistance, SoundSource teleportSound)
+    public PlayerTeleportStrategy(TeleportableObject context, float graceDistance)
     {
         _context = context;
         _teleportGraceDistance = graceDistance;
-        _teleportSound = teleportSound;
     }
 
     public void FixedUpdate()
@@ -154,7 +153,7 @@ public class PlayerTeleportStrategy : ITeleportStrategy
     {
         Teleport(fromPortal, toPortal);
         
-        _teleportSound?.PlayOneShot();
+        PlayerSoundManager.Instance?.PlayWarpSound();
 
         // Fix: Set cooldown and update state immediately
         _teleportCooldownTime = Time.time + TELEPORT_COOLDOWN;

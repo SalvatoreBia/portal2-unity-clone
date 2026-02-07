@@ -26,7 +26,7 @@ public class TeleportableObject : MonoBehaviour
     [SerializeField] private float _teleportGraceDistance = 0.2f;
 
     [Header("Audio")]
-    [SerializeField] private SoundSource _teleportSoundSource;
+    // [SerializeField] private SoundSource _teleportSoundSource; // Moved to PlayerSoundManager
 
     private ITeleportStrategy _strategy;
 
@@ -40,7 +40,7 @@ public class TeleportableObject : MonoBehaviour
         if (isPlayer)
         {
             if (_teleportGraceDistance == 0.3f) _teleportGraceDistance = 0.5f;
-            _strategy = new PlayerTeleportStrategy(this, _teleportGraceDistance, _teleportSoundSource);
+            _strategy = new PlayerTeleportStrategy(this, _teleportGraceDistance);
         }
         else
         {

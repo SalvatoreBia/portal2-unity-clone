@@ -59,6 +59,15 @@ public class SoundSource : MonoBehaviour {
         }
     }
 
+    public void SetClip(AudioClip clip, bool loop)
+    {
+        if (_audioSource != null)
+        {
+            _audioSource.clip = clip;
+            _audioSource.loop = loop;
+        }
+    }
+
     public void Play() {
         if (_isActive && _audioSource != null) {
             _audioSource.Play();

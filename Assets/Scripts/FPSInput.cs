@@ -142,6 +142,21 @@ public class FPSInput : MonoBehaviour
         _eDownBuffered = Input.GetKeyDown(KeyCode.E);
         _eHeldBuffered = Input.GetKey(KeyCode.E);
         _eUpBuffered = Input.GetKeyUp(KeyCode.E);
+
+        // 0) Check for destroyed held object (e.g. by Emancipation Grill)
+        // Check if heldObj is not real null, but Unity null (destroyed)
+        if (!System.Object.ReferenceEquals(heldObj, null) && heldObj == null)
+        {
+             ForceClearHoldState();
+        }
+
+        if (Time.timeScale == 0 || _dead) return;
+    
+        // NOTE: Interaction logic is handled in LateUpdate to sync with camera
+        
+        // Reset events handled in LateUpdate
+        // _eDownBuffered = false; // Moved to LateUpdate
+        // _eUpBuffered = false;   // Moved to LateUpdate
     }
 
     void LateUpdate()
@@ -608,6 +623,8 @@ public class FPSInput : MonoBehaviour
                 pm.SetHoldingObject(true);
             }
 
+            PlayerSoundManager.Instance?.PlayHoldSound();
+
             // NON resettare lo stato qui - HandlePickupInput lo setta DOPO questa chiamata
             // se l'oggetto è stato preso attraverso un portale
         }
@@ -666,6 +683,8 @@ public class FPSInput : MonoBehaviour
             {
                 pm.SetHoldingObject(false);
             }
+            
+            PlayerSoundManager.Instance?.StopHoldSound();
         }
     }
 
@@ -676,6 +695,35 @@ public class FPSInput : MonoBehaviour
     public void ForceDropObject()
     {
         DropObject();
+    }
+
+    /// <summary>
+    /// Cleans up the hold state without accessing the held object's properties (which might be destroyed).
+    /// Used when the held object is destroyed externally (e.g. Emancipation Grill).
+    /// </summary>
+    public void ForceClearHoldState()
+    {
+        heldObj = null;
+        heldObjRb = null;
+        _lastHeldObj = null;
+
+        // Reset all portal holding flags
+        _heldObjectOnOppositeSide = false;
+        _heldObjectPortal = null;
+        _portalHoldActive = false;
+        _activeHoldArea = holdArea;
+        _activeRotationSource = transform;
+        _currentSourcePortal = null;
+        _currentDestPortal = null;
+        if (_remoteHoldAnchorObj != null) _remoteHoldAnchorObj.SetActive(false);
+
+        // Notify Manager
+        if (Managers.Player != null && Managers.Player is PlayerManager pm)
+        {
+            pm.SetHoldingObject(false);
+        }
+
+        PlayerSoundManager.Instance?.StopHoldSound();
     }
 
     void MoveDraggedObject()

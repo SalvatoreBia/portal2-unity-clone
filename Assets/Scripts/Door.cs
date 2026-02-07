@@ -13,6 +13,9 @@ public class Door : MonoBehaviour
     private Vector3 _initialRightPos;
     private bool _isOpen;
 
+    [Header("Audio")]
+    [SerializeField] private SoundSource _soundSource;
+
     void Start()
     {
         if (leftDoor) _initialLeftPos = leftDoor.localPosition;
@@ -39,11 +42,15 @@ public class Door : MonoBehaviour
 
     public void Open()
     {
+        if (_isOpen) return;
         _isOpen = true;
+        _soundSource?.PlayOneShot();
     }
 
     public void Close()
     {
+        if (!_isOpen) return;
         _isOpen = false;
+        _soundSource?.PlayOneShot();
     }
 }
