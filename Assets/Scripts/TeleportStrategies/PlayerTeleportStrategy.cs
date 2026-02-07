@@ -50,26 +50,53 @@ public class PlayerTeleportStrategy : ITeleportStrategy
 
     public void LateUpdate()
     {
+        ValidatePortalLinks();
+
         // Sync Phantom visual position every frame if we are in the portal zone
         if (_isInPortalZone && _phantom != null && _currentFromPortal != null && _currentToPortal != null)
         {
-            UpdatePhantom(_currentFromPortal, _currentToPortal);
-            
-            // Fix: Visual Flash Prevention
-            // Check if we are behind the portal before rendering to avoid seeing the wall
-            // Cooldown check removed to prevent visual lag (seeing behind wall). 
-            // Loop prevention is now handled by the "Nudge" strategy in Teleport().
-            // if (Time.time >= _teleportCooldownTime)
+            try
             {
-                 Vector3 localPos = _currentFromPortal.transform.InverseTransformPoint(_context.transform.position);
-                 if (localPos.z < -0.01f) // Slightly behind
-                 {
-                     Rigidbody rb = _context.GetComponent<Rigidbody>();
-                     _oldLinearVelocity = rb.linearVelocity;
-                     _oldAngularVelocity = rb.angularVelocity;
-                     
-                     PerformTeleport(_currentFromPortal, _currentToPortal);
-                 }
+                // Double check portal validity before accessing transforms
+                if (!_currentFromPortal || !_currentToPortal || 
+                    !_currentFromPortal.activeInHierarchy || !_currentToPortal.activeInHierarchy)
+                {
+                    OnPortalExit();
+                    return;
+                }
+                
+                UpdatePhantom(_currentFromPortal, _currentToPortal);
+                
+                // Fix: Visual Flash Prevention
+                // Check if we are behind the portal before rendering to avoid seeing the wall
+                // Cooldown check removed to prevent visual lag (seeing behind wall). 
+                // Loop prevention is now handled by the "Nudge" strategy in Teleport().
+                // if (Time.time >= _teleportCooldownTime)
+                {
+                     Vector3 localPos = _currentFromPortal.transform.InverseTransformPoint(_context.transform.position);
+                     if (localPos.z < -0.01f) // Slightly behind
+                     {
+                         Rigidbody rb = _context.GetComponent<Rigidbody>();
+                         _oldLinearVelocity = rb.linearVelocity;
+                         _oldAngularVelocity = rb.angularVelocity;
+                         
+                         PerformTeleport(_currentFromPortal, _currentToPortal);
+                     }
+                }
+            }
+            catch (MissingReferenceException)
+            {
+                Debug.LogWarning("[PLAYER_TELEPORT] Caught MissingReferenceException in LateUpdate. Forcing OnPortalExit.");
+                _isInPortalZone = false;
+                _currentFromPortal = null;
+                _currentToPortal = null;
+                if (_phantom != null)
+                {
+                    _phantom.SetActive(false);
+                    Object.Destroy(_phantom);
+                    _phantom = null;
+                    _phantomAnimator = null;
+                }
             }
         }
         
@@ -79,69 +106,137 @@ public class PlayerTeleportStrategy : ITeleportStrategy
 
     public void OnPortalEnter(GameObject fromPortal, GameObject toPortal)
     {
-        if (toPortal != null)
+        try
         {
-            UpdatePhantom(fromPortal, toPortal);
+            Debug.Log($"[PLAYER_TELEPORT] OnPortalEnter called - FromPortal: {fromPortal?.name ?? "NULL"}, ToPortal: {toPortal?.name ?? "NULL"}");
             
-            _currentFromPortal = fromPortal;
-            _currentToPortal = toPortal;
-            _isInPortalZone = true;
+            // Validate both portals are still valid
+            if (fromPortal == null || !fromPortal || !fromPortal.activeInHierarchy)
+            {
+                Debug.LogWarning("[PLAYER_TELEPORT] OnPortalEnter: fromPortal invalid. Aborting.");
+                return;
+            }
+            
+            if (toPortal != null && toPortal && toPortal.activeInHierarchy)
+            {
+                Debug.Log($"[PLAYER_TELEPORT] Creating phantom for portals {fromPortal.name} -> {toPortal.name}");
+                UpdatePhantom(fromPortal, toPortal);
+                
+                _currentFromPortal = fromPortal;
+                _currentToPortal = toPortal;
+                _isInPortalZone = true;
+                Debug.Log($"[PLAYER_TELEPORT] OnPortalEnter complete. Player now in portal zone: {_isInPortalZone}");
+            }
+            else
+            {
+                Debug.LogWarning("[PLAYER_TELEPORT] OnPortalEnter called with NULL or invalid toPortal!");
+            }
+        }
+        catch (MissingReferenceException)
+        {
+            Debug.LogWarning("[PLAYER_TELEPORT] Caught MissingReferenceException in OnPortalEnter. Aborting.");
+            _isInPortalZone = false;
+            _currentFromPortal = null;
+            _currentToPortal = null;
         }
     }
 
     public void OnPortalExit()
     {
+        Debug.Log($"[PLAYER_TELEPORT] OnPortalExit called. Current phantom: {_phantom?.name ?? "NULL"}");
         _isInPortalZone = false;
         _currentFromPortal = null;
         _currentToPortal = null;
 
         if (_phantom != null)
         {
+            Debug.Log($"[PLAYER_TELEPORT] Destroying phantom: {_phantom.name}");
             _phantom.SetActive(false);
             Object.Destroy(_phantom);
             _phantom = null;
             _phantomAnimator = null;
         }
+        Debug.Log("[PLAYER_TELEPORT] OnPortalExit complete. Player exited portal zone.");
     }
 
     public void OnPortalStay(GameObject fromPortal, GameObject toPortal)
     {
-        if (toPortal == null) return;
-        
-        // Fix: Check cooldown
-        // if (Time.time < _teleportCooldownTime) return;
-
-        UpdatePhantom(fromPortal, toPortal);
-        
-        _currentFromPortal = fromPortal;
-        _currentToPortal = toPortal;
-        _isInPortalZone = true;
-
-        Vector3 localPosNow = fromPortal.transform.InverseTransformPoint(_context.transform.position);
-        Vector3 localPosLast = fromPortal.transform.InverseTransformPoint(_lastPosition);
-
-        float currentPlayerDot = localPosNow.z;
-        float lastPlayerDot = localPosLast.z;
-        
-        // Teleport when crossing the portal plane (Z=0) from positive to negative
-        bool crossedPlane = (currentPlayerDot < 0.0f && lastPlayerDot >= 0.0f);
-        
-        // Fix: Use POSITION DELTA for movement direction check instead of rigidbody velocity.
-        // This solves the "Rapid A/D" issue where physics velocity might be reversed.
-        Vector3 positionDelta = _context.transform.position - _lastPosition;
-        Vector3 localDelta = fromPortal.transform.InverseTransformDirection(positionDelta);
-        bool movingThroughPortal = localDelta.z < -0.001f;
-        
-        // Permetti teleport anche se la velocità è bassa ma abbiamo chiaramente attraversato
-        bool clearCrossing = (currentPlayerDot < -0.05f && lastPlayerDot >= 0.0f);
-        
-        if (crossedPlane && (movingThroughPortal || clearCrossing))
+        try
         {
-            Rigidbody rb = _context.GetComponent<Rigidbody>();
-            _oldLinearVelocity = rb.linearVelocity;
-            _oldAngularVelocity = rb.angularVelocity;
+            // Check Unity implicit bool conversion (false for destroyed objects)
+            if (fromPortal == null || !fromPortal || !fromPortal.activeInHierarchy)
+            {
+                Debug.LogWarning("[PLAYER_TELEPORT] fromPortal invalid or destroyed during OnPortalStay. Forcing exit.");
+                OnPortalExit();
+                return;
+            }
 
-            PerformTeleport(fromPortal, toPortal);
+            if (toPortal == null || !toPortal)
+            {
+                Debug.LogWarning("[PLAYER_TELEPORT] toPortal is null during OnPortalStay. Forcing exit.");
+                OnPortalExit();
+                return;
+            }
+            
+            // === FIX: Validazione that toPortal is still active ===
+            // Se il portale è stato disabilitato/distrutto, interrompi il teleport check
+            if (!toPortal.activeInHierarchy)
+            {
+                Debug.LogWarning("[PlayerTeleportStrategy] Portale di destinazione disabilitato. Interrompo teleport check.");
+                OnPortalExit();
+                return;
+            }
+            
+            // Fix: Check cooldown
+            // if (Time.time < _teleportCooldownTime) return;
+
+            UpdatePhantom(fromPortal, toPortal);
+            
+            _currentFromPortal = fromPortal;
+            _currentToPortal = toPortal;
+            _isInPortalZone = true;
+
+            Vector3 localPosNow = fromPortal.transform.InverseTransformPoint(_context.transform.position);
+            Vector3 localPosLast = fromPortal.transform.InverseTransformPoint(_lastPosition);
+
+            float currentPlayerDot = localPosNow.z;
+            float lastPlayerDot = localPosLast.z;
+            
+            // Teleport when crossing the portal plane (Z=0) from positive to negative
+            bool crossedPlane = (currentPlayerDot < 0.0f && lastPlayerDot >= 0.0f);
+            
+            // Fix: Use POSITION DELTA for movement direction check instead of rigidbody velocity.
+            // This solves the "Rapid A/D" issue where physics velocity might be reversed.
+            Vector3 positionDelta = _context.transform.position - _lastPosition;
+            Vector3 localDelta = fromPortal.transform.InverseTransformDirection(positionDelta);
+            bool movingThroughPortal = localDelta.z < -0.001f;
+            
+            // Permetti teleport anche se la velocità è bassa ma abbiamo chiaramente attraversato
+            bool clearCrossing = (currentPlayerDot < -0.05f && lastPlayerDot >= 0.0f);
+            
+            if (crossedPlane && (movingThroughPortal || clearCrossing))
+            {
+                Debug.Log($"[PLAYER_PORTAL_STAY_CROSSING] Crossing detected! currentDot: {currentPlayerDot:F3}, lastDot: {lastPlayerDot:F3}, crossedPlane: {crossedPlane}, moving: {movingThroughPortal}, clear: {clearCrossing}");
+                Rigidbody rb = _context.GetComponent<Rigidbody>();
+                _oldLinearVelocity = rb.linearVelocity;
+                _oldAngularVelocity = rb.angularVelocity;
+
+                PerformTeleport(fromPortal, toPortal);
+            }
+        }
+        catch (MissingReferenceException)
+        {
+            Debug.LogWarning("[PLAYER_TELEPORT] Caught MissingReferenceException in OnPortalStay. Forcing OnPortalExit.");
+            _isInPortalZone = false;
+            _currentFromPortal = null;
+            _currentToPortal = null;
+            if (_phantom != null)
+            {
+                _phantom.SetActive(false);
+                Object.Destroy(_phantom);
+                _phantom = null;
+                _phantomAnimator = null;
+            }
         }
     }
 
@@ -149,9 +244,65 @@ public class PlayerTeleportStrategy : ITeleportStrategy
     {
         return _isInPortalZone;
     }
+
+    private void ValidatePortalLinks()
+    {
+        if (!_isInPortalZone) return;
+
+        try
+        {
+            // Unity destroyed objects may pass != null but throw on property access
+            bool fromValid = _currentFromPortal != null && _currentFromPortal && _currentFromPortal.activeInHierarchy;
+            bool toValid = _currentToPortal != null && _currentToPortal && _currentToPortal.activeInHierarchy;
+
+            if (!fromValid || !toValid)
+            {
+                Debug.LogWarning($"[PLAYER_TELEPORT] Lost portal link in LateUpdate. fromValid: {fromValid}, toValid: {toValid}. Forcing OnPortalExit to reset state.");
+                OnPortalExit();
+            }
+        }
+        catch (MissingReferenceException)
+        {
+            Debug.LogWarning("[PLAYER_TELEPORT] Caught MissingReferenceException in ValidatePortalLinks. Forcing OnPortalExit.");
+            _isInPortalZone = false;
+            _currentFromPortal = null;
+            _currentToPortal = null;
+            if (_phantom != null)
+            {
+                _phantom.SetActive(false);
+                Object.Destroy(_phantom);
+                _phantom = null;
+                _phantomAnimator = null;
+            }
+        }
+    }
     
     private void PerformTeleport(GameObject fromPortal, GameObject toPortal)
     {
+        Debug.Log($"[PLAYER_TELEPORT_PERFORM] Starting PerformTeleport - From: {fromPortal?.name ?? "NULL"}, To: {toPortal?.name ?? "NULL"}");
+        // === FIX: Validazione portali prima del teleporto ===
+        // Se il portale di destinazione è stato distrutto o disabilitato (es. sostituito con un nuovo portale),
+        // cancella il teleporto e mantieni il player dalla parte di partenza
+        if (toPortal == null || !toPortal.activeInHierarchy)
+        {
+            Debug.LogWarning($"[PLAYER_TELEPORT_PERFORM] Destinazione portale NON VALIDA! toPortal: {toPortal}, active: {toPortal?.activeInHierarchy}");
+            _isInPortalZone = false;
+            _currentFromPortal = null;
+            _currentToPortal = null;
+            return;
+        }
+
+        // Verifica anche che il fromPortal sia ancora valido
+        if (fromPortal == null || !fromPortal.activeInHierarchy)
+        {
+            Debug.LogWarning($"[PLAYER_TELEPORT_PERFORM] Portale di partenza NON VALIDO! fromPortal: {fromPortal}, active: {fromPortal?.activeInHierarchy}");
+            _isInPortalZone = false;
+            _currentFromPortal = null;
+            _currentToPortal = null;
+            return;
+        }
+
+        Debug.Log($"[PLAYER_TELEPORT_PERFORM] Portali validi, procedendo con Teleport...");
         Teleport(fromPortal, toPortal);
         
         PlayerSoundManager.Instance?.PlayWarpSound();
@@ -159,11 +310,22 @@ public class PlayerTeleportStrategy : ITeleportStrategy
         // Fix: Set cooldown and update state immediately
         _teleportCooldownTime = Time.time + TELEPORT_COOLDOWN;
         _lastPosition = _context.transform.position;
+        Debug.Log($"[PLAYER_TELEPORT_PERFORM] Teleport completato. Calling OnPortalEnter con portali invertiti: {toPortal.name} -> {fromPortal.name}");
         OnPortalEnter(toPortal, fromPortal);
     }
 
     private void Teleport(GameObject fromPortal, GameObject toPortal)
     {
+        Debug.Log($"[PLAYER_TELEPORT_INNERMOST] Teleport() started - From: {fromPortal?.name}, To: {toPortal?.name}");
+        // === FIX: Double-check portali sono validi ===
+        if (fromPortal == null || toPortal == null || 
+            !fromPortal.activeInHierarchy || !toPortal.activeInHierarchy)
+        {
+            Debug.LogWarning("[PlayerTeleportStrategy.Teleport] Uno o entrambi i portali non sono validi!");
+            return;
+        }
+
+        Debug.Log($"[PLAYER_TELEPORT_INNERMOST] Destroying old phantom if exists: {_phantom?.name ?? "NONE"}");
         if (_phantom != null)
         {
             _phantom.SetActive(false);
@@ -390,10 +552,18 @@ public class PlayerTeleportStrategy : ITeleportStrategy
 
     private void UpdatePhantom(GameObject fromPortal, GameObject toPortal)
     {
+        if (fromPortal == null || toPortal == null)
+        {
+            Debug.LogWarning("[PLAYER_TELEPORT] UpdatePhantom aborted: portal reference missing.");
+            return;
+        }
+
         if (_phantom == null)
         {
             CreatePhantom(fromPortal, toPortal);
         }
+
+        if (_phantom == null) return; // CreatePhantom could fail if portals invalid
 
         CalculatePhantomTransform(fromPortal, toPortal, _context.transform, out Vector3 targetPos, out Quaternion newRotation);
 
@@ -426,6 +596,13 @@ public class PlayerTeleportStrategy : ITeleportStrategy
 
     private void CalculatePhantomTransform(GameObject fromPortal, GameObject toPortal, Transform original, out Vector3 position, out Quaternion rotation)
     {
+        if (fromPortal == null || toPortal == null || original == null)
+        {
+            position = Vector3.zero;
+            rotation = Quaternion.identity;
+            return;
+        }
+
         // Calculate position relative to source portal
         Vector3 localPos = fromPortal.transform.InverseTransformPoint(original.position);
         
@@ -443,6 +620,12 @@ public class PlayerTeleportStrategy : ITeleportStrategy
 
     private void CreatePhantom(GameObject fromPortal, GameObject toPortal)
     {
+        if (fromPortal == null || toPortal == null)
+        {
+            Debug.LogWarning("[PLAYER_TELEPORT] CreatePhantom aborted: portal reference missing.");
+            return;
+        }
+
         CalculatePhantomTransform(fromPortal, toPortal, _context.transform, out Vector3 spawnPos, out Quaternion spawnRot);
 
         _phantom = Object.Instantiate(_context.gameObject, spawnPos, spawnRot);

@@ -53,6 +53,22 @@ public class PropTeleportStrategy : ITeleportStrategy
     {
         if (!_isInPortalZone) return;
 
+        // === FIX: Validazione portali nel FixedUpdate ===
+        // Se uno dei portali è stato distrutto/disabilitato, pulisci lo stato
+        if (_currentFromPortal != null && !_currentFromPortal.activeInHierarchy)
+        {
+            Debug.LogWarning("[PropTeleportStrategy] Portale di partenza distrutto durante FixedUpdate. Esco dalla zona.");
+            OnPortalExit();
+            return;
+        }
+
+        if (_currentToPortal != null && !_currentToPortal.activeInHierarchy)
+        {
+            Debug.LogWarning("[PropTeleportStrategy] Portale di destinazione distrutto durante FixedUpdate. Esco dalla zona.");
+            OnPortalExit();
+            return;
+        }
+
         // Update Local Tracking if portal exists
         if (_currentFromPortal != null)
         {
@@ -174,11 +190,17 @@ public class PropTeleportStrategy : ITeleportStrategy
 
     public void OnPortalEnter(GameObject fromPortal, GameObject toPortal)
     {
+        Debug.Log($"[PROP_TELEPORT] OnPortalEnter - Object: {_context.gameObject.name}, From: {fromPortal?.name}, To: {toPortal?.name}");
         if (toPortal != null && _context.Clone == null)
         {
             // Skip if this is already a clone
-            if (_context.gameObject.name.EndsWith("_")) return;
+            if (_context.gameObject.name.EndsWith("_")) 
+            {
+                Debug.Log($"[PROP_TELEPORT] Skipping - this is already a clone: {_context.gameObject.name}");
+                return;
+            }
             
+            Debug.Log($"[PROP_TELEPORT] Creating clone for {_context.gameObject.name}");
             CreateClone(fromPortal, toPortal);
             SetClonePositionAndRotation(fromPortal, toPortal);
             
@@ -202,6 +224,8 @@ public class PropTeleportStrategy : ITeleportStrategy
             // Initialize Local Tracking
             _lastLocalPos = fromPortal.transform.InverseTransformPoint(_context.transform.position);
             _lastLocalRot = Quaternion.Inverse(fromPortal.transform.rotation) * _context.transform.rotation;
+            
+            Debug.Log($"[PROP_TELEPORT] OnPortalEnter complete for {_context.gameObject.name}");
         }
     }
 
@@ -209,6 +233,15 @@ public class PropTeleportStrategy : ITeleportStrategy
     {
         // Skip if this is already a clone
         if (_context.gameObject.name.EndsWith("_")) return;
+        
+        // === FIX: Validazione che il portale di destinazione sia ancora valido ===
+        // Se toPortal è stato distrutto/disabilitato, interrompi
+        if (toPortal == null || !toPortal.activeInHierarchy)
+        {
+            Debug.LogWarning("[PropTeleportStrategy] Portale di destinazione non valido in OnPortalStay. Esco dalla zona.");
+            OnPortalExit();
+            return;
+        }
         
         // Cooldown check
         if (Time.time < _context.GetNextTeleportTime()) return;
@@ -288,6 +321,15 @@ public class PropTeleportStrategy : ITeleportStrategy
         // Teleport when crossing the portal plane (Z goes from positive to negative)
         if (currentDot < 0.0f && lastDot >= 0.0f)
         {
+            // === FIX: Validazione portali prima di teleportare ===
+            // Se uno dei portali non è più valido, annulla il teleporto
+            if (!fromPortal.activeInHierarchy || !toPortal.activeInHierarchy)
+            {
+                Debug.LogWarning("[PropTeleportStrategy] Tentativo di teleportare attraverso portale non valido. Annullo.");
+                OnPortalExit();
+                return;
+            }
+
             Debug.Log(_context.isHeld);
             CompleteTeleport(fromPortal, toPortal, _context.isHeld);
         }
@@ -295,6 +337,7 @@ public class PropTeleportStrategy : ITeleportStrategy
 
     public void OnPortalExit()
     {
+        Debug.Log($"[PROP_TELEPORT] OnPortalExit - Object: {_context.gameObject.name}, HasClone: {_context.Clone != null}");
         // Check if exit is due to portal destruction
         if (_isInPortalZone)
         {
@@ -312,9 +355,11 @@ public class PropTeleportStrategy : ITeleportStrategy
         // Destroy clone when exiting portal without teleporting
         if (_context.Clone != null)
         {
+            Debug.Log($"[PROP_TELEPORT] Destroying clone: {_context.Clone.name}");
             Object.Destroy(_context.Clone);
             _context.Clone = null;
         }
+        Debug.Log($"[PROP_TELEPORT] OnPortalExit complete");
     }
 
     private void SynchronizePhysics(GameObject fromPortal, GameObject toPortal)
@@ -585,7 +630,22 @@ public class PropTeleportStrategy : ITeleportStrategy
 
     private void CompleteTeleport(GameObject fromPortal, GameObject toPortal, bool isHeld)
     {
-        if (_context.Clone == null) return;
+        Debug.Log($"[PROP_COMPLETE_TELEPORT] Starting - Object: {_context.gameObject.name}, IsHeld: {isHeld}, HasClone: {_context.Clone != null}");
+        // === FIX: Validazione portali prima del complete teleport ===
+        // Se uno dei portali è stato distrutto/disabilitato, annulla il teleporto
+        if (fromPortal == null || toPortal == null || 
+            !fromPortal.activeInHierarchy || !toPortal.activeInHierarchy)
+        {
+            Debug.LogWarning($"[PROP_COMPLETE_TELEPORT] Portal(s) not valid! From: {fromPortal?.name ?? "NULL"} (active: {fromPortal?.activeInHierarchy}), To: {toPortal?.name ?? "NULL"} (active: {toPortal?.activeInHierarchy})");
+            OnPortalExit();
+            return;
+        }
+
+        if (_context.Clone == null)
+        {
+            Debug.LogWarning($"[PROP_COMPLETE_TELEPORT] Clone is NULL! Aborting.");
+            return;
+        }
 
         // Transfer velocity to clone
         Rigidbody cloneRb = _context.Clone.GetComponent<Rigidbody>();
@@ -747,15 +807,17 @@ public class PropTeleportStrategy : ITeleportStrategy
 
     private void DestroyObjectInWall()
     {
-        Debug.Log("Destroying object in wall");
+        Debug.LogError($"[PROP_DESTROY_IN_WALL] DESTROYING OBJECT IN WALL: {_context.gameObject.name}. Clone: {_context.Clone?.name ?? "NULL"}");
         // Cleanup Clone
         if (_context.Clone != null)
         {
+            Debug.Log($"[PROP_DESTROY_IN_WALL] Destroying clone: {_context.Clone.name}");
             Object.Destroy(_context.Clone);
             _context.Clone = null;
         }
 
         // Cleanup Original
+        Debug.Log($"[PROP_DESTROY_IN_WALL] Destroying original: {_context.gameObject.name}");
         Object.Destroy(_context.gameObject);
 
         // Reset State
