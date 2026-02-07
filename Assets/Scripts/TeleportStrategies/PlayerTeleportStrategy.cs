@@ -31,8 +31,8 @@ public class PlayerTeleportStrategy : ITeleportStrategy
 
     private Coroutine _cameraLerpRoutine;
     private const float FLOOR_PORTAL_DOT_THRESHOLD = 0.85f;
-    private const float FLOOR_CAMERA_LERP_TIME = 0.2f;
-    private const float DEFAULT_CAMERA_LERP_TIME = 0.12f;
+    private const float FLOOR_CAMERA_LERP_TIME = 0.35f;
+    private const float DEFAULT_CAMERA_LERP_TIME = 0.25f;
 
     private readonly SoundSource _teleportSound;
 
@@ -314,16 +314,25 @@ public class PlayerTeleportStrategy : ITeleportStrategy
                 pitch = pitchOverride;
             }
 
+            Debug.Log(
+                "[PlayerTeleportStrategy] Camera lerp decision: " +
+                "floorLerp=" + floorLerp + ", " +
+                "forceUp=" + forceUpwardExit + ", " +
+                "forceDown=" + forceDownwardExit + ", " +
+                "src=" + fromPortal.name + ", dest=" + toPortal.name);
+
             if (cameraMouseLook != null)
             {
                 float targetPitch = floorLerp ? 0f : pitch;
                 float duration = floorLerp ? FLOOR_CAMERA_LERP_TIME : DEFAULT_CAMERA_LERP_TIME;
+                Debug.Log("[PlayerTeleportStrategy] Camera lerp start (MouseLook): targetPitch=" + targetPitch + ", duration=" + duration);
                 StartCameraPitchLerp(cameraTransform, cameraMouseLook, targetPitch, duration);
             }
             else
             {
                 float targetPitch = floorLerp ? 0f : pitch;
                 float duration = floorLerp ? FLOOR_CAMERA_LERP_TIME : DEFAULT_CAMERA_LERP_TIME;
+                Debug.Log("[PlayerTeleportStrategy] Camera lerp start (Transform): targetPitch=" + targetPitch + ", duration=" + duration);
                 StartCameraPitchLerp(cameraTransform, null, targetPitch, duration);
             }
         }
@@ -524,7 +533,10 @@ public class PlayerTeleportStrategy : ITeleportStrategy
 
     private bool ShouldLerpToFloor(Transform srcPortal, Transform destPortal)
     {
-        return Vector3.Dot(destPortal.forward, Vector3.up) > FLOOR_PORTAL_DOT_THRESHOLD;
+        float dot = Vector3.Dot(destPortal.forward, Vector3.up);
+        bool result = dot > FLOOR_PORTAL_DOT_THRESHOLD;
+        Debug.Log("[PlayerTeleportStrategy] ShouldLerpToFloor: dot=" + dot + ", threshold=" + FLOOR_PORTAL_DOT_THRESHOLD + ", result=" + result);
+        return result;
     }
 
     private void StartCameraPitchLerp(Transform cameraTransform, MouseLook cameraMouseLook, float targetPitch, float duration)
@@ -534,6 +546,9 @@ public class PlayerTeleportStrategy : ITeleportStrategy
             _context.StopCoroutine(_cameraLerpRoutine);
             _cameraLerpRoutine = null;
         }
+
+        float startPitch = NormalizeAngle(cameraTransform.localEulerAngles.x);
+        Debug.Log("[PlayerTeleportStrategy] Camera lerp setup: startPitch=" + startPitch + ", targetPitch=" + targetPitch + ", duration=" + duration);
 
         _cameraLerpRoutine = _context.StartCoroutine(LerpCameraPitch(cameraTransform, cameraMouseLook, targetPitch, duration));
     }
@@ -553,6 +568,7 @@ public class PlayerTeleportStrategy : ITeleportStrategy
         }
 
         ApplyCameraPitch(cameraTransform, cameraMouseLook, targetPitch);
+        Debug.Log("[PlayerTeleportStrategy] Camera lerp complete: targetPitch=" + targetPitch + ", duration=" + duration);
         _cameraLerpRoutine = null;
     }
 
