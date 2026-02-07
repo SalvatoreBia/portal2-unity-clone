@@ -1,102 +1,104 @@
 using System.Collections.Generic;
 using UnityEngine;
-using UnityEngine.Events; // NUOVO: Necessario per gli eventi
+using UnityEngine.Events;
 
-[DisallowMultipleComponent]
+/// <summary>
+/// Manages a pressure button that reacts to the presence of physical objects.
+/// Requires an Animator to handle press/release animations.
+/// </summary>
+[RequireComponent(typeof(Animator))]
 public class PressureButton : MonoBehaviour
 {
-    [Header("Impostazioni")]
-    [SerializeField] private string animatorBool = "pressed";
+    [Header("Settings")]
+    [Tooltip("The collider that acts as a trigger for the button.")]
     [SerializeField] private Collider plateTrigger;
     
-    [Header("Eventi")] // NUOVO
-    public UnityEvent OnPressed;  // NUOVO: Evento quando si attiva
-    public UnityEvent OnReleased; // NUOVO: Evento quando si disattiva
+    [Header("Events")] 
+    public UnityEvent OnPressed;
+    public UnityEvent OnReleased;
 
-    private Animator animator;
-    private readonly HashSet<GameObject> activeObjects = new HashSet<GameObject>();
-    private bool isPressed = false;
+    [Header("Audio")]
+    [SerializeField] private SoundSource _soundSource;
+
+    private Animator _animator;
+    private readonly HashSet<ActivatePress> _activeObjects = new HashSet<ActivatePress>();
+    private bool _isPressed;
 
     private void Awake()
     {
-        animator = GetComponent<Animator>();
-        if (!animator)
-        {
-            Debug.LogError("[PressureButton] Nessun Animator trovato su PressButton.");
-            enabled = false; return;
-        }
+        _animator = GetComponent<Animator>();
 
-        var relay = plateTrigger.gameObject.AddComponent<TriggerRelay>();
-        relay.Init(this);
+        // If a specific trigger collider is assigned, add a relay to it
+        if (plateTrigger != null)
+        {
+            var relay = plateTrigger.gameObject.AddComponent<TriggerRelay>();
+            relay.Init(this);
+        }
     }
 
-    private void SetPressedState(bool pressed)
+    /// <summary>
+    /// Updates the button state based on the number of active objects on it.
+    /// </summary>
+    private void UpdateState()
     {
-        if (isPressed == pressed) return; // Se lo stato non cambia, non fare nulla
+        bool pressed = _activeObjects.Count > 0;
 
-        isPressed = pressed;
-        animator.SetBool(animatorBool, isPressed);
+        if (_isPressed == pressed) return;
 
-        // NUOVO: Invoca gli eventi
-        if (isPressed)
-        {
-            Debug.Log("[PressureButton] Evento OnPressed invocato");
+        _isPressed = pressed;
+        _animator.SetBool("pressed", _isPressed);
+
+        if (_isPressed)
             OnPressed?.Invoke();
-        }
         else
-        {
-            Debug.Log("[PressureButton] Evento OnReleased invocato");
             OnReleased?.Invoke();
-        }
+
+        _soundSource?.PlayOneShot();
     }
 
-    private void UpdatePressedState()
-    {
-        SetPressedState(activeObjects.Count > 0);
-    }
-
+    /// <summary>
+    /// Handles an object entering the trigger volume.
+    /// </summary>
     internal void OnColliderEnter(Collider other)
     {
-        if (other == null) return;
-        var go = other.attachedRigidbody != null ? other.attachedRigidbody.gameObject : other.gameObject;
-        if (go == null) return;
+        var activator = other.attachedRigidbody ? 
+            other.attachedRigidbody.GetComponent<ActivatePress>() : 
+            other.GetComponent<ActivatePress>();
 
-        // Cerca il componente per nome, come nel tuo script originale
-        var hasActivate = go.GetComponent("ActivatePress") != null;
-        
-        if (hasActivate)
+        if (activator != null && _activeObjects.Add(activator))
         {
-            if (activeObjects.Add(go))
-            {
-                UpdatePressedState();
-            }
+            UpdateState();
         }
     }
 
+    /// <summary>
+    /// Handles an object exiting the trigger volume.
+    /// </summary>
     internal void OnColliderExit(Collider other)
     {
-        if (other == null) return;
-        var go = other.attachedRigidbody != null ? other.attachedRigidbody.gameObject : other.gameObject;
-        if (go == null) return;
+        var activator = other.attachedRigidbody ? 
+            other.attachedRigidbody.GetComponent<ActivatePress>() : 
+            other.GetComponent<ActivatePress>();
 
-        if (activeObjects.Remove(go))
+        if (activator != null && _activeObjects.Remove(activator))
         {
-            UpdatePressedState();
+            UpdateState();
         }
     }
 
+    /// <summary>
+    /// Relay to forward trigger events to the main component.
+    /// </summary>
     private class TriggerRelay : MonoBehaviour
     {
-        private PressureButton owner;
+        private PressureButton _owner;
 
-        public void Init(PressureButton o)
+        public void Init(PressureButton owner)
         {
-            owner = o;
-            var col = GetComponent<Collider>();
-            if (col) col.isTrigger = true;
+            _owner = owner;
         }
 
-        private void OnTriggerEnter(Collider other) => owner.OnColliderEnter(other);
-        private void OnTriggerExit(Collider other) => owner.OnColliderExit(other);
+        private void OnTriggerEnter(Collider other) => _owner.OnColliderEnter(other);
+        private void OnTriggerExit(Collider other) => _owner.OnColliderExit(other);
     }
 }
