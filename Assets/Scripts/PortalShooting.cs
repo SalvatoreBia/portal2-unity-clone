@@ -968,9 +968,17 @@ public class PortalShooting : MonoBehaviour
     {
         GameObject portalRef = Managers.Portal.GetPortal(portalColor);
         
-        // Prima di distruggere il vecchio portale, notifica l'altro portale per pulire il riferimento
+        // Prima di distruggere il vecchio portale, notifica tutti i player e l'altro portale
         if (portalRef != null)
         {
+            // FIX: Notifica i player PRIMA di distruggere il portale per evitare race condition
+            PortalLogic oldLogic = portalRef.GetComponent<PortalLogic>();
+            if (oldLogic != null)
+            {
+                Debug.Log($"[PORTAL_SHOOTING] Notifying players before destroying {portalColor} portal.");
+                oldLogic.NotifyPlayersBeforeDestruction();
+            }
+            
             string otherColor = (portalColor == "blue") ? "orange" : "blue";
             GameObject otherPortal = Managers.Portal.GetPortal(otherColor);
             

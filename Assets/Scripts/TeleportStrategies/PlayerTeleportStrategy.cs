@@ -246,7 +246,16 @@ public class PlayerTeleportStrategy : ITeleportStrategy
 
     public bool IsOnPortalSurface()
     {
-        return _isInPortalZone;
+        if (!_isInPortalZone) return false;
+
+        // If the portal link is gone, reset to avoid stuck "in-portal" state.
+        if (!IsValidPortal(_currentFromPortal) || !IsValidPortal(_currentToPortal))
+        {
+            ForceResetPortalState();
+            return false;
+        }
+
+        return true;
     }
     
     /// <summary>

@@ -83,7 +83,8 @@ public class PortalLogic : MonoBehaviour
                     {
                         if (playerStrategy.IsOnPortalSurface())
                         {
-                            if (playerStrategy.IsCurrentFromPortal(gameObject))
+                            // FIX: Controlla sia origine che destinazione
+                            if (playerStrategy.IsCurrentFromPortal(gameObject) || playerStrategy.IsCurrentToPortal(gameObject))
                             {
                                 Debug.Log($"[PORTAL_LOGIC] Forcing player exit because this portal ({name}) lost its link.");
                                 to.OnPortalExit();
@@ -283,11 +284,14 @@ public class PortalLogic : MonoBehaviour
         if (_frame != null) Destroy(_frame);
     }
     
-    private void NotifyPlayersUsingThisAsDestination()
+    /// <summary>
+    /// Notifica tutti i player che stanno usando questo portale (come origine o destinazione)
+    /// Chiamare PRIMA di Destroy() per evitare race condition con ValidatePortalLinks.
+    /// </summary>
+    public void NotifyPlayersBeforeDestruction()
     {
         try
         {
-            // Quando questo portale viene distrutto, notifica tutti i player che lo stavano usando come destinazione
             TeleportableObject[] allTeleportables = Object.FindObjectsByType<TeleportableObject>(FindObjectsSortMode.None);
             foreach (var to in allTeleportables)
             {
@@ -298,10 +302,9 @@ public class PortalLogic : MonoBehaviour
                     ITeleportStrategy strategy = to.GetStrategy();
                     if (strategy is PlayerTeleportStrategy playerStrategy)
                     {
-                        // FIX: Controlla sia se siamo il portale di destinazione sia se siamo il portale di origine
                         if (playerStrategy.IsCurrentToPortal(gameObject) || playerStrategy.IsCurrentFromPortal(gameObject))
                         {
-                            Debug.Log($"[PORTAL_LOGIC] Forcing player exit because portal ({name}) is being destroyed.");
+                            Debug.Log($"[PORTAL_LOGIC] Forcing player exit because portal ({name}) is about to be destroyed.");
                             to.OnPortalExit();
                         }
                     }
@@ -310,6 +313,12 @@ public class PortalLogic : MonoBehaviour
             }
         }
         catch (System.Exception) { }
+    }
+    
+    private void NotifyPlayersUsingThisAsDestination()
+    {
+        // Ora gestito da NotifyPlayersBeforeDestruction(), ma manteniamo come fallback
+        NotifyPlayersBeforeDestruction();
     }
     
     // Store original position/scale for dynamic movement logic
