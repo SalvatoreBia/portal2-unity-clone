@@ -210,14 +210,14 @@ public class PortalShooting : MonoBehaviour
                     FireProjectile(_blueMaterial, "blue");
                     _portalGunAnimation?.Launch_Blue();
                     _portalGunSway?.Shot();
-                    PlayerSoundManager.Instance?.PlayPortalShootSound();
+                    Managers.Player.SoundCommunicator?.PlayPortalShootSound();
                 }
                 else if (Input.GetMouseButtonDown(1))
                 {
                     FireProjectile(_orangeMaterial, "orange");
                     _portalGunAnimation?.Launch_Red();
                     _portalGunSway?.Shot();
-                    PlayerSoundManager.Instance?.PlayPortalShootSound();
+                    Managers.Player.SoundCommunicator?.PlayPortalShootSound();
                 }
             }
         }

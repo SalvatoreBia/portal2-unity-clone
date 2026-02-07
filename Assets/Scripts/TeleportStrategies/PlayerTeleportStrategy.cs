@@ -154,7 +154,7 @@ public class PlayerTeleportStrategy : ITeleportStrategy
     {
         Teleport(fromPortal, toPortal);
         
-        PlayerSoundManager.Instance?.PlayWarpSound();
+        Managers.Player.SoundCommunicator?.PlayWarpSound();
 
         // Fix: Set cooldown and update state immediately
         _teleportCooldownTime = Time.time + TELEPORT_COOLDOWN;

@@ -654,7 +654,7 @@ public class FPSInput : MonoBehaviour
                 pm.SetHoldingObject(true);
             }
 
-            PlayerSoundManager.Instance?.PlayHoldSound();
+            Managers.Player.SoundCommunicator?.PlayHoldSound();
 
             // NON resettare lo stato qui - HandlePickupInput lo setta DOPO questa chiamata
             // se l'oggetto è stato preso attraverso un portale
@@ -715,7 +715,7 @@ public class FPSInput : MonoBehaviour
                 pm.SetHoldingObject(false);
             }
             
-            PlayerSoundManager.Instance?.StopHoldSound();
+            Managers.Player.SoundCommunicator?.StopHoldSound();
         }
     }
 
@@ -772,7 +772,7 @@ public class FPSInput : MonoBehaviour
             pm.SetHoldingObject(false);
         }
 
-        PlayerSoundManager.Instance?.StopHoldSound();
+        Managers.Player.SoundCommunicator?.StopHoldSound();
     }
 
     void MoveDraggedObject()

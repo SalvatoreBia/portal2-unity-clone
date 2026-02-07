@@ -1,13 +1,12 @@
 using UnityEngine;
 using System.Collections;
 
-[RequireComponent(typeof(AudioSource))]
 public class SoundSource : MonoBehaviour {
     [SerializeField] private SoundType _type = SoundType.Effect;
     [SerializeField] [Range(0, 1)] private float _maxVolume = 1.0f;
     [SerializeField] private bool _isActive = true;
 
-    private AudioSource _audioSource;
+    [SerializeField] private AudioSource _audioSource;
 
     public SoundType Type {
         get { return _type; }
@@ -32,7 +31,9 @@ public class SoundSource : MonoBehaviour {
     }
 
     void Awake() {
-        _audioSource = GetComponent<AudioSource>();
+        if (_audioSource == null) {
+            _audioSource = GetComponent<AudioSource>();
+        }
     }
 
     void Start() {

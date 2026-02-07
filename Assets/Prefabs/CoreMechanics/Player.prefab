@@ -490,7 +490,7 @@ GameObject:
   - component: {fileID: 5233373081034873906}
   - component: {fileID: 2966577405325340759}
   - component: {fileID: 8545635540723281298}
-  m_Layer: 7
+  m_Layer: 0
   m_Name: PlayerCamera
   m_TagString: MainCamera
   m_Icon: {fileID: 0}
@@ -954,7 +954,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 8168598991962778885}
-  m_Layer: 7
+  m_Layer: 0
   m_Name: HoldPoint
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -1279,9 +1279,11 @@ GameObject:
   - component: {fileID: 1959194819313898455}
   - component: {fileID: 1213230469310361608}
   - component: {fileID: 4396557756974845079}
-  - component: {fileID: 2334323909624867495}
-  - component: {fileID: 7850114126918388634}
-  - component: {fileID: 6960595788005708925}
+  - component: {fileID: 7788565392577503354}
+  - component: {fileID: 6438720627100588020}
+  - component: {fileID: 6276271996602860309}
+  - component: {fileID: 4438516131594577803}
+  - component: {fileID: 1371824805048313057}
   m_Layer: 6
   m_Name: Player
   m_TagString: Player
@@ -1487,7 +1489,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PlayerAnimationCommunicator
   animator: {fileID: 3781447901265012601}
---- !u!114 &2334323909624867495
+--- !u!114 &7788565392577503354
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -1496,14 +1498,31 @@ MonoBehaviour:
   m_GameObject: {fileID: 1631342355065331916}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: bcda02f05357b8648a35245ae8c4b631, type: 3}
+  m_Script: {fileID: 11500000, guid: dab20b441a6794544a6acc885afa66e7, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::PlayerSoundManager
-  _soundSource: {fileID: 6960595788005708925}
+  m_EditorClassIdentifier: Assembly-CSharp::PlayerSoundCommunicator
+  _effectsSource: {fileID: 6438720627100588020}
+  _musicSource: {fileID: 4438516131594577803}
   _portalShootClip: {fileID: 8300000, guid: 574d024e986273049ae5ea5793e19c06, type: 3}
   _warpClip: {fileID: 8300000, guid: 8d1860ded3430064f9e37a3b02dfd817, type: 3}
   _holdClip: {fileID: 8300000, guid: 31e2c7978b6fe2242972ea6d67075101, type: 3}
---- !u!82 &7850114126918388634
+--- !u!114 &6438720627100588020
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1631342355065331916}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e3317d2f428e1254c98a73fe3454eadb, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::SoundSource
+  _type: 1
+  _maxVolume: 1
+  _isActive: 1
+  _audioSource: {fileID: 6276271996602860309}
+--- !u!82 &6276271996602860309
 AudioSource:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -1600,7 +1619,7 @@ AudioSource:
     m_PreInfinity: 2
     m_PostInfinity: 2
     m_RotationOrder: 4
---- !u!114 &6960595788005708925
+--- !u!114 &4438516131594577803
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -1612,9 +1631,107 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: e3317d2f428e1254c98a73fe3454eadb, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::SoundSource
-  _type: 1
+  _type: 0
   _maxVolume: 1
   _isActive: 1
+  _audioSource: {fileID: 1371824805048313057}
+--- !u!82 &1371824805048313057
+AudioSource:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1631342355065331916}
+  m_Enabled: 1
+  serializedVersion: 4
+  OutputAudioMixerGroup: {fileID: 0}
+  m_audioClip: {fileID: 0}
+  m_Resource: {fileID: 0}
+  m_PlayOnAwake: 1
+  m_Volume: 1
+  m_Pitch: 1
+  Loop: 0
+  Mute: 0
+  Spatialize: 0
+  SpatializePostEffects: 0
+  Priority: 128
+  DopplerLevel: 1
+  MinDistance: 1
+  MaxDistance: 500
+  Pan2D: 0
+  rolloffMode: 0
+  BypassEffects: 0
+  BypassListenerEffects: 0
+  BypassReverbZones: 0
+  rolloffCustomCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 1
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    - serializedVersion: 3
+      time: 1
+      value: 0
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  panLevelCustomCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 0
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  spreadCustomCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 0
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  reverbZoneMixCustomCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 1
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
 --- !u!1 &1756833697007031376
 GameObject:
   m_ObjectHideFlags: 0
@@ -2290,7 +2407,7 @@ GameObject:
   m_Component:
   - component: {fileID: 214660209564985356}
   - component: {fileID: 8063362166969803438}
-  m_Layer: 7
+  m_Layer: 0
   m_Name: RestrictedArea
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -4290,7 +4407,7 @@ GameObject:
   m_Component:
   - component: {fileID: 417651765615901532}
   - component: {fileID: 3849693854382764803}
-  m_Layer: 7
+  m_Layer: 3
   m_Name: WeaponContainer
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -5301,7 +5418,7 @@ GameObject:
   - component: {fileID: 1342543142212754059}
   - component: {fileID: 178568628313430358}
   - component: {fileID: 6415148020642701693}
-  m_Layer: 7
+  m_Layer: 0
   m_Name: PortalGunCamera
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -8480,12 +8597,24 @@ PrefabInstance:
       value: 6
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: c3abe7dc584bb954dbc8f668c6166cab, type: 3}
+      propertyPath: m_LocalScale.x
+      value: 0.9
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: c3abe7dc584bb954dbc8f668c6166cab, type: 3}
+      propertyPath: m_LocalScale.y
+      value: 0.9
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: c3abe7dc584bb954dbc8f668c6166cab, type: 3}
+      propertyPath: m_LocalScale.z
+      value: 0.9
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: c3abe7dc584bb954dbc8f668c6166cab, type: 3}
       propertyPath: m_LocalPosition.x
       value: 0
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: c3abe7dc584bb954dbc8f668c6166cab, type: 3}
       propertyPath: m_LocalPosition.y
-      value: -1
+      value: -0.8
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: c3abe7dc584bb954dbc8f668c6166cab, type: 3}
       propertyPath: m_LocalPosition.z
@@ -8518,6 +8647,10 @@ PrefabInstance:
     - target: {fileID: -8679921383154817045, guid: c3abe7dc584bb954dbc8f668c6166cab, type: 3}
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: c3abe7dc584bb954dbc8f668c6166cab, type: 3}
+      propertyPath: m_ConstrainProportionsScale
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: -8436847643153661734, guid: c3abe7dc584bb954dbc8f668c6166cab, type: 3}
       propertyPath: m_Layer

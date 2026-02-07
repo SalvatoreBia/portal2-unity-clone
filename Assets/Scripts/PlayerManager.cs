@@ -8,6 +8,10 @@ public class PlayerManager : MonoBehaviour, IGameManager {
     
     private FPSInput fpsInput;
     private PortalGunSway portalGunSway;
+    private PlayerSoundCommunicator soundCommunicator;
+
+    // Public property to access the sound communicator
+    public PlayerSoundCommunicator SoundCommunicator => soundCommunicator;
 
     public ManagerStatus status {get; private set;}
     
@@ -19,8 +23,9 @@ public class PlayerManager : MonoBehaviour, IGameManager {
         if (_player == null) _player = GameObject.FindWithTag("Player");
         if (_player != null)
         {
-            if (fpsInput == null) fpsInput = _player.GetComponent<FPSInput>();
-            if (portalGunSway == null) portalGunSway = _player.GetComponentInChildren<PortalGunSway>();
+            fpsInput = _player.GetComponent<FPSInput>();
+            portalGunSway = _player.GetComponentInChildren<PortalGunSway>();
+            soundCommunicator = _player.GetComponent<PlayerSoundCommunicator>();
 
             if (portalGunSway != null)
             {
