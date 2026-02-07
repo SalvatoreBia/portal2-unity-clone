@@ -9858,10 +9858,6 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 0}
     m_Modifications:
-    - target: {fileID: 422472311294483139, guid: 7e78579724e202c40a56653b1f6ed0e7, type: 3}
-      propertyPath: m_IsActive
-      value: 0
-      objectReference: {fileID: 0}
     - target: {fileID: 3151614198252619482, guid: 7e78579724e202c40a56653b1f6ed0e7, type: 3}
       propertyPath: m_Pivot.x
       value: 0
@@ -9942,14 +9938,6 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
-    - target: {fileID: 3186094424769683924, guid: 7e78579724e202c40a56653b1f6ed0e7, type: 3}
-      propertyPath: m_OnClick.m_PersistentCalls.m_Calls.Array.data[0].m_Target
-      value: 
-      objectReference: {fileID: 1700864412}
-    - target: {fileID: 4720171489876837775, guid: 7e78579724e202c40a56653b1f6ed0e7, type: 3}
-      propertyPath: m_OnClick.m_PersistentCalls.m_Calls.Array.data[0].m_Target
-      value: 
-      objectReference: {fileID: 1700864412}
     - target: {fileID: 8745298269808508109, guid: 7e78579724e202c40a56653b1f6ed0e7, type: 3}
       propertyPath: m_Name
       value: GameUID

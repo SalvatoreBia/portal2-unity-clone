@@ -5,6 +5,8 @@ public class GameMenuManager : MonoBehaviour, IGameManager
 {
     [SerializeField] private GameMenuController controller;
 
+    [SerializeField] private LevelConfiguration levelConfig;
+
     void Awake()
     {
         Managers.GameMenu = this;
@@ -29,7 +31,15 @@ public class GameMenuManager : MonoBehaviour, IGameManager
         }
         else
         {
-            controller.StartupSequence();
+            string currentScene = SceneManager.GetActiveScene().name;
+            string displayName = currentScene;
+
+            if (levelConfig != null)
+            {
+                displayName = levelConfig.GetLevelDisplayName(currentScene);
+            }
+
+            controller.StartupSequence(displayName);
         }
 
         status = ManagerStatus.Started;
@@ -52,4 +62,33 @@ public class GameMenuManager : MonoBehaviour, IGameManager
     public void UnplaceBluePortal() => controller?.UnplaceBluePortal();
 
     public void SetCrosshairState(bool canPlace) => controller?.SetCrosshairIcon(canPlace);
+
+    public void ShowLevelComplete()
+    {
+        string currentScene = SceneManager.GetActiveScene().name.Trim();
+        string nextLevel = null;
+
+        if (levelConfig != null)
+        {
+            nextLevel = levelConfig.GetNextLevel(currentScene);
+            if (!string.IsNullOrEmpty(nextLevel))
+            {
+                PlayerPrefs.SetInt(nextLevel, 1);
+                PlayerPrefs.Save();
+            }
+            else
+            {
+                Debug.Log("Last level reached or level not found in configuration.");
+            }
+        }
+        else
+        {
+            Debug.LogWarning("LevelConfiguration not assigned in GameMenuManager!");
+            // Fallback to old behavior if config is missing? 
+            // Better to warn user. But maybe fail safe for now utilizing basic build index if wanted.
+            // But per request, strict adherence to order is preferred.
+        }
+
+        controller?.ShowCompletePanel(nextLevel);
+    }
 }

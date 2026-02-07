@@ -56,6 +56,13 @@ public class GameMenuController : MonoBehaviour
     [SerializeField] private GameObject hudPanel;
     [Tooltip("Panel displayed upon player death.")]
     [SerializeField] private GameObject deathPanel;
+    [Tooltip("Panel displayed upon level completion.")]
+    [SerializeField] private GameObject completePanel;
+
+    [Header("Audio")]
+    [Tooltip("Music played upon level completion.")]
+    [SerializeField] private AudioClip victoryMusic;
+
 
     [Header("Pointers")]
     [Tooltip("Sprites for the crosshair (inactive and active).")]
@@ -72,8 +79,8 @@ public class GameMenuController : MonoBehaviour
     [Tooltip("Component for the loading duck animation.")]
     [SerializeField] private LoadingDuck loadingDuck;
 
-    [Tooltip("Component for the loading title text.")]
-    [SerializeField] private LoadingTitle loadingTitle;
+    [Tooltip("Text component for the loading title.")]
+    [SerializeField] private TMPro.TMP_Text loadingTitleText;
 
     /// <summary>
     /// Starts the loading sequence with a specified duration and title.
@@ -92,12 +99,9 @@ public class GameMenuController : MonoBehaviour
             loadingDuck.Play(duration);
         }
 
-        if (loadingTitle != null)
+        if (loadingTitleText != null)
         {
-            if (title == null)
-                loadingTitle.SetTitle();
-            else
-                loadingTitle.SetTitle(title);
+             loadingTitleText.text = !string.IsNullOrEmpty(title) ? title : "Loading...";
         }
 
         Invoke("OnLoadingFinished", duration);
@@ -150,6 +154,20 @@ public class GameMenuController : MonoBehaviour
         if (deathPanel != null) deathPanel.SetActive(active);
     }
 
+    /// <summary>
+    /// Activates or deactivates the complete panel.
+    /// </summary>
+    public void SetCompletePanel(bool active)
+    {
+        if (completePanel != null) completePanel.SetActive(active);
+    }
+
+    /// <summary>
+    /// Checks if the complete panel is currently active.
+    /// </summary>
+    public bool IsCompletePanelActive => completePanel != null && completePanel.activeSelf;
+
+
     [Header("Game State")]
     [SerializeField] private float loadingDuration = 0.8f;
     private bool isPaused = false;
@@ -180,17 +198,33 @@ public class GameMenuController : MonoBehaviour
                 QuitGame();
             }
         }
+        else if (IsCompletePanelActive)
+        {
+            if (Input.GetKeyDown(KeyCode.N))
+            {
+                LoadNextLevel();
+            }
+            else if (Input.GetKeyDown(KeyCode.M))
+            {
+                LoadMainMenu();
+            }
+            else if (Input.GetKeyDown(KeyCode.Q))
+            {
+                QuitGame();
+            }
+        }
     }
 
     /// <summary>
     /// Initializes the game menu sequence.
     /// </summary>
-    public void StartupSequence()
+    public void StartupSequence(string levelDisplayName = null)
     {
         // Ensure time is running
         Time.timeScale = 1f;
 
-        StartLoading(loadingDuration, SceneManager.GetActiveScene().name);
+        string title = !string.IsNullOrEmpty(levelDisplayName) ? levelDisplayName : SceneManager.GetActiveScene().name;
+        StartLoading(loadingDuration, title);
 
         ToggleGameplayScripts(false);
         
@@ -270,7 +304,42 @@ public class GameMenuController : MonoBehaviour
         Cursor.visible = true;
 
         ToggleGameplayScripts(false);
+        ToggleGameplayScripts(false);
     }
+
+    /// <summary>
+    /// Shows the Level Complete screen.
+    /// </summary>
+    private string _nextLevelName;
+
+    /// <summary>
+    /// Shows the Level Complete screen.
+    /// </summary>
+    /// <param name="nextLevelName">The name of the next level to load, if any.</param>
+    public void ShowCompletePanel(string nextLevelName = null)
+    {
+        _nextLevelName = nextLevelName;
+        SetCompletePanel(true);
+        SetHUDPanel(false);
+
+        Time.timeScale = 0f;
+
+        Cursor.lockState = CursorLockMode.None;
+        Cursor.visible = true;
+
+        ToggleGameplayScripts(false);
+
+        if (victoryMusic != null && _uiAudioSource != null)
+        {
+            float musicVol = PlayerPrefs.GetFloat("MusicVolume", 1.0f);
+            
+            _uiAudioSource.clip = victoryMusic;
+            _uiAudioSource.volume = musicVol;
+            _uiAudioSource.loop = true;
+            _uiAudioSource.Play();
+        }
+    }
+
 
 
 
@@ -288,6 +357,27 @@ public class GameMenuController : MonoBehaviour
     {
         SceneManager.LoadScene("MainMenu");
     }
+
+    public void LoadNextLevel()
+    {
+        if (!string.IsNullOrEmpty(_nextLevelName))
+        {
+            SceneManager.LoadScene(_nextLevelName);
+        }
+        else
+        {
+            int nextSceneIndex = SceneManager.GetActiveScene().buildIndex + 1;
+            if (nextSceneIndex < SceneManager.sceneCountInBuildSettings)
+            {
+                SceneManager.LoadScene(nextSceneIndex);
+            }
+            else
+            {
+                Debug.Log("Last level reached. Returning to main menu or staying here.");
+            }
+        }
+    }
+
 
     private void ToggleGameplayScripts(bool enable)
     {

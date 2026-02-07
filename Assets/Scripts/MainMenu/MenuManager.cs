@@ -26,16 +26,12 @@ public class MenuManager : MonoBehaviour
     public AudioClip clickSound;
     private AudioSource _uiAudioSource;
 
-    [System.Serializable]
-    public struct LevelData
-    {
-        public string levelName;   // Key used in PlayerPrefs and SceneName
-        public string displayName; // Optional text to display on the button
-        public Button button;      // Reference to the UI Button
-    }
-
     [Header("Levels Configuration")]
-    public List<LevelData> levels;
+    [Tooltip("Configuration asset containing level order and data.")]
+    public LevelConfiguration levelConfig;
+    
+    [Tooltip("Buttons corresponding to the levels in LevelConfiguration, in order.")]
+    public List<Button> levelButtons;
 
     void Awake()
     {
@@ -179,18 +175,30 @@ public class MenuManager : MonoBehaviour
         }
         else
         {
-            // Fallback default
-            SceneManager.LoadScene("Livello_1");
+            // Fallback: try first level in config, else default string
+            if (levelConfig != null && levelConfig.levels.Count > 0)
+                SceneManager.LoadScene(levelConfig.levels[0].levelName);
+            else
+                SceneManager.LoadScene("Livello_1");
         }
     }
 
     /// <summary>
     /// Checks if a level is unlocked based on PlayerPrefs.
-    /// Level 1 is always unlocked.
+    /// Level 1 is always unlocked (assumed to be the first one in list).
     /// </summary>
     public bool isLevelUnlocked(string levelName)
     {
-        if (levelName == "Livello_1") return true;
+        if (levelConfig != null && levelConfig.levels.Count > 0)
+        {
+             // Assume first level is always unlocked
+             if (levelName == levelConfig.levels[0].levelName) return true;
+        }
+        else
+        {
+            // Fallback if no config, though ideally should not happen
+            if (levelName == "Livello_1") return true;
+        }
 
         if (PlayerPrefs.HasKey(levelName))
         {
@@ -207,9 +215,9 @@ public class MenuManager : MonoBehaviour
     /// </summary>
     public void UnlockAllLevels()
     {
-        if (levels != null)
+        if (levelConfig != null && levelConfig.levels != null)
         {
-            foreach (var lvl in levels)
+            foreach (var lvl in levelConfig.levels)
             {
                 PlayerPrefs.SetInt(lvl.levelName, 1);
             }
@@ -224,7 +232,14 @@ public class MenuManager : MonoBehaviour
     public void ResetProgress()
     {
         PlayerPrefs.DeleteAll();
-        PlayerPrefs.SetInt("Livello_1", 1); 
+        if (levelConfig != null && levelConfig.levels.Count > 0)
+        {
+             PlayerPrefs.SetInt(levelConfig.levels[0].levelName, 1);
+        }
+        else
+        {
+             PlayerPrefs.SetInt("Livello_1", 1);
+        }
         PlayerPrefs.Save();
         UpdateLevelButtons();
     }
@@ -234,14 +249,20 @@ public class MenuManager : MonoBehaviour
     /// </summary>
     private void UpdateLevelButtons()
     {
-        if (levels == null) return;
+        if (levelConfig == null || levelButtons == null) return;
 
-        foreach (var lvl in levels)
+        for (int i = 0; i < levelButtons.Count; i++)
         {
-            if (lvl.button != null)
+            if (i < levelConfig.levels.Count)
             {
-                bool unlocked = isLevelUnlocked(lvl.levelName);
-                lvl.button.interactable = unlocked;
+                var btn = levelButtons[i];
+                var lvlData = levelConfig.levels[i];
+                
+                if (btn != null)
+                {
+                    bool unlocked = isLevelUnlocked(lvlData.levelName);
+                    btn.interactable = unlocked;
+                }
             }
         }
     }
@@ -251,27 +272,32 @@ public class MenuManager : MonoBehaviour
     /// </summary>
     private void SetupLevelButtons()
     {
-        if (levels == null) return;
+         if (levelConfig == null || levelButtons == null) return;
 
-        foreach (var lvl in levels)
+        for (int i = 0; i < levelButtons.Count; i++)
         {
-            if (lvl.button != null)
+            if (i < levelConfig.levels.Count)
             {
-                // Set Button Text if provided
-                if (!string.IsNullOrEmpty(lvl.displayName))
-                {
-                    TMP_Text btnText = lvl.button.GetComponentInChildren<TMP_Text>();
-                    if (btnText != null)
-                    {
-                        btnText.text = lvl.displayName;
-                    }
-                }
+                var btn = levelButtons[i];
+                var lvlData = levelConfig.levels[i];
 
-                // Add Load Scene Listener
-                // Capture variable for usage in closure/lambda
-                string sceneName = lvl.levelName;
-                lvl.button.onClick.RemoveAllListeners();
-                lvl.button.onClick.AddListener(() => StartGame(sceneName));
+                if (btn != null)
+                {
+                    // Set Button Text if provided
+                    if (!string.IsNullOrEmpty(lvlData.displayName))
+                    {
+                        TMP_Text btnText = btn.GetComponentInChildren<TMP_Text>();
+                        if (btnText != null)
+                        {
+                            btnText.text = lvlData.displayName;
+                        }
+                    }
+
+                    // Add Load Scene Listener
+                    string sceneName = lvlData.levelName;
+                    btn.onClick.RemoveAllListeners();
+                    btn.onClick.AddListener(() => StartGame(sceneName));
+                }
             }
         }
     }

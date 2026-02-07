@@ -1625,16 +1625,11 @@ MonoBehaviour:
   menuMusic: {fileID: 29793693}
   hoverSound: {fileID: 8300000, guid: 2028eafc56753f84da08161a403423e3, type: 3}
   clickSound: {fileID: 8300000, guid: 140ce68a114d1a74daab907999bdd1d4, type: 3}
-  levels:
-  - levelName: Livello_1
-    displayName: First Level
-    button: {fileID: 957615239}
-  - levelName: Livello_2
-    displayName: Second Level
-    button: {fileID: 1990603462}
-  - levelName: Livello_3
-    displayName: Third Level
-    button: {fileID: 497209510}
+  levelConfig: {fileID: 11400000, guid: c9e77b37b15c35946a0dd22a501a4965, type: 2}
+  levelButtons:
+  - {fileID: 957615239}
+  - {fileID: 1990603462}
+  - {fileID: 497209510}
 --- !u!1 &386338212
 GameObject:
   m_ObjectHideFlags: 0
