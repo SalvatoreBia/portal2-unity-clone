@@ -18,10 +18,6 @@ public class PortalLogic : MonoBehaviour
     private Material _otherPortalMaterial;
     private RenderTexture renderTexture;
 
-    private float triggerScaleFactorX = 1f;
-    private float triggerScaleFactorY = 1.5f;
-    private float triggerZExpansion = 0.5f;
-
     public int recursionLimit = 5;
     public float nearClipLimit = 0.2f;
     private Renderer screenRenderer;

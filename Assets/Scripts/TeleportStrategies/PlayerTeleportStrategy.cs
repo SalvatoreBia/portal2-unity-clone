@@ -67,13 +67,6 @@ public class PlayerTeleportStrategy : ITeleportStrategy
                      Rigidbody rb = _context.GetComponent<Rigidbody>();
                      _oldLinearVelocity = rb.linearVelocity;
                      _oldAngularVelocity = rb.angularVelocity;
-
-                     Debug.Log(
-                         "[PlayerTeleportStrategy] Portal enter (Late) src=" + _currentFromPortal.name +
-                         " dest=" + _currentToPortal.name +
-                         " vel=" + _oldLinearVelocity +
-                         " speed=" + _oldLinearVelocity.magnitude +
-                         " time=" + Time.time);
                      
                      PerformTeleport(_currentFromPortal, _currentToPortal);
                  }
@@ -148,13 +141,6 @@ public class PlayerTeleportStrategy : ITeleportStrategy
             _oldLinearVelocity = rb.linearVelocity;
             _oldAngularVelocity = rb.angularVelocity;
 
-            Debug.Log(
-                "[PlayerTeleportStrategy] Portal enter (Stay) src=" + fromPortal.name +
-                " dest=" + toPortal.name +
-                " vel=" + _oldLinearVelocity +
-                " speed=" + _oldLinearVelocity.magnitude +
-                " time=" + Time.time);
-
             PerformTeleport(fromPortal, toPortal);
         }
     }
@@ -178,7 +164,6 @@ public class PlayerTeleportStrategy : ITeleportStrategy
 
     private void Teleport(GameObject fromPortal, GameObject toPortal)
     {
-        Debug.Log("[PlayerTeleportStrategy] Teleporting player from " + fromPortal.name + " to " + toPortal.name);
         if (_phantom != null)
         {
             _phantom.SetActive(false);
@@ -266,7 +251,6 @@ public class PlayerTeleportStrategy : ITeleportStrategy
         if (_rapidTeleportCount > 2)
         {
              exitOffset = 0.1f; // Reduced from 0.2f (less aggressive)
-             Debug.LogWarning("[PlayerTeleportStrategy] Infinite loop detected! Nudging player out.");
         }
         _lastTeleportTime = Time.time;
 
@@ -328,37 +312,19 @@ public class PlayerTeleportStrategy : ITeleportStrategy
                 pitch = pitchOverride;
             }
 
-            Debug.Log(
-                "[PlayerTeleportStrategy] Camera lerp decision: " +
-                "floorLerp=" + floorLerp + ", " +
-                "forceUp=" + forceUpwardExit + ", " +
-                "forceDown=" + forceDownwardExit + ", " +
-                "src=" + fromPortal.name + ", dest=" + toPortal.name);
-
             if (cameraMouseLook != null)
             {
                 float targetPitch = floorLerp ? 0f : pitch;
                 float duration = floorLerp ? FLOOR_CAMERA_LERP_TIME : DEFAULT_CAMERA_LERP_TIME;
-                Debug.Log("[PlayerTeleportStrategy] Camera lerp start (MouseLook): targetPitch=" + targetPitch + ", duration=" + duration);
                 StartCameraPitchLerp(cameraTransform, cameraMouseLook, targetPitch, duration);
             }
             else
             {
                 float targetPitch = floorLerp ? 0f : pitch;
                 float duration = floorLerp ? FLOOR_CAMERA_LERP_TIME : DEFAULT_CAMERA_LERP_TIME;
-                Debug.Log("[PlayerTeleportStrategy] Camera lerp start (Transform): targetPitch=" + targetPitch + ", duration=" + duration);
                 StartCameraPitchLerp(cameraTransform, null, targetPitch, duration);
             }
         }
-
-        Debug.Log(
-            "[PlayerTeleportStrategy] Teleport pre-velocity src=" + fromPortal.name +
-            " dest=" + toPortal.name +
-            " rbVel=" + rb.linearVelocity +
-            " rbSpeed=" + rb.linearVelocity.magnitude +
-            " oldVel=" + _oldLinearVelocity +
-            " oldSpeed=" + _oldLinearVelocity.magnitude +
-            " frame=" + Time.frameCount);
 
         Vector3 newVelocity = TransformDirectionAcrossPortals(
             fromPortal.transform,
@@ -399,17 +365,6 @@ public class PlayerTeleportStrategy : ITeleportStrategy
             }
         }
 
-        Debug.Log(
-            "[PlayerTeleportStrategy] Portal exit src=" + fromPortal.name +
-            " dest=" + toPortal.name +
-            " entrySpeed=" + entrySpeed +
-            " targetSpeed=" + targetSpeed +
-            " exitVel=" + rb.linearVelocity +
-            " exitSpeed=" + rb.linearVelocity.magnitude +
-            " floor=" + IsFloorPortal(toPortal.transform) +
-            " time=" + Time.time +
-            " frame=" + Time.frameCount);
-
         // === VALVE-STYLE: Gestione oggetto tenuto in mano durante teleport del player ===
         if (input != null)
         {
@@ -422,7 +377,6 @@ public class PlayerTeleportStrategy : ITeleportStrategy
                 // Usa la logica Valve-style: toggle lo stato "opposite side"
                 // toPortal = portale di USCITA del player
                 input.OnPlayerTeleportedWithHeldObject(toPortal);
-                Debug.Log("[PlayerTeleportStrategy] Player teleported while holding object");
             }
             
             // Cleanup del vecchio sistema BackPhantom (compatibilità)
@@ -592,7 +546,6 @@ public class PlayerTeleportStrategy : ITeleportStrategy
     {
         float dot = Vector3.Dot(destPortal.forward, Vector3.up);
         bool result = dot > FLOOR_PORTAL_DOT_THRESHOLD;
-        Debug.Log("[PlayerTeleportStrategy] ShouldLerpToFloor: dot=" + dot + ", threshold=" + FLOOR_PORTAL_DOT_THRESHOLD + ", result=" + result);
         return result;
     }
 
@@ -605,7 +558,6 @@ public class PlayerTeleportStrategy : ITeleportStrategy
         }
 
         float startPitch = NormalizeAngle(cameraTransform.localEulerAngles.x);
-        Debug.Log("[PlayerTeleportStrategy] Camera lerp setup: startPitch=" + startPitch + ", targetPitch=" + targetPitch + ", duration=" + duration);
 
         _cameraLerpRoutine = _context.StartCoroutine(LerpCameraPitch(cameraTransform, cameraMouseLook, targetPitch, duration));
     }
@@ -625,7 +577,6 @@ public class PlayerTeleportStrategy : ITeleportStrategy
         }
 
         ApplyCameraPitch(cameraTransform, cameraMouseLook, targetPitch);
-        Debug.Log("[PlayerTeleportStrategy] Camera lerp complete: targetPitch=" + targetPitch + ", duration=" + duration);
         _cameraLerpRoutine = null;
     }
 
