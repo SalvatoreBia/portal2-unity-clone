@@ -86,6 +86,12 @@ public class FPSInput : MonoBehaviour
 
     private bool _hasJumped; // Tracks if a jump was initiated by input
 
+    // ---------- Portal fall-speed cap (prevents extra downward boost in loops) ----------
+    private bool _portalFallSpeedCapActive;
+    private float _portalFallSpeedCap;
+    private float _portalFallSpeedCapSetTime;
+    private const float PORTAL_CAP_MIN_DURATION = 2.0f; // Minimum time before cap can be cleared
+
     // ---------- FaithPlate Launch State ----------
     private bool _launchedByFaithPlate; // Blocca input WASD quando lanciato dalla FaithPlate
 
@@ -450,6 +456,9 @@ public class FPSInput : MonoBehaviour
         {
             // Skip collision with self (if any)
             if (hit.collider.gameObject == gameObject) continue;
+
+            // Skip portal surfaces so they don't count as ground
+            if (hit.collider.GetComponentInParent<PortalLogic>() != null) continue;
             
             // Skip currently held object
             if (heldObj != null && hit.collider.gameObject == heldObj) continue;
@@ -463,6 +472,18 @@ public class FPSInput : MonoBehaviour
             // A valid ground was found
             _isGrounded = true;
             _hasJumped = false;
+            // Only clear the portal fall-speed cap when the player has actually settled.
+            // Requirements to clear:
+            // 1. Enough time has passed (PORTAL_CAP_MIN_DURATION) to allow a full oscillation
+            // 2. Player velocity is nearly zero (actually resting, not mid-bounce)
+            // This prevents the fallMultiplier (2.5x) from accelerating the player
+            // during portal oscillations, preserving energy like cubes do.
+            bool enoughTimePassed = Time.time - _portalFallSpeedCapSetTime > PORTAL_CAP_MIN_DURATION;
+            bool velocityNearZero = Mathf.Abs(_rb.linearVelocity.y) < 0.5f;
+            if (enoughTimePassed && velocityNearZero)
+            {
+                ClearPortalFallSpeedCap();
+            }
             // Reset FaithPlate launch solo quando effettivamente atterrato (velocità Y <= 0)
             // Evita reset prematuro mentre il player sta ancora salendo
             if (_launchedByFaithPlate && _rb.linearVelocity.y <= 0.1f)
@@ -561,6 +582,16 @@ public class FPSInput : MonoBehaviour
 
         if (_rb.linearVelocity.y < 0f)
         {
+            if (_portalFallSpeedCapActive)
+            {
+                float cap = Mathf.Max(0f, _portalFallSpeedCap);
+                if (-_rb.linearVelocity.y > cap)
+                {
+                    _rb.linearVelocity = new Vector3(_rb.linearVelocity.x, -cap, _rb.linearVelocity.z);
+                }
+                return;
+            }
+
             _rb.linearVelocity += Vector3.up * Physics.gravity.y * (fallMultiplier - 1f) * Time.fixedDeltaTime;
         }
     }
@@ -695,6 +726,24 @@ public class FPSInput : MonoBehaviour
     public void ForceDropObject()
     {
         DropObject();
+    }
+
+    public void SetPortalFallSpeedCap(float speed)
+    {
+        _portalFallSpeedCapActive = true;
+        _portalFallSpeedCap = Mathf.Max(0f, speed);
+        _portalFallSpeedCapSetTime = Time.time;
+        Debug.Log("[FPSInput] Portal fall-speed cap set: " + _portalFallSpeedCap);
+    }
+
+    public void ClearPortalFallSpeedCap()
+    {
+        if (_portalFallSpeedCapActive)
+        {
+            Debug.Log("[FPSInput] Portal fall-speed cap cleared");
+        }
+        _portalFallSpeedCapActive = false;
+        _portalFallSpeedCap = 0f;
     }
 
     /// <summary>

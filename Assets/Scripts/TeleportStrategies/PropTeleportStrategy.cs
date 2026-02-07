@@ -35,6 +35,13 @@ public class PropTeleportStrategy : ITeleportStrategy
     // Threshold for detecting significant movement
     private const float MOVEMENT_THRESHOLD = 0.001f;
     private const float VELOCITY_SYNC_STRENGTH = 0.8f;
+    private const float FLOOR_PORTAL_DOT_THRESHOLD = 0.85f;
+    private const float MIN_FLOOR_EXIT_SPEED = 3.0f;
+
+    private static Quaternion GetPortalDelta(Transform fromPortal, Transform toPortal)
+    {
+        return toPortal.rotation * Quaternion.AngleAxis(180f, toPortal.up) * Quaternion.Inverse(fromPortal.rotation);
+    }
 
     public PropTeleportStrategy(TeleportableObject context)
     {
@@ -327,12 +334,14 @@ public class PropTeleportStrategy : ITeleportStrategy
                 cloneRb.isKinematic = false;
                 
                 // Initial Velocity Sync
-                Quaternion sourceRot = Quaternion.LookRotation(-fromPortal.transform.forward, fromPortal.transform.up);
-                Quaternion destRot = Quaternion.LookRotation(toPortal.transform.forward, toPortal.transform.up);
-                Quaternion initialDelta = destRot * Quaternion.Inverse(sourceRot);
-                
-                cloneRb.linearVelocity = initialDelta * origRb.linearVelocity;
-                cloneRb.angularVelocity = initialDelta * origRb.angularVelocity;
+                cloneRb.linearVelocity = TransformDirectionAcrossPortals(
+                    fromPortal.transform,
+                    toPortal.transform,
+                    origRb.linearVelocity);
+                cloneRb.angularVelocity = TransformDirectionAcrossPortals(
+                    fromPortal.transform,
+                    toPortal.transform,
+                    origRb.angularVelocity);
             }
             else
             {
@@ -341,10 +350,8 @@ public class PropTeleportStrategy : ITeleportStrategy
         }
 
         // Calculate transformation matrices
-        Quaternion src = Quaternion.LookRotation(-fromPortal.transform.forward, fromPortal.transform.up);
-        Quaternion dst = Quaternion.LookRotation(toPortal.transform.forward, toPortal.transform.up);
-        Quaternion deltaOrigToClone = dst * Quaternion.Inverse(src);
-        Quaternion deltaCloneToOrig = src * Quaternion.Inverse(dst);
+        Quaternion deltaOrigToClone = GetPortalDelta(fromPortal.transform, toPortal.transform);
+        Quaternion deltaCloneToOrig = Quaternion.Inverse(deltaOrigToClone);
 
         // --- 1. Resting Deadzone check ---
         // Calculate where the clone *should* be
@@ -374,7 +381,10 @@ public class PropTeleportStrategy : ITeleportStrategy
         // Fallback: Velocity-based authority (clone accelerating independently)
         if (!cloneIsMaster)
         {
-            Vector3 expectedCloneVel = deltaOrigToClone * origRb.linearVelocity;
+            Vector3 expectedCloneVel = TransformDirectionAcrossPortals(
+                fromPortal.transform,
+                toPortal.transform,
+                origRb.linearVelocity);
             float velocityError = (cloneRb.linearVelocity - expectedCloneVel).magnitude;
             // Clone is master if its velocity diverges significantly from expected
             cloneIsMaster = velocityError > 0.5f && cloneRb.linearVelocity.magnitude > origRb.linearVelocity.magnitude + 0.1f;
@@ -432,8 +442,14 @@ public class PropTeleportStrategy : ITeleportStrategy
 
         // Overwrite Velocity - No Blending
         // Slave must strictly match Master's velocity state
-        slaveRb.linearVelocity = rotationDelta * masterRb.linearVelocity;
-        slaveRb.angularVelocity = rotationDelta * masterRb.angularVelocity;
+        slaveRb.linearVelocity = TransformDirectionAcrossPortals(
+            masterPortal,
+            slavePortal,
+            masterRb.linearVelocity);
+        slaveRb.angularVelocity = TransformDirectionAcrossPortals(
+            masterPortal,
+            slavePortal,
+            masterRb.angularVelocity);
     }
 
     private void CalculateCloneTransform(GameObject fromPortal, GameObject toPortal, Transform original, out Vector3 position, out Quaternion rotation)
@@ -446,9 +462,7 @@ public class PropTeleportStrategy : ITeleportStrategy
         position = toPortal.transform.TransformPoint(targetLocalPos);
 
         // Calculate rotation
-        Quaternion src = Quaternion.LookRotation(-fromPortal.transform.forward, fromPortal.transform.up);
-        Quaternion dst = Quaternion.LookRotation(toPortal.transform.forward, toPortal.transform.up);
-        Quaternion delta = dst * Quaternion.Inverse(src);
+        Quaternion delta = GetPortalDelta(fromPortal.transform, toPortal.transform);
 
         rotation = delta * original.rotation;
     }
@@ -526,13 +540,14 @@ public class PropTeleportStrategy : ITeleportStrategy
             // Only sync velocity if not kinematic (avoid warning)
             if (!cloneRb.isKinematic)
             {
-                // Re-calculate delta for velocity sync
-                Quaternion src = Quaternion.LookRotation(-fromPortal.transform.forward, fromPortal.transform.up);
-                Quaternion dst = Quaternion.LookRotation(toPortal.transform.forward, toPortal.transform.up);
-                Quaternion delta = dst * Quaternion.Inverse(src);
-
-                cloneRb.linearVelocity = delta * origRb.linearVelocity;
-                cloneRb.angularVelocity = delta * origRb.angularVelocity;
+                cloneRb.linearVelocity = TransformDirectionAcrossPortals(
+                    fromPortal.transform,
+                    toPortal.transform,
+                    origRb.linearVelocity);
+                cloneRb.angularVelocity = TransformDirectionAcrossPortals(
+                    fromPortal.transform,
+                    toPortal.transform,
+                    origRb.angularVelocity);
             }
         }
 
@@ -552,9 +567,7 @@ public class PropTeleportStrategy : ITeleportStrategy
         Vector3 targetClonePos = toPortal.transform.TransformPoint(mirroredLocalPos);
 
         // Calculate rotation
-        Quaternion src = Quaternion.LookRotation(-fromPortal.transform.forward, fromPortal.transform.up);
-        Quaternion dst = Quaternion.LookRotation(toPortal.transform.forward, toPortal.transform.up);
-        Quaternion delta = dst * Quaternion.Inverse(src);
+        Quaternion delta = GetPortalDelta(fromPortal.transform, toPortal.transform);
         Quaternion targetCloneRot = delta * _context.transform.rotation;
 
         // Apply to clone
@@ -574,11 +587,6 @@ public class PropTeleportStrategy : ITeleportStrategy
     {
         if (_context.Clone == null) return;
 
-        // Calculate rotation delta for velocity
-        Quaternion src = Quaternion.LookRotation(-fromPortal.transform.forward, fromPortal.transform.up);
-        Quaternion dst = Quaternion.LookRotation(toPortal.transform.forward, toPortal.transform.up);
-        Quaternion delta = dst * Quaternion.Inverse(src);
-
         // Transfer velocity to clone
         Rigidbody cloneRb = _context.Clone.GetComponent<Rigidbody>();
         if (cloneRb != null)
@@ -587,8 +595,19 @@ public class PropTeleportStrategy : ITeleportStrategy
             Rigidbody originalRb = _context.gameObject.GetComponent<Rigidbody>();
             if (originalRb != null)
             {
-                cloneRb.linearVelocity = delta * originalRb.linearVelocity;
-                cloneRb.angularVelocity = delta * originalRb.angularVelocity;
+                cloneRb.linearVelocity = TransformDirectionAcrossPortals(
+                    fromPortal.transform,
+                    toPortal.transform,
+                    originalRb.linearVelocity);
+                cloneRb.angularVelocity = TransformDirectionAcrossPortals(
+                    fromPortal.transform,
+                    toPortal.transform,
+                    originalRb.angularVelocity);
+
+                if (IsFloorPortal(toPortal.transform) && cloneRb.linearVelocity.magnitude < MIN_FLOOR_EXIT_SPEED)
+                {
+                    cloneRb.linearVelocity = toPortal.transform.forward * MIN_FLOOR_EXIT_SPEED;
+                }
             }
         }
 
@@ -762,5 +781,18 @@ public class PropTeleportStrategy : ITeleportStrategy
             t = t.parent;
         }
         return t.gameObject;
+    }
+
+    private static Vector3 TransformDirectionAcrossPortals(Transform fromPortal, Transform toPortal, Vector3 direction)
+    {
+        Vector3 localDir = fromPortal.InverseTransformDirection(direction);
+        localDir = new Vector3(-localDir.x, localDir.y, -localDir.z);
+        return toPortal.TransformDirection(localDir);
+    }
+
+    private static bool IsFloorPortal(Transform portalTransform)
+    {
+        float upDot = Vector3.Dot(portalTransform.forward, Vector3.up);
+        return Mathf.Abs(upDot) > FLOOR_PORTAL_DOT_THRESHOLD;
     }
 }
