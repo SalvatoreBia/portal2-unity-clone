@@ -766,6 +766,22 @@ public class PlayerTeleportStrategy : ITeleportStrategy
         // Ceiling portal points downward (negative dot)
         float upDot = Vector3.Dot(portalTransform.forward, Vector3.up);
         return upDot < -FLOOR_PORTAL_DOT_THRESHOLD;
+negative dot)
+        float upDot = Vector3.Dot(portalTransform.forward, Vector3.up);
+        return upDot < -FLOOR_PORTAL_DOT_THRESHOLD;
+AL_DOT_THRESHOLD) return false;
+
+        Vector3 camForward = cameraWorldRotation * Vector3.forward;
+        float angleToUp = Vector3.Angle(camForward, srcForward);
+
+        return angleToUp <= LOOK_UP_ANGLE_THRESHOLD;
+    }
+
+    private bool ShouldLerpToFloor(Transform srcPortal, Transform destPortal)
+    {
+        float dot = Vector3.Dot(destPortal.forward, Vector3.up);
+        bool result = dot > FLOOR_PORTAL_DOT_THRESHOLD;
+        return result;
     }
 
     private void StartCameraPitchLerp(Transform cameraTransform, MouseLook cameraMouseLook, float targetPitch, float duration)
@@ -814,21 +830,18 @@ public class PlayerTeleportStrategy : ITeleportStrategy
             cameraTransform.localRotation = Quaternion.Euler(pitch, 0f, 0f);
         }
     }
-
     private static float NormalizeAngle(float angle)
     {
-        while (angle > 180f) angle -= 360f;
-        while (angle < -180f) angle += 360f;
-        return angle;
+        return Mathf.DeltaAngle(0f, angle);
     }
 
-    private static void SetLayerRecursively(GameObject obj, int newLayer)
+    private void SetLayerRecursively(GameObject obj, int newLayer)
     {
-        if (obj == null) return;
         obj.layer = newLayer;
         foreach (Transform child in obj.transform)
         {
-            if (child != null) SetLayerRecursively(child.gameObject, newLayer);
+            SetLayerRecursively(child.gameObject, newLayer);
         }
     }
+
 }
