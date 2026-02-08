@@ -430,10 +430,11 @@ public class PortalLogic : MonoBehaviour
         if (_cachedMainNear < 0) _cachedMainNear = Camera.main.nearClipPlane;
 
         int count = _activePortals.Count;
+        
+        // --- Gestione Near Clip Plane (Anti-Flickering quando attraversi) ---
         float minDistanceToCam = 100.0f;
         Vector3 camPos = Camera.main.transform.position;
 
-        // Loop all to find closest distance
         for (int i = 0; i < count; i++)
         {
             if (_activePortals[i] != null && _activePortals[i]._surface != null)
@@ -443,14 +444,14 @@ public class PortalLogic : MonoBehaviour
             }
         }
 
-        // Adjust Camera Near Clip to prevent clipping when close
-        // This solves "Seeing through the wall" (Clipping) without moving the surface (Ring Artifact)
+        // Se sei vicinissimo al portale, riduci il near clip per non vedere il muro tagliato dalla camera stessa
         if (minDistanceToCam < 1.0f)
-            Camera.main.nearClipPlane = 0.001f; // Reduced to 1mm for "Touching" support
+            Camera.main.nearClipPlane = 0.005f; 
         else
             Camera.main.nearClipPlane = _cachedMainNear;
 
-        int shaderCount = Mathf.Min(count, 2);
+        // --- Calcolo Posizioni e Dimensioni per lo Shader ---
+        int shaderCount = Mathf.Min(count, 2); // Supportiamo max 2 portali per il taglio simultaneo
         Shader.SetGlobalInt(_ID_PortalCount, shaderCount);
         
         for (int i = 0; i < shaderCount; i++)
@@ -461,78 +462,62 @@ public class PortalLogic : MonoBehaviour
             Transform surfaceT = p._surface.transform;
             Transform portalRootT = p.transform;
             
-            // Position - use Portal ROOT position
-            // The Surface is offset by -1mm (z - 0.001f) in UpdateSurfaceState.
-            // But the physical hole (and wall) is at the Portal Root position.
-            // Using Root position ensures the clip box is centered exactly on the wall/floor hole.
+            // 1. POSIZIONE: Usa la radice del portale (che sta sul muro)
             _portalPositions[i] = portalRootT.position;
             
-            // Orientation - use SURFACE's axes
-            // FORCE ORTHOGONALITY to prevent shearing artifacts
+            // 2. ORIENTAMENTO: Calcola i vettori Right/Up forzando l'ortogonalità per evitare distorsioni
             Vector3 surfForward = surfaceT.forward;
             Vector3 surfRight = surfaceT.right;
             
-            // Check for Floor/Ceiling alignment (Vertical Normal)
-            // If so, FLATTEN the basis to avoid trapezoidal intersection with the floor
-            // caused by micro-tilts in the X/Z rotation.
+            // Fix per portali a pavimento (Normali verticali)
             if (Mathf.Abs(Vector3.Dot(surfForward, Vector3.up)) > 0.9f)
             {
                  surfRight.y = 0;
                  surfRight.Normalize();
-                 // Create Up vector that is purely horizontal (Cross of Up(Y) and Right)
                  Vector3 surfUp = Vector3.Cross(surfForward.y > 0 ? Vector3.up : Vector3.down, surfRight);
-                 
                  _portalRight[i] = surfRight;
                  _portalUp[i] = surfUp;
             }
             else
             {
-                // Standard Wall Logic
+                // Muro standard
                 Vector3 surfUp = Vector3.Cross(surfForward, surfRight); 
                 _portalRight[i] = surfRight;
                 _portalUp[i] = surfUp;
             }
             
-            // Size (Radii) for CLIPPING HOLE
-            // Use HARDCODED dimensions based on the Prefab/Colider size (1.57 x 2.75)
-            // Tuning Scale: 
-            // 1.00 -> Artifacts (Overflow).
-            // 0.96 -> Gap visible (Yellow box inside frame).
-            // 0.99 -> Should be the sweet spot (Closing the gap without overflow).
-            
-            const float PREFAB_WIDTH = 1.57f;
-            const float PREFAB_HEIGHT = 2.75f;
-            const float PURE_CLIP_SCALE = 0.99f; 
-            
-            float radX = (PREFAB_WIDTH * 0.5f) * PURE_CLIP_SCALE;
-            float radY = (PREFAB_HEIGHT * 0.5f) * PURE_CLIP_SCALE;
-            
-            // Debug Visualization (Disabled)
-            // Debug.DrawRay(_portalPositions[i], _portalRight[i] * radX, Color.red);
-            // Debug.DrawRay(_portalPositions[i], _portalUp[i] * radY, Color.green);
-            
-            // If the portal is physically scaled in the world, apply that scale
-            Transform parent = p.transform; // Portal Root
-            if (parent != null)
-            {
-                 // Fix for trapezoidal distortion on rotated portals:
-                 // Use scale along local axes extracted from the matrix instead of global lossyScale.
-                 Matrix4x4 m = parent.localToWorldMatrix;
-                 // Cast to Vector3 to ensure we only check spatial magnitude (though w should be 0)
-                 float scaleX = ((Vector3)m.GetColumn(0)).magnitude;
-                 float scaleY = ((Vector3)m.GetColumn(1)).magnitude;
-                 
-                 radX *= scaleX;
-                 radY *= scaleY;
-            }
+            // 3. DIMENSIONI (Il Fix Importante)
+            // Invece di costanti hardcoded, usiamo il trigger collider che definisce il "buco fisico"
+            float radX = 0.5f;
+            float radY = 1.0f;
 
-            // Box Clipping Adjustment
-            // Applied via PURE_CLIP_SCALE
-            float clipperScale = 1.0f; 
+            if (p._disableWallCollisionTrigger != null)
+            {
+                // Prendi la dimensione del box collider (che è locale)
+                Vector3 triggerSize = p._disableWallCollisionTrigger.size;
+                
+                // Prendi la scala globale (lossyScale) per adattarsi a portali scalati
+                // Nota: Usiamo lossyScale del ROOT, assumendo che il collider scalato corrisponda al buco visivo
+                Vector3 rootScale = portalRootT.lossyScale;
+
+                // Calcola il raggio (metà grandezza)
+                // Applichiamo un fattore 0.99f per essere sicuri di non sbordare oltre la cornice
+                float clipScale = 0.99f; 
+                radX = (triggerSize.x * rootScale.x * 0.5f) * clipScale;
+                radY = (triggerSize.y * rootScale.y * 0.5f) * clipScale;
+            }
+            else
+            {
+                // Fallback se manca il collider (usa le costanti o una dimensione standard)
+                radX = 0.75f; 
+                radY = 1.35f; 
+            }
             
-            _portalSizes[i] = new Vector4(radX * clipperScale, radY * clipperScale, 1.0f, 0.0f);
+            // Passiamo Z=1.0 e W=0.0 come parametri extra se servissero
+            _portalSizes[i] = new Vector4(radX, radY, 1.0f, 0.0f);
         }
         
+        // Invia tutto allo shader globale
         Shader.SetGlobalVectorArray(_ID_PortalPositions, _portalPositions);
         Shader.SetGlobalVectorArray(_ID_PortalRight, _portalRight);
         Shader.SetGlobalVectorArray(_ID_PortalUp, _portalUp);

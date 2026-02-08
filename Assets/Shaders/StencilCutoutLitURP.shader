@@ -31,12 +31,13 @@ Shader "Custom/StencilCutoutLitURP"
             ZWrite On
             ZTest LEqual
 
+            /*
             Stencil
             {
                 Ref 1
                 Comp NotEqual
                 Pass Keep
-            }
+            }*/
 
             HLSLPROGRAM
             #pragma vertex vert
