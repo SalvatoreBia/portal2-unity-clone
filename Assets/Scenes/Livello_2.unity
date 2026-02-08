@@ -103899,17 +103899,9 @@ MonoBehaviour:
   m_Mesh: {fileID: 1133417666}
   m_VersionIndex: 14393
   m_IsSelectable: 1
-  m_SelectedFaces: 20000000
-  m_SelectedEdges:
-  - a: 128
-    b: 129
-  - a: 130
-    b: 128
-  - a: 129
-    b: 131
-  - a: 131
-    b: 130
-  m_SelectedVertices: 80000000810000008200000083000000
+  m_SelectedFaces: 
+  m_SelectedEdges: []
+  m_SelectedVertices: 
 --- !u!4 &1469119642
 Transform:
   m_ObjectHideFlags: 0
