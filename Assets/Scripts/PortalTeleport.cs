@@ -6,6 +6,11 @@ using System.Collections;
 public class PortalTeleport : MonoBehaviour
 {
     private PortalLogic _portalLogic;
+    private BoxCollider _boxCollider;
+    private float _lastTilt;
+
+    private const float TRIGGER_SCALE_FACTOR_X = 0.3f;
+    private const float TRIGGER_SCALE_FACTOR_Y = 0.3f;
 
     void Start()
     {
@@ -14,10 +19,35 @@ public class PortalTeleport : MonoBehaviour
             _portalLogic = GetComponentInParent<PortalLogic>();
         }
 
+        TryGetComponent(out _boxCollider);
+
         if (_portalLogic == null)
         {
             // Debug.LogError("PortalTeleport: Cannot find PortalLogic component in parents!", this);
             // Don't disable immediately, wait for manual initialization
+        }
+    }
+
+    void Update()
+    {
+        AdjustTriggerSize();
+    }
+
+    private void AdjustTriggerSize()
+    {
+        float tilt = _portalLogic.GetPortalTilt();
+        if (Mathf.Abs(tilt - _lastTilt) > 0.01f)
+        {
+            _lastTilt = tilt;
+            Vector3 newCenter = new(0f, 0f, _boxCollider.center.z);
+            Vector3 oldSize = _boxCollider.size;
+            _boxCollider.size = new Vector3(
+                oldSize.x - (TRIGGER_SCALE_FACTOR_X * tilt),
+                oldSize.y - (TRIGGER_SCALE_FACTOR_Y * tilt),
+                oldSize.z
+            );
+
+            _boxCollider.center = newCenter;
         }
     }
 
@@ -81,6 +111,8 @@ public class PortalTeleport : MonoBehaviour
             
             GameObject otherPortal = _portalLogic.GetOtherPortal();
             if (!IsValidGameObject(otherPortal)) return;
+
+            _portalLogic.SetWallCollisionIgnored(other, true);
             
             to.OnPortalEnter(_portalLogic.gameObject, otherPortal);
         }
@@ -121,8 +153,10 @@ public class PortalTeleport : MonoBehaviour
             if (other.gameObject.GetComponent<Rigidbody>() == null) return;
             TeleportableObject to = other.GetComponent<TeleportableObject>();
             if (to == null) return;
+            _portalLogic.SetWallCollisionIgnored(other, false);
             to.OnPortalExit();
         }
         catch (System.Exception) { }
     }
+
 }

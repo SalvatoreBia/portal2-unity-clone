@@ -18,22 +18,13 @@ public class PortalLogic : MonoBehaviour
     private Material _otherPortalMaterial;
     private RenderTexture renderTexture;
 
-    public int recursionLimit = 3;
+    public int recursionLimit = 5;
     public float nearClipLimit = 0.2f;
     private Renderer screenRenderer;
 
     private BoxCollider _disableWallCollisionTrigger;
     private readonly HashSet<Collider> _ignoredColliders = new();
     private readonly HashSet<TeleportableObject> _objectsInTrigger = new();
-
-    private static readonly Matrix4x4 _flipMatrix = Matrix4x4.Rotate(Quaternion.Euler(0, 180, 0));
-    private Renderer[] _cachedFrameRenderers;
-    private PortalLogic _cachedOtherLogic;
-    private Collider _cachedWallCollider;
-    private bool _wallColliderCached;
-    private Vector3[] _renderPositions;
-    private Quaternion[] _renderRotations;
-    private int _lastRecursionLimit;
 
     public void ResetSurfaceMaterial()
     {
@@ -47,7 +38,6 @@ public class PortalLogic : MonoBehaviour
         
         _otherPortal = p;
         _otherPortalMaterial = m;
-        _cachedOtherLogic = p != null ? p.GetComponent<PortalLogic>() : null;
         if (renderTexture != null && _otherPortalMaterial != null)
         {
             _otherPortalMaterial.SetTexture("_MainTex", renderTexture);
@@ -66,7 +56,6 @@ public class PortalLogic : MonoBehaviour
         Debug.Log($"[PORTAL_LOGIC] ClearOtherPortal called on {name}. Forcing exit on {_objectsInTrigger.Count} objects and resetting collisions.");
         _otherPortal = null;
         _otherPortalMaterial = null;
-        _cachedOtherLogic = null;
         
         // Forza l'uscita su tutti i TeleportableObjects attualmente nel trigger
         ForceExitAllObjectsInTrigger();
@@ -168,18 +157,13 @@ public class PortalLogic : MonoBehaviour
 
     public void SetFrameActive(bool active)
     {
-        if (_frame == null) return;
-        
-        // Cache renderers on first use to avoid GetComponentsInChildren allocation every frame
-        if (_cachedFrameRenderers == null)
+        if (_frame != null)
         {
-            _cachedFrameRenderers = _frame.GetComponentsInChildren<Renderer>(true);
-        }
-        
-        for (int i = 0; i < _cachedFrameRenderers.Length; i++)
-        {
-            if (_cachedFrameRenderers[i] != null)
-                _cachedFrameRenderers[i].enabled = active;
+            // Disable ALL renderers in the frame hierarchy (the frame is a nested prefab with children)
+            foreach (var r in _frame.GetComponentsInChildren<Renderer>(true))
+            {
+                r.enabled = active;
+            }
         }
     }
 
@@ -557,11 +541,20 @@ public class PortalLogic : MonoBehaviour
 
     public void Render()
     {
-        if (_otherPortal == null || !_isActive || 
-            _camera == null || !screenRenderer.isVisible) 
+        if (_otherPortal == null) 
         {
             // Debug.Log($"{name}: Render skipped - No linked portal");
             return;
+        }
+        if (!_isActive) 
+        {
+            // Debug.Log($"{name}: Render skipped - Not active");
+            return;
+        }
+        if (_camera == null)
+        {
+             // Debug.Log($"{name}: Render skipped - No camera");
+             return;
         }
 
         // Ensure texture
@@ -599,28 +592,43 @@ public class PortalLogic : MonoBehaviour
         }
         
         Matrix4x4 localToWorldMatrix = mainCamTransform.localToWorldMatrix;
-        
-        // Reuse arrays to avoid allocation every frame
-        if (_renderPositions == null || _lastRecursionLimit != recursionLimit)
-        {
-            _renderPositions = new Vector3[recursionLimit];
-            _renderRotations = new Quaternion[recursionLimit];
-            _lastRecursionLimit = recursionLimit;
-        }
+        Vector3[] renderPositions = new Vector3[recursionLimit];
+        Quaternion[] renderRotations = new Quaternion[recursionLimit];
 
         int startIndex = 0;
-        
-        // Pre-compute the portal-to-portal matrix (exit * flip * entry_inv) once per frame
-        Matrix4x4 portalMatrix = transform.localToWorldMatrix * _flipMatrix * _otherPortal.transform.worldToLocalMatrix;
 
         // Calculate Recursion Transforms
         for (int i = 0; i < recursionLimit; i++)
         {
-            localToWorldMatrix = portalMatrix * localToWorldMatrix;
+            // Calculate matrix: Player -> LinkedPortal (Other) -> This Portal
+            // Calculate matrix: Player -> LinkedPortal (Other) -> This Portal
+            // Original Update() logic: exit * flip * entry_inv * player
+            // Here 'transform' is exit (where we render from), '_otherPortal' is entry (where player is)
+            
+            // Matrix4x4 flipMatrix = Matrix4x4.Rotate(Quaternion.Euler(0, 180, 0));
+            // But doing it every frame/iter is wasteful. 
+            // Better to inline or precalc. 
+            
+            // localToWorldMatrix = transform.localToWorldMatrix * flipMatrix * _otherPortal.transform.worldToLocalMatrix * localToWorldMatrix;
+            
+            // Wait, standard matrix multiplication order for "Apply A then B" is B * A?
+            // Unity Matrix multiplication: A * B means apply B then A? 
+            // No, Unity vectors are column vectors. M * v.
+            // So Transformations are applied Right to Left.
+            // Pos_New = M_Final * Pos.
+            // Pos_New = (A * B) * Pos = A * (B * Pos).
+            // So "A * B" means "Apply B, then Apply A".
+            
+            // We want: Player -> WorldToLocal(B) -> Flip -> LocalToWorld(A).
+            // So: A * Flip * B_inv * Player.
+            
+            localToWorldMatrix = transform.localToWorldMatrix * Matrix4x4.Rotate(Quaternion.Euler(0, 180, 0)) * _otherPortal.transform.worldToLocalMatrix * localToWorldMatrix;
             
             int renderOrderIndex = recursionLimit - i - 1;
-            _renderPositions[renderOrderIndex] = localToWorldMatrix.GetColumn(3);
-            _renderRotations[renderOrderIndex] = localToWorldMatrix.rotation;
+            renderPositions[renderOrderIndex] = localToWorldMatrix.GetColumn(3);
+            renderRotations[renderOrderIndex] = localToWorldMatrix.rotation;
+            
+            // Optimization: Bounds check could go here
         }
 
         // Hide screen so camera can see through
@@ -638,20 +646,21 @@ public class PortalLogic : MonoBehaviour
         
         if (_otherPortalMaterial != null) _otherPortalMaterial.SetInt("displayMask", 0);
 
-        // Use cached reference instead of GetComponent every frame
-        if (_cachedOtherLogic != null) _cachedOtherLogic.SetFrameActive(false);
+        // Hide the OTHER portal's frame so we don't see the back of it blocking the view
+        PortalLogic otherLogic = _otherPortal.GetComponent<PortalLogic>();
+        if (otherLogic != null) otherLogic.SetFrameActive(false);
 
         try
         {
             for (int i = startIndex; i < recursionLimit; i++)
             {
                 // Check for safe position
-                if (float.IsNaN(_renderPositions[i].x) || float.IsInfinity(_renderPositions[i].x))
+                if (float.IsNaN(renderPositions[i].x) || float.IsInfinity(renderPositions[i].x))
                 {
                    continue;
                 }
     
-                _camera.transform.SetPositionAndRotation(_renderPositions[i], _renderRotations[i]);
+                _camera.transform.SetPositionAndRotation(renderPositions[i], renderRotations[i]);
                 
                 if (_otherPortalMaterial != null && i == startIndex)
                 {
@@ -664,7 +673,7 @@ public class PortalLogic : MonoBehaviour
         }
         finally
         {
-            if (_cachedOtherLogic != null) _cachedOtherLogic.SetFrameActive(true);
+            if (otherLogic != null) otherLogic.SetFrameActive(true);
         }
 
         // Restore
@@ -732,12 +741,12 @@ public class PortalLogic : MonoBehaviour
             GameObject otherPortal = GetOtherPortal();
             if (IsValidGameObject(otherPortal))
             {
-                SetWallCollisionIgnored(other, true);
+                // SetWallCollisionIgnored(other, true);
                 Debug.Log($"[PORTAL_LOGIC] OnTriggerEnter: Disabled collision for {other.name} on {name}");
             }
         }
         
-        if (other.CompareTag("Player"))
+        if (other.gameObject.name.ToLower() == "player")
         {
             BackPhantom.Init();
         }
@@ -767,7 +776,7 @@ public class PortalLogic : MonoBehaviour
                         // Only disable if not already disabled (count == 0 means not in dict)
                         if (!_collisionIgnoreCount.ContainsKey(key))
                         {
-                            SetWallCollisionIgnored(other, true);
+                            // SetWallCollisionIgnored(other, true);
                             Debug.Log($"[PORTAL_LOGIC] OnTriggerStay: Late collision disable for {other.name} on {name}");
                         }
                     }
@@ -775,7 +784,7 @@ public class PortalLogic : MonoBehaviour
             }
             
             // Handle BackPhantom sync for player
-            if (other.CompareTag("Player"))
+            if (other.gameObject.name.ToLower() == "player")
             {
                 GameObject otherPortal = GetOtherPortal();
                 if (IsValidGameObject(otherPortal))
@@ -842,7 +851,7 @@ public class PortalLogic : MonoBehaviour
                     // This prevents physics push when object is still overlapping
                     if (distanceFromWall > 0.15f)
                     {
-                        SetWallCollisionIgnored(other, false);
+                        // SetWallCollisionIgnored(other, false);
                         Debug.Log($"[PORTAL_LOGIC] OnTriggerExit: Restored collision for {other.name} on {name} (dist={distanceFromWall:F2})");
                     }
                     else
@@ -855,11 +864,11 @@ public class PortalLogic : MonoBehaviour
                 else
                 {
                     // Fallback if no surface - just restore
-                    SetWallCollisionIgnored(other, false);
+                    // SetWallCollisionIgnored(other, false);
                 }
             }
             
-            if (other.CompareTag("Player"))
+            if (other.gameObject.name.ToLower() == "player")
             {
                 BackPhantom.Destroy();
             }
@@ -883,7 +892,7 @@ public class PortalLogic : MonoBehaviour
             // Or is this for the OLD wall?
             // Checking usage... assuming it's for the new portal on arrival or old portal on departure?
             // The previous code did IgnoreWallCollision(player, true), so SetWallCollisionIgnored(player, true)
-            SetWallCollisionIgnored(playerCollider, true);
+            // SetWallCollisionIgnored(playerCollider, true);
         }
     }
     
@@ -972,17 +981,12 @@ public class PortalLogic : MonoBehaviour
     }
     
     /// <summary>
-    /// Gets the wall collider (parent surface) of this portal. Cached after first call.
+    /// Gets the wall collider (parent surface) of this portal.
     /// </summary>
     public Collider GetWallCollider()
     {
-        if (!_wallColliderCached)
-        {
-            GameObject parentSurface = this.gameObject.transform.parent != null ? this.gameObject.transform.parent.gameObject : null;
-            _cachedWallCollider = parentSurface != null ? parentSurface.GetComponent<Collider>() : null;
-            _wallColliderCached = true;
-        }
-        return _cachedWallCollider;
+        GameObject parentSurface = this.gameObject.transform.parent != null ? this.gameObject.transform.parent.gameObject : null;
+        return parentSurface != null ? parentSurface.GetComponent<Collider>() : null;
     }
 
     // DEPRECATED: Use SetWallCollisionIgnored instead
@@ -1110,7 +1114,7 @@ public class PortalLogic : MonoBehaviour
         return _isActive;
     }
 
-    private float GetPortalTilt()
+    public float GetPortalTilt()
     {
         return Vector3.Dot(transform.forward, Vector3.up);
     }
