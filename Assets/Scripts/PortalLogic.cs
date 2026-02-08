@@ -292,7 +292,7 @@ public class PortalLogic : MonoBehaviour
     /// Notifica tutti i player che stanno usando questo portale (come origine o destinazione)
     /// Chiamare PRIMA di Destroy() per evitare race condition con ValidatePortalLinks.
     /// </summary>
-    public void NotifyPlayersBeforeDestruction()
+    public void NotifyTeleportablesBeforeDestruction()
     {
         try
         {
@@ -304,13 +304,12 @@ public class PortalLogic : MonoBehaviour
                     if (to == null || !to) continue;
                     
                     ITeleportStrategy strategy = to.GetStrategy();
-                    if (strategy is PlayerTeleportStrategy playerStrategy)
+                    if (strategy == null) continue;
+
+                    if (strategy.IsCurrentToPortal(gameObject) || strategy.IsCurrentFromPortal(gameObject))
                     {
-                        if (playerStrategy.IsCurrentToPortal(gameObject) || playerStrategy.IsCurrentFromPortal(gameObject))
-                        {
-                            Debug.Log($"[PORTAL_LOGIC] Forcing player exit because portal ({name}) is about to be destroyed.");
-                            to.OnPortalExit();
-                        }
+                        Debug.Log($"[PORTAL_LOGIC] Forcing {to.name} exit because portal ({name}) is about to be destroyed.");
+                        to.OnPortalExit();
                     }
                 }
                 catch (System.Exception) { }
@@ -321,8 +320,8 @@ public class PortalLogic : MonoBehaviour
     
     private void NotifyPlayersUsingThisAsDestination()
     {
-        // Ora gestito da NotifyPlayersBeforeDestruction(), ma manteniamo come fallback
-        NotifyPlayersBeforeDestruction();
+        // Ora gestito da NotifyTeleportablesBeforeDestruction(), ma manteniamo come fallback
+        NotifyTeleportablesBeforeDestruction();
     }
     
     // Store original position/scale for dynamic movement logic
@@ -379,6 +378,14 @@ public class PortalLogic : MonoBehaviour
             _frame.transform.SetParent(null, false);
             // Assuming frame scale should be matched or preserved. 
             // Often frames are (1,1,1) locally. 
+        }
+
+        // INITIAL SYNC: Ensure Surface and Frame are correctly positioned IMMEDIATELY
+        // after being detached, so that the first physics frame (FixedUpdate)
+        // has correct transforms for coordinate calculations.
+        if (_initializedState && _surface != null)
+        {
+            UpdateSurfaceState();
         }
     }
     
@@ -735,7 +742,7 @@ public class PortalLogic : MonoBehaviour
             GameObject otherPortal = GetOtherPortal();
             if (IsValidGameObject(otherPortal))
             {
-                // SetWallCollisionIgnored(other, true);
+                SetWallCollisionIgnored(other, true);
                 Debug.Log($"[PORTAL_LOGIC] OnTriggerEnter: Disabled collision for {other.name} on {name}");
             }
         }
@@ -770,7 +777,7 @@ public class PortalLogic : MonoBehaviour
                         // Only disable if not already disabled (count == 0 means not in dict)
                         if (!_collisionIgnoreCount.ContainsKey(key))
                         {
-                            // SetWallCollisionIgnored(other, true);
+                            SetWallCollisionIgnored(other, true);
                             Debug.Log($"[PORTAL_LOGIC] OnTriggerStay: Late collision disable for {other.name} on {name}");
                         }
                     }
@@ -845,7 +852,7 @@ public class PortalLogic : MonoBehaviour
                     // This prevents physics push when object is still overlapping
                     if (distanceFromWall > 0.15f)
                     {
-                        // SetWallCollisionIgnored(other, false);
+                        SetWallCollisionIgnored(other, false);
                         Debug.Log($"[PORTAL_LOGIC] OnTriggerExit: Restored collision for {other.name} on {name} (dist={distanceFromWall:F2})");
                     }
                     else
@@ -858,7 +865,7 @@ public class PortalLogic : MonoBehaviour
                 else
                 {
                     // Fallback if no surface - just restore
-                    // SetWallCollisionIgnored(other, false);
+                    SetWallCollisionIgnored(other, false);
                 }
             }
             
@@ -1144,8 +1151,10 @@ public class PortalLogic : MonoBehaviour
     /// </summary>
     public Quaternion GetStabilizedRotation()
     {
-        // Use the Surface if available (it has local rotation applied), otherwise transform
-        Transform t = _surface != null ? _surface.transform : transform;
+        // FIX: Use the Root transform instead of Surface for orientation basis.
+        // Direct root transform is set immediately on instantiation/placement,
+        // while Surface.transform might be uninitialized (identity) until the first LateUpdate.
+        Transform t = transform;
         
         Vector3 surfForward = t.forward;
         Vector3 surfRight = t.right;
