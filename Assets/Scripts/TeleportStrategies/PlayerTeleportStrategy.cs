@@ -34,8 +34,6 @@ public class PlayerTeleportStrategy : ITeleportStrategy
     private Coroutine _cameraLerpRoutine;
     private const float FLOOR_PORTAL_DOT_THRESHOLD = 0.85f;
     private const float FLOOR_CAMERA_LERP_TIME = 0.35f;
-    private const float DEFAULT_CAMERA_LERP_TIME = 0.25f;
-    private const float INFINITE_FALL_CAMERA_LERP_TIME = 0.05f; // Molto ridotto per cadute infinite
     private const float MIN_FLOOR_EXIT_SPEED = 3.0f;
 
     private readonly SoundSource _teleportSound;
@@ -416,85 +414,42 @@ public class PlayerTeleportStrategy : ITeleportStrategy
             cameraMouseLook = playerCamera.GetComponent<MouseLook>();
         }
 
-        Quaternion srcFullRotation = fromPortal.GetComponent<PortalLogic>().GetStabilizedRotation();
-        Quaternion destFullRotation = toPortal.GetComponent<PortalLogic>().GetStabilizedRotation();
-        
-        Quaternion portalDelta = destFullRotation * Quaternion.AngleAxis(180f, Vector3.up) * Quaternion.Inverse(srcFullRotation);
+        // === FORMULA UNIVERSALE: portalDelta = dst * 180° * inv(src) ===
+        PortalLogic srcLogic = fromPortal.GetComponent<PortalLogic>();
+        PortalLogic dstLogic = toPortal.GetComponent<PortalLogic>();
+        Quaternion srcRot = srcLogic.GetStabilizedRotation();
+        Quaternion dstRot = dstLogic.GetStabilizedRotation();
+        Quaternion portalDelta = dstRot * Quaternion.Euler(0, 180, 0) * Quaternion.Inverse(srcRot);
 
-        // Rileva caduta infinita (pavimento->soffitto o soffitto->pavimento)
+        // Rileva caduta infinita (per exit offset maggiore, non per rotazione)
         bool isInfiniteFall = (IsFloorPortal(fromPortal.transform) && IsCeilingPortal(toPortal.transform)) ||
                                (IsCeilingPortal(fromPortal.transform) && IsFloorPortal(toPortal.transform));
-        
-        bool floorLerp = cameraTransform != null && ShouldLerpToFloor(fromPortal.transform, toPortal.transform);
 
-        bool forceUpwardExit = false;
-        bool forceDownwardExit = false;
-        if (!floorLerp && cameraTransform != null)
-        {
-            forceUpwardExit = ShouldFlipCameraUp(fromPortal.transform, toPortal.transform, cameraWorldRotation);
-            forceDownwardExit = !forceUpwardExit && ShouldFlipCameraDown(fromPortal.transform, toPortal.transform, cameraWorldRotation);
-        }
+        // === POSIZIONE ===
+        Vector3 localPos = PortalLogic.InverseTransformPointStabilized(srcLogic, _context.transform.position);
 
-        float srcY = srcFullRotation.eulerAngles.y;
-        float destY = destFullRotation.eulerAngles.y;
-        float playerY = _context.transform.eulerAngles.y;
-
-        Quaternion srcRotation = Quaternion.Euler(0, srcY, 0);
-        Quaternion destRotation = Quaternion.Euler(0, destY, 0);
-
-        Quaternion rotDifference = destRotation * Quaternion.Inverse(srcRotation);
-
-        Quaternion destFlip = Quaternion.Euler(0, 180, 0);
-
-        Quaternion playerRotationY = Quaternion.Euler(0, playerY, 0);
-
-        Quaternion finalRot = rotDifference * playerRotationY * destFlip;
-        finalRot = Quaternion.Euler(0f, finalRot.eulerAngles.y, 0f);
-
-        Vector3 targetPosition = PortalLogic.InverseTransformPointStabilized(fromPortal.GetComponent<PortalLogic>(), _context.transform.position);
-
-        // Aumentato exitOffset per evitare collisioni durante cadute infinite
-        const float defaultExitOffset = 0.30f; // Aumentato da 0.15f a 0.30f
+        const float defaultExitOffset = 0.30f;
         float exitOffset = defaultExitOffset;
 
-        // Fix: Infinite loop detection
-        // Used a counter to avoid false positives (e.g. just standing in the portal).
-        // Only trigger "nudge" if we teleport rapidly multiple times in a row.
+        // Infinite loop detection
         float timeDelta = Time.time - _lastTeleportTime;
         if (timeDelta < 0.05f)
-        {
             _rapidTeleportCount++;
-        }
         else
-        {
             _rapidTeleportCount = 0;
-        }
 
-        // Per cadute infinite, usa offset ancora più grande
         if (isInfiniteFall)
-        {
-            exitOffset = 0.40f; // Offset maggiore per cadute infinite
-        }
+            exitOffset = 0.40f;
         else if (_rapidTeleportCount > 2)
-        {
-             exitOffset = 0.35f; // Increased from 0.25f for better clearance
-        }
+            exitOffset = 0.35f;
         _lastTeleportTime = Time.time;
 
-        targetPosition = new Vector3(
-            -targetPosition.x,
-            targetPosition.y,
-            exitOffset
-        );
+        Vector3 targetPosition = new Vector3(-localPos.x, localPos.y, exitOffset);
+        targetPosition = PortalLogic.TransformPointStabilized(dstLogic, targetPosition);
+        _context.transform.position = targetPosition;
 
-        targetPosition = PortalLogic.TransformPointStabilized(toPortal.GetComponent<PortalLogic>(), targetPosition);
-
-        _context.transform.SetPositionAndRotation(targetPosition, finalRot);
-        Physics.SyncTransforms();
-        
-        // FIX: Restore collision with the source portal's wall
-        // Teleportation bypasses OnTriggerExit, so we must explicitly restore collisions
-        PortalLogic sourcePortalLogic = fromPortal.GetComponent<PortalLogic>();
+        // Restore collision with the source portal's wall
+        PortalLogic sourcePortalLogic = srcLogic;
         if (sourcePortalLogic != null)
         {
             Collider playerCollider = _context.GetComponent<Collider>();
@@ -504,82 +459,71 @@ public class PlayerTeleportStrategy : ITeleportStrategy
             }
         }
 
+        // === ROTAZIONE: Formula universale + decomposizione in Body Yaw + Camera Pitch ===
         if (cameraTransform != null)
         {
-            Quaternion desiredCameraWorldRotation = portalDelta * cameraWorldRotation;
-            bool overridePitch = false;
-            float pitchOverride = 0f;
+            // 1) Rotazione desiderata della camera nel mondo
+            Quaternion desiredCameraWorldRot = portalDelta * cameraWorldRotation;
 
-            if (forceUpwardExit)
-            {
-                overridePitch = true;
-                pitchOverride = -90f;
-            }
-            else if (forceDownwardExit)
-            {
-                overridePitch = true;
-                pitchOverride = 90f;
-            }
+            // 2) Estrai body yaw dalla direzione forward proiettata sull'orizzontale
+            Vector3 desiredForward = desiredCameraWorldRot * Vector3.forward;
+            Vector3 flatForward = Vector3.ProjectOnPlane(desiredForward, Vector3.up);
 
-            Vector3 flatForward = Vector3.ProjectOnPlane(desiredCameraWorldRotation * Vector3.forward, Vector3.up);
+            float bodyYaw;
             if (flatForward.sqrMagnitude > 1e-4f)
             {
                 flatForward.Normalize();
-                float bodyYaw = Mathf.Atan2(flatForward.x, flatForward.z) * Mathf.Rad2Deg;
-                Quaternion yawOnly = Quaternion.Euler(0f, bodyYaw, 0f);
-                _context.transform.rotation = yawOnly;
-                Physics.SyncTransforms();
+                bodyYaw = Mathf.Atan2(flatForward.x, flatForward.z) * Mathf.Rad2Deg;
             }
             else
             {
-                Vector3 fallback = Vector3.ProjectOnPlane(_context.transform.forward, Vector3.up);
-                if (fallback.sqrMagnitude > 1e-4f)
+                // Camera guarda perfettamente in alto/basso: usa il forward del body trasformato
+                Vector3 bodyFwdThruPortal = portalDelta * _context.transform.forward;
+                Vector3 flatBodyFwd = Vector3.ProjectOnPlane(bodyFwdThruPortal, Vector3.up);
+                if (flatBodyFwd.sqrMagnitude > 1e-4f)
                 {
-                    fallback.Normalize();
-                    float bodyYaw = Mathf.Atan2(fallback.x, fallback.z) * Mathf.Rad2Deg;
-                    Quaternion yawOnly = Quaternion.Euler(0f, bodyYaw, 0f);
-                    _context.transform.rotation = yawOnly;
-                    Physics.SyncTransforms();
-                }
-            }
-
-            Quaternion desiredCameraLocalRotation = Quaternion.Inverse(_context.transform.rotation) * desiredCameraWorldRotation;
-            Vector3 desiredLocalEuler = desiredCameraLocalRotation.eulerAngles;
-            float pitch = NormalizeAngle(desiredLocalEuler.x);
-            if (overridePitch)
-            {
-                pitch = pitchOverride;
-            }
-
-            // Per cadute infinite, applica la rotazione immediatamente senza LERP
-            if (isInfiniteFall)
-            {
-                // Nessun LERP per cadute infinite - applica immediatamente
-                if (cameraMouseLook != null)
-                {
-                    cameraMouseLook.SetPitch(pitch);
-                    Vector3 localEuler = cameraTransform.localEulerAngles;
-                    localEuler.y = 0f;
-                    localEuler.z = 0f;
-                    cameraTransform.localEulerAngles = localEuler;
+                    flatBodyFwd.Normalize();
+                    bodyYaw = Mathf.Atan2(flatBodyFwd.x, flatBodyFwd.z) * Mathf.Rad2Deg;
                 }
                 else
                 {
-                    cameraTransform.localRotation = Quaternion.Euler(pitch, 0f, 0f);
+                    bodyYaw = _context.transform.eulerAngles.y;
                 }
             }
-            else if (cameraMouseLook != null)
+
+            // 3) Applica body rotation (solo asse Y, come richiesto dall'FPS controller)
+            Quaternion bodyRot = Quaternion.Euler(0, bodyYaw, 0);
+            _context.transform.rotation = bodyRot;
+            Physics.SyncTransforms();
+
+            // 4) Calcola pitch camera (rotazione locale X relativa al body)
+            Quaternion desiredCameraLocalRot = Quaternion.Inverse(bodyRot) * desiredCameraWorldRot;
+            float pitch = NormalizeAngle(desiredCameraLocalRot.eulerAngles.x);
+            pitch = Mathf.Clamp(pitch, -90f, 90f);
+
+            // 5) Controlla se la camera finirebbe "sottosopra" (roll significativo rimosso)
+            //    In quel caso usiamo un lerp di comfort per raddrizzare dolcemente
+            Vector3 desiredUp = desiredCameraWorldRot * Vector3.up;
+            bool isUpsideDown = Vector3.Dot(desiredUp, Vector3.up) < 0f;
+
+            if (isUpsideDown && !isInfiniteFall)
             {
-                float targetPitch = floorLerp ? 0f : pitch;
-                float duration = floorLerp ? FLOOR_CAMERA_LERP_TIME : DEFAULT_CAMERA_LERP_TIME;
-                StartCameraPitchLerp(cameraTransform, cameraMouseLook, targetPitch, duration);
+                // Sottosopra (es. pavimento->pavimento): lerp di raddrizzamento
+                StartCameraPitchLerp(cameraTransform, cameraMouseLook, pitch, FLOOR_CAMERA_LERP_TIME);
             }
             else
             {
-                float targetPitch = floorLerp ? 0f : pitch;
-                float duration = floorLerp ? FLOOR_CAMERA_LERP_TIME : DEFAULT_CAMERA_LERP_TIME;
-                StartCameraPitchLerp(cameraTransform, null, targetPitch, duration);
+                // Caso normale o caduta infinita: applica istantaneamente
+                ApplyCameraPitch(cameraTransform, cameraMouseLook, pitch);
             }
+        }
+        else
+        {
+            // Nessuna camera: solo body rotation via formula universale
+            Quaternion desiredBodyRot = portalDelta * _context.transform.rotation;
+            float yaw = NormalizeAngle(desiredBodyRot.eulerAngles.y);
+            _context.transform.rotation = Quaternion.Euler(0, yaw, 0);
+            Physics.SyncTransforms();
         }
 
         Vector3 newVelocity = TransformDirectionAcrossPortals(
@@ -822,53 +766,6 @@ public class PlayerTeleportStrategy : ITeleportStrategy
         // Ceiling portal points downward (negative dot)
         float upDot = Vector3.Dot(portalTransform.forward, Vector3.up);
         return upDot < -FLOOR_PORTAL_DOT_THRESHOLD;
-    }
-
-    private bool ShouldFlipCameraUp(Transform srcPortal, Transform destPortal, Quaternion cameraWorldRotation)
-    {
-        // NOTE: srcPortal/destPortal passed here are already Surfaces if called from Teleport()
-        // But to be safe, we wrap them or assume caller handles it.
-        // In this class, we only call this from Teleport where we already resolved Surfaces.
-        // HOWEVER, the signature requires Transform. 
-        // Let's just use GetSurface() inside to be robust against any call.
-
-        const float HORIZONTAL_DOT_THRESHOLD = 0.85f;
-        const float LOOK_DOWN_ANGLE_THRESHOLD = 15f;
-
-        Vector3 srcForward = srcPortal.forward;
-        Vector3 destForward = destPortal.forward;
-
-        if (Mathf.Abs(Vector3.Dot(srcForward, Vector3.up)) < HORIZONTAL_DOT_THRESHOLD) return false;
-        if (Mathf.Abs(Vector3.Dot(destForward, Vector3.up)) < HORIZONTAL_DOT_THRESHOLD) return false;
-
-        Vector3 camForward = cameraWorldRotation * Vector3.forward;
-        float angleToDown = Vector3.Angle(camForward, -srcForward);
-
-        return angleToDown <= LOOK_DOWN_ANGLE_THRESHOLD;
-    }
-
-    private bool ShouldFlipCameraDown(Transform srcPortal, Transform destPortal, Quaternion cameraWorldRotation)
-    {
-        const float HORIZONTAL_DOT_THRESHOLD = 0.85f;
-        const float LOOK_UP_ANGLE_THRESHOLD = 15f;
-
-        Vector3 srcForward = srcPortal.forward;
-        Vector3 destForward = destPortal.forward;
-
-        if (Mathf.Abs(Vector3.Dot(srcForward, Vector3.up)) < HORIZONTAL_DOT_THRESHOLD) return false;
-        if (Mathf.Abs(Vector3.Dot(destForward, Vector3.up)) < HORIZONTAL_DOT_THRESHOLD) return false;
-
-        Vector3 camForward = cameraWorldRotation * Vector3.forward;
-        float angleToUp = Vector3.Angle(camForward, srcForward);
-
-        return angleToUp <= LOOK_UP_ANGLE_THRESHOLD;
-    }
-
-    private bool ShouldLerpToFloor(Transform srcPortal, Transform destPortal)
-    {
-        float dot = Vector3.Dot(destPortal.forward, Vector3.up);
-        bool result = dot > FLOOR_PORTAL_DOT_THRESHOLD;
-        return result;
     }
 
     private void StartCameraPitchLerp(Transform cameraTransform, MouseLook cameraMouseLook, float targetPitch, float duration)
