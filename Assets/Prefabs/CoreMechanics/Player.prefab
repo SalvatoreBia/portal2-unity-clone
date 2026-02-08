@@ -1433,7 +1433,11 @@ MonoBehaviour:
   sprintEnabledLevels: 010000000200000003000000
   jumpForce: 4.5
   groundCheckDistance: 1.1
+  coyoteTime: 0.15
+  jumpBufferTime: 0.2
   fallMultiplier: 2.5
+  groundDeceleration: 35
+  groundAcceleration: 25
   draggableMask:
     serializedVersion: 2
     m_Bits: 128
@@ -1503,8 +1507,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::PlayerSoundCommunicator
   _effectsSource: {fileID: 6438720627100588020}
   _musicSource: {fileID: 4438516131594577803}
-  _portalShootClip: {fileID: 8300000, guid: 574d024e986273049ae5ea5793e19c06, type: 3}
-  _warpClip: {fileID: 8300000, guid: 8d1860ded3430064f9e37a3b02dfd817, type: 3}
+  _portalShootClip: {fileID: 8300000, guid: 8d1860ded3430064f9e37a3b02dfd817, type: 3}
+  _warpClip: {fileID: 8300000, guid: 574d024e986273049ae5ea5793e19c06, type: 3}
   _holdClip: {fileID: 8300000, guid: 31e2c7978b6fe2242972ea6d67075101, type: 3}
 --- !u!114 &6438720627100588020
 MonoBehaviour:
