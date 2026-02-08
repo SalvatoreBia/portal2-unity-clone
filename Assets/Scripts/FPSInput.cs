@@ -42,9 +42,9 @@ public class FPSInput : MonoBehaviour
     
     [Header("Movement Feel")]
     [Tooltip("Velocità di decelerazione a terra (più alto = stop più veloce)")]
-    [SerializeField] private float groundDeceleration = 35f;
+    [SerializeField] private float groundDeceleration = 30f;
     [Tooltip("Velocità di accelerazione a terra")]
-    [SerializeField] private float groundAcceleration = 25f;
+    [SerializeField] private float groundAcceleration = 20f;
 
     [SerializeField] private LayerMask draggableMask;
     [Tooltip("Layer per rilevare i portali (assicurati che le superfici dei portali siano su questo layer o Default)")]
@@ -1236,7 +1236,29 @@ public class FPSInput : MonoBehaviour
                 if (Mathf.Abs(contact.normal.y) < 0.5f)
                 {
                     _launchedByFaithPlate = false;
-                    return;
+                    break;
+                }
+            }
+        }
+
+        // === Spinta oggetti draggable quando NON li stiamo tenendo in mano ===
+        if (heldObj == null && (_inputX != 0 || _inputZ != 0))
+        {
+            GameObject otherObj = collision.gameObject;
+            if (((1 << otherObj.layer) & draggableMask) != 0)
+            {
+                Rigidbody objRb = otherObj.GetComponent<Rigidbody>();
+                if (objRb != null && !objRb.isKinematic)
+                {
+                    // Calcola direzione di spinta basata sul movimento del player
+                    Vector3 pushDir = new Vector3(_inputX, 0f, _inputZ);
+                    pushDir = transform.TransformDirection(pushDir);
+                    pushDir.y = 0;
+                    pushDir.Normalize();
+
+                    // Applica forza all'oggetto proporzionale alla velocità del player
+                    float pushForce = speed * 3f;
+                    objRb.AddForce(pushDir * pushForce, ForceMode.Force);
                 }
             }
         }
