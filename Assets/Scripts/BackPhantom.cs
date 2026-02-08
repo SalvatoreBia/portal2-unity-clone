@@ -83,20 +83,29 @@ public class BackPhantom : MonoBehaviour
         if (src == null || dest == null) return;
         if (!src.activeInHierarchy || !dest.activeInHierarchy) return;
 
-        Vector3 targetPosition = src.transform.InverseTransformPoint(_player.transform.position);
+        // Use Stabilized transformation to avoid shear
+        PortalLogic srcLogic = src.GetComponent<PortalLogic>();
+        PortalLogic destLogic = dest.GetComponent<PortalLogic>();
+
+        Vector3 targetPosition = PortalLogic.InverseTransformPointStabilized(srcLogic, _player.transform.position);
         targetPosition = new Vector3(
             -targetPosition.x, 
             targetPosition.y, 
             -targetPosition.z
         );
-        Vector3 finalPos = dest.transform.TransformPoint(targetPosition);
 
+        targetPosition = PortalLogic.TransformPointStabilized(destLogic, targetPosition);
+        
         Transform rotationSource = (_playerCamera != null) ? _playerCamera.transform : _player.transform;
         Quaternion halfTurn = Quaternion.Euler(0, 180, 0);
-        Quaternion relativeRot = Quaternion.Inverse(src.transform.rotation) * rotationSource.rotation;
-        Quaternion finalRot = dest.transform.rotation * halfTurn * relativeRot;
+        
+        Quaternion srcRot = srcLogic.GetStabilizedRotation();
+        Quaternion destRot = destLogic.GetStabilizedRotation();
+        
+        Quaternion relativeRot = Quaternion.Inverse(srcRot) * rotationSource.rotation;
+        Quaternion finalRot = destRot * halfTurn * relativeRot;
 
-        _phantom.transform.SetPositionAndRotation(finalPos, finalRot);
+        _phantom.transform.SetPositionAndRotation(targetPosition, finalRot);
 
         if (_playerInput != null && _holdPoint != null)
         {

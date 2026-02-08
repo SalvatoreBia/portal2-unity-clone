@@ -115,10 +115,9 @@ public class PlayerTeleportStrategy : ITeleportStrategy
             {
                 UpdatePhantom(_currentFromPortal, _currentToPortal);
                 
-                // Fix: Visual Flash Prevention
                 // Check if we are behind the portal before rendering to avoid seeing the wall
                 {
-                     Vector3 localPos = _currentFromPortal.transform.InverseTransformPoint(_context.transform.position);
+                     Vector3 localPos = PortalLogic.InverseTransformPointStabilized(_currentFromPortal.GetComponent<PortalLogic>(), _context.transform.position);
                      if (localPos.z < -0.01f) // Slightly behind
                      {
                          Rigidbody rb = _context.GetComponent<Rigidbody>();
@@ -210,8 +209,9 @@ public class PlayerTeleportStrategy : ITeleportStrategy
             _currentToPortalId = toPortal.GetInstanceID();
             _isInPortalZone = true;
 
-            Vector3 localPosNow = fromPortal.transform.InverseTransformPoint(_context.transform.position);
-            Vector3 localPosLast = fromPortal.transform.InverseTransformPoint(_lastPosition);
+            // Calculate crossing detection using Unscaled Math
+            Vector3 localPosNow = PortalLogic.InverseTransformPointStabilized(fromPortal.GetComponent<PortalLogic>(), _context.transform.position);
+            Vector3 localPosLast = PortalLogic.InverseTransformPointStabilized(fromPortal.GetComponent<PortalLogic>(), _lastPosition);
 
             float currentPlayerDot = localPosNow.z;
             float lastPlayerDot = localPosLast.z;
@@ -219,9 +219,9 @@ public class PlayerTeleportStrategy : ITeleportStrategy
             // Teleport when crossing the portal plane (Z=0) from positive to negative
             bool crossedPlane = (currentPlayerDot < 0.0f && lastPlayerDot >= 0.0f);
             
-            // Fix: Use POSITION DELTA for movement direction check instead of rigidbody velocity.
+            // Fix: Use POSITION DELTA for movement direction check
             Vector3 positionDelta = _context.transform.position - _lastPosition;
-            Vector3 localDelta = fromPortal.transform.InverseTransformDirection(positionDelta);
+            Vector3 localDelta = PortalLogic.InverseTransformDirectionStabilized(fromPortal.GetComponent<PortalLogic>(), positionDelta);
             bool movingThroughPortal = localDelta.z < -0.001f;
             
             // Permetti teleport anche se la velocità è bassa ma abbiamo chiaramente attraversato
@@ -258,7 +258,7 @@ public class PlayerTeleportStrategy : ITeleportStrategy
         // If we drifted away from the portal plane, force exit to avoid a stuck state.
         try
         {
-            Vector3 localPos = _currentFromPortal.transform.InverseTransformPoint(_context.transform.position);
+            Vector3 localPos = PortalLogic.InverseTransformPointStabilized(_currentFromPortal.GetComponent<PortalLogic>(), _context.transform.position);
             if (Mathf.Abs(localPos.z) > _teleportGraceDistance)
             {
                 ForceResetPortalState();
@@ -414,10 +414,10 @@ public class PlayerTeleportStrategy : ITeleportStrategy
             cameraMouseLook = playerCamera.GetComponent<MouseLook>();
         }
 
-        Quaternion srcFullRotation = fromPortal.transform.rotation;
-        Quaternion destFullRotation = toPortal.transform.rotation;
-        // Old logic: Quaternion.AngleAxis(180f, dest.transform.up)
-        Quaternion portalDelta = destFullRotation * Quaternion.AngleAxis(180f, toPortal.transform.up) * Quaternion.Inverse(srcFullRotation);
+        Quaternion srcFullRotation = fromPortal.GetComponent<PortalLogic>().GetStabilizedRotation();
+        Quaternion destFullRotation = toPortal.GetComponent<PortalLogic>().GetStabilizedRotation();
+        
+        Quaternion portalDelta = destFullRotation * Quaternion.AngleAxis(180f, Vector3.up) * Quaternion.Inverse(srcFullRotation);
 
         bool floorLerp = cameraTransform != null && ShouldLerpToFloor(fromPortal.transform, toPortal.transform);
 
@@ -429,8 +429,8 @@ public class PlayerTeleportStrategy : ITeleportStrategy
             forceDownwardExit = !forceUpwardExit && ShouldFlipCameraDown(fromPortal.transform, toPortal.transform, cameraWorldRotation);
         }
 
-        float srcY = fromPortal.transform.eulerAngles.y;
-        float destY = toPortal.transform.eulerAngles.y;
+        float srcY = srcFullRotation.eulerAngles.y;
+        float destY = destFullRotation.eulerAngles.y;
         float playerY = _context.transform.eulerAngles.y;
 
         Quaternion srcRotation = Quaternion.Euler(0, srcY, 0);
@@ -445,7 +445,7 @@ public class PlayerTeleportStrategy : ITeleportStrategy
         Quaternion finalRot = rotDifference * playerRotationY * destFlip;
         finalRot = Quaternion.Euler(0f, finalRot.eulerAngles.y, 0f);
 
-        Vector3 targetPosition = fromPortal.transform.InverseTransformPoint(_context.transform.position);
+        Vector3 targetPosition = PortalLogic.InverseTransformPointStabilized(fromPortal.GetComponent<PortalLogic>(), _context.transform.position);
 
         const float defaultExitOffset = 0.05f;
         float exitOffset = defaultExitOffset;
@@ -475,7 +475,7 @@ public class PlayerTeleportStrategy : ITeleportStrategy
             exitOffset
         );
 
-        targetPosition = toPortal.transform.TransformPoint(targetPosition);
+        targetPosition = PortalLogic.TransformPointStabilized(toPortal.GetComponent<PortalLogic>(), targetPosition);
 
         _context.transform.SetPositionAndRotation(targetPosition, finalRot);
         Physics.SyncTransforms();
@@ -554,8 +554,8 @@ public class PlayerTeleportStrategy : ITeleportStrategy
         }
 
         Vector3 newVelocity = TransformDirectionAcrossPortals(
-            fromPortal.transform,
-            toPortal.transform,
+            fromPortal.GetComponent<PortalLogic>(),
+            toPortal.GetComponent<PortalLogic>(),
             _oldLinearVelocity);
 
         float entrySpeed = _oldLinearVelocity.magnitude;
@@ -576,8 +576,8 @@ public class PlayerTeleportStrategy : ITeleportStrategy
 
         rb.linearVelocity = newVelocity;
         rb.angularVelocity = TransformDirectionAcrossPortals(
-            fromPortal.transform,
-            toPortal.transform,
+            fromPortal.GetComponent<PortalLogic>(),
+            toPortal.GetComponent<PortalLogic>(),
             _oldAngularVelocity);
 
         if (input != null)
@@ -681,16 +681,27 @@ public class PlayerTeleportStrategy : ITeleportStrategy
         try
         {
             // Calculate position relative to source portal
-            Vector3 localPos = fromPortal.transform.InverseTransformPoint(original.position);
+            Vector3 localPos = PortalLogic.InverseTransformPointStabilized(fromPortal.GetComponent<PortalLogic>(), original.position);
             
             // Mirror X and Z for the destination
             Vector3 targetLocalPos = new Vector3(-localPos.x, localPos.y, -localPos.z);
-            position = toPortal.transform.TransformPoint(targetLocalPos);
+            position = PortalLogic.TransformPointStabilized(toPortal.GetComponent<PortalLogic>(), targetLocalPos);
 
             // Calculate rotation
-            Quaternion src = Quaternion.LookRotation(-fromPortal.transform.forward, fromPortal.transform.up);
-            Quaternion dst = Quaternion.LookRotation(toPortal.transform.forward, toPortal.transform.up);
-            Quaternion delta = dst * Quaternion.Inverse(src);
+            // Calculate rotation
+            // Use Stabilized rotation calculation
+            Quaternion src = fromPortal.GetComponent<PortalLogic>().GetStabilizedRotation();
+            
+            // For look rotation logic, we might need to adjust "up" based on stabilized basis
+            // But GetStabilizedRotation already returns the correct quaternion basis.
+            // However, the original code used LookRotation(-fwd, up).
+            // Let's rely on the direct quaternion delta between stabilized rotations.
+            
+            Quaternion dst = toPortal.GetComponent<PortalLogic>().GetStabilizedRotation();
+            Quaternion halfTurn = Quaternion.Euler(0, 180, 0); // Standard portal flip
+            
+            // Delta = Dst * Flip * Inv(Src)
+            Quaternion delta = dst * halfTurn * Quaternion.Inverse(src);
             
             rotation = delta * original.rotation;
         }
@@ -757,21 +768,28 @@ public class PlayerTeleportStrategy : ITeleportStrategy
         // Keep Renderers and stack logic if needed, but for now we just keep the visual mesh.
     }
 
-    private static Vector3 TransformDirectionAcrossPortals(Transform fromPortal, Transform toPortal, Vector3 direction)
+    private static Vector3 TransformDirectionAcrossPortals(PortalLogic fromPortal, PortalLogic toPortal, Vector3 direction)
     {
-        Vector3 localDir = fromPortal.InverseTransformDirection(direction);
+        Vector3 localDir = PortalLogic.InverseTransformDirectionStabilized(fromPortal, direction);
         localDir = new Vector3(-localDir.x, localDir.y, -localDir.z);
-        return toPortal.TransformDirection(localDir);
+        return PortalLogic.TransformDirectionStabilized(toPortal, localDir);
     }
 
     private static bool IsFloorPortal(Transform portalTransform)
     {
+        // Use Surface forward (normal)
         float upDot = Vector3.Dot(portalTransform.forward, Vector3.up);
         return Mathf.Abs(upDot) > FLOOR_PORTAL_DOT_THRESHOLD;
     }
 
     private bool ShouldFlipCameraUp(Transform srcPortal, Transform destPortal, Quaternion cameraWorldRotation)
     {
+        // NOTE: srcPortal/destPortal passed here are already Surfaces if called from Teleport()
+        // But to be safe, we wrap them or assume caller handles it.
+        // In this class, we only call this from Teleport where we already resolved Surfaces.
+        // HOWEVER, the signature requires Transform. 
+        // Let's just use GetSurface() inside to be robust against any call.
+
         const float HORIZONTAL_DOT_THRESHOLD = 0.85f;
         const float LOOK_DOWN_ANGLE_THRESHOLD = 15f;
 
@@ -857,18 +875,21 @@ public class PlayerTeleportStrategy : ITeleportStrategy
             cameraTransform.localRotation = Quaternion.Euler(pitch, 0f, 0f);
         }
     }
+
     private static float NormalizeAngle(float angle)
     {
-        return Mathf.DeltaAngle(0f, angle);
+        while (angle > 180f) angle -= 360f;
+        while (angle < -180f) angle += 360f;
+        return angle;
     }
 
-    private void SetLayerRecursively(GameObject obj, int newLayer)
+    private static void SetLayerRecursively(GameObject obj, int newLayer)
     {
+        if (obj == null) return;
         obj.layer = newLayer;
         foreach (Transform child in obj.transform)
         {
-            SetLayerRecursively(child.gameObject, newLayer);
+            if (child != null) SetLayerRecursively(child.gameObject, newLayer);
         }
     }
-
 }

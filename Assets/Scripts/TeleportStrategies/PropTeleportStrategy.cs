@@ -38,12 +38,15 @@ public class PropTeleportStrategy : ITeleportStrategy
     private const float FLOOR_PORTAL_DOT_THRESHOLD = 0.85f;
     private const float MIN_FLOOR_EXIT_SPEED = 3.0f;
 
-    private static Quaternion CalculateRotationThroughPortal(Transform fromPortal, Transform toPortal, Quaternion originalRotation)
+    private static Quaternion CalculateRotationThroughPortal(PortalLogic fromPortal, PortalLogic toPortal, Quaternion originalRotation)
     {
-        // Usa lo stesso approccio di BackPhantom per una trasformazione corretta della rotazione
+        // Use Stabilized rotation calculation to avoid shear
         Quaternion halfTurn = Quaternion.Euler(0, 180, 0);
-        Quaternion relativeRot = Quaternion.Inverse(fromPortal.rotation) * originalRotation;
-        return toPortal.rotation * halfTurn * relativeRot;
+        Quaternion src = fromPortal.GetStabilizedRotation();
+        Quaternion dst = toPortal.GetStabilizedRotation();
+        
+        Quaternion relativeRot = Quaternion.Inverse(src) * originalRotation;
+        return dst * halfTurn * relativeRot;
     }
 
     public PropTeleportStrategy(TeleportableObject context)
@@ -75,8 +78,12 @@ public class PropTeleportStrategy : ITeleportStrategy
         // Update Local Tracking if portal exists
         if (_currentFromPortal != null)
         {
-            _lastLocalPos = _currentFromPortal.transform.InverseTransformPoint(_context.transform.position);
-            _lastLocalRot = Quaternion.Inverse(_currentFromPortal.transform.rotation) * _context.transform.rotation;
+            PortalLogic pl = _currentFromPortal.GetComponent<PortalLogic>();
+            if (pl != null)
+            {
+                _lastLocalPos = PortalLogic.InverseTransformPointStabilized(pl, _context.transform.position);
+                _lastLocalRot = Quaternion.Inverse(pl.GetStabilizedRotation()) * _context.transform.rotation;
+            }
         }
 
         // Check for Portal Destruction / Replacement
@@ -96,9 +103,10 @@ public class PropTeleportStrategy : ITeleportStrategy
                 _lastFromPortalPos = newPortal.transform.position; 
                 _lastFromPortalRot = newPortal.transform.rotation;
                 
-                // Snap Position
-                Vector3 newWorldPos = newPortal.transform.TransformPoint(_lastLocalPos);
-                Quaternion newWorldRot = newPortal.transform.rotation * _lastLocalRot;
+                // Snap Position using Stabilized Math
+                PortalLogic newPl = newPortal.GetComponent<PortalLogic>();
+                Vector3 newWorldPos = PortalLogic.TransformPointStabilized(newPl, _lastLocalPos);
+                Quaternion newWorldRot = newPl.GetStabilizedRotation() * _lastLocalRot;
 
                 Rigidbody rb = _context.gameObject.GetComponent<Rigidbody>();
                 if (rb != null && !rb.isKinematic)
@@ -240,8 +248,9 @@ public class PropTeleportStrategy : ITeleportStrategy
             else _currentPortalColor = null;
 
             // Initialize Local Tracking
-            _lastLocalPos = fromPortal.transform.InverseTransformPoint(_context.transform.position);
-            _lastLocalRot = Quaternion.Inverse(fromPortal.transform.rotation) * _context.transform.rotation;
+            PortalLogic pl = fromPortal.GetComponent<PortalLogic>();
+            _lastLocalPos = PortalLogic.InverseTransformPointStabilized(pl, _context.transform.position);
+            _lastLocalRot = Quaternion.Inverse(pl.GetStabilizedRotation()) * _context.transform.rotation;
             
             Debug.Log($"[PROP_TELEPORT] OnPortalEnter complete for {_context.gameObject.name}");
         }
@@ -308,9 +317,10 @@ public class PropTeleportStrategy : ITeleportStrategy
             UpdateClonePositionForHeld(fromPortal, toPortal);
         }
 
-        // Calculate crossing detection
-        Vector3 localPosNow = fromPortal.transform.InverseTransformPoint(_context.transform.position);
-        Vector3 localPosLast = fromPortal.transform.InverseTransformPoint(_lastPosition);
+        // Calculate crossing detection using Surface
+        // Calculate crossing detection using Stabilized Math (Orthogonal Plane)
+        Vector3 localPosNow = PortalLogic.InverseTransformPointStabilized(fromPortal.GetComponent<PortalLogic>(), _context.transform.position);
+        Vector3 localPosLast = PortalLogic.InverseTransformPointStabilized(fromPortal.GetComponent<PortalLogic>(), _lastPosition);
 
         float currentDot = localPosNow.z;
         float lastDot = localPosLast.z;
@@ -377,12 +387,12 @@ public class PropTeleportStrategy : ITeleportStrategy
                 
                 // Initial Velocity Sync
                 cloneRb.linearVelocity = TransformDirectionAcrossPortals(
-                    fromPortal.transform,
-                    toPortal.transform,
+                    fromPortal.GetComponent<PortalLogic>(),
+                    toPortal.GetComponent<PortalLogic>(),
                     origRb.linearVelocity);
                 cloneRb.angularVelocity = TransformDirectionAcrossPortals(
-                    fromPortal.transform,
-                    toPortal.transform,
+                    fromPortal.GetComponent<PortalLogic>(),
+                    toPortal.GetComponent<PortalLogic>(),
                     origRb.angularVelocity);
             }
             else
@@ -393,10 +403,13 @@ public class PropTeleportStrategy : ITeleportStrategy
 
         // --- 1. Resting Deadzone check ---
         // Calculate where the clone *should* be
-        Vector3 localPos = fromPortal.transform.InverseTransformPoint(_context.transform.position);
+        PortalLogic fromLogic = fromPortal.GetComponent<PortalLogic>();
+        PortalLogic toLogic = toPortal.GetComponent<PortalLogic>();
+        
+        Vector3 localPos = PortalLogic.InverseTransformPointStabilized(fromLogic, _context.transform.position);
         Vector3 mirroredLocalPos = new Vector3(-localPos.x, localPos.y, -localPos.z);
-        Vector3 targetClonePos = toPortal.transform.TransformPoint(mirroredLocalPos);
-        Quaternion targetCloneRot = CalculateRotationThroughPortal(fromPortal.transform, toPortal.transform, _context.transform.rotation);
+        Vector3 targetClonePos = PortalLogic.TransformPointStabilized(toLogic, mirroredLocalPos);
+        Quaternion targetCloneRot = CalculateRotationThroughPortal(fromLogic, toLogic, _context.transform.rotation);
 
         float positionError = Vector3.Distance(cloneRb.position, targetClonePos);
         float rotationError = Quaternion.Angle(cloneRb.rotation, targetCloneRot);
@@ -427,8 +440,8 @@ public class PropTeleportStrategy : ITeleportStrategy
         if (!cloneIsMaster)
         {
             Vector3 expectedCloneVel = TransformDirectionAcrossPortals(
-                fromPortal.transform,
-                toPortal.transform,
+                fromPortal.GetComponent<PortalLogic>(),
+                toPortal.GetComponent<PortalLogic>(),
                 origRb.linearVelocity);
             float velocityError = (cloneRb.linearVelocity - expectedCloneVel).magnitude;
             // Clone is master if its velocity diverges significantly from expected
@@ -469,15 +482,18 @@ public class PropTeleportStrategy : ITeleportStrategy
         // If syncing Orig->Clone: Master is relative to 'fromPortal', Target is relative to 'toPortal'
         // If syncing Clone->Orig: Master is relative to 'toPortal', Target is relative to 'fromPortal'
         
-        Transform masterPortal = isCloneToOrig ? toPortal.transform : fromPortal.transform;
-        Transform slavePortal = isCloneToOrig ? fromPortal.transform : toPortal.transform;
+        Transform masterPortalTransform = isCloneToOrig ? toPortal.transform : fromPortal.transform;
+        Transform slavePortalTransform = isCloneToOrig ? fromPortal.transform : toPortal.transform;
+        
+        PortalLogic masterLogic = masterPortalTransform.GetComponent<PortalLogic>();
+        PortalLogic slaveLogic = slavePortalTransform.GetComponent<PortalLogic>();
 
-        Vector3 localPos = masterPortal.InverseTransformPoint(masterT.position);
+        Vector3 localPos = PortalLogic.InverseTransformPointStabilized(masterLogic, masterT.position);
         Vector3 mirroredLocalPos = new Vector3(-localPos.x, localPos.y, -localPos.z);
-        Vector3 targetSlavePos = slavePortal.TransformPoint(mirroredLocalPos);
+        Vector3 targetSlavePos = PortalLogic.TransformPointStabilized(slaveLogic, mirroredLocalPos);
 
         // Calculate Slave Target Rotation using the correct formula
-        Quaternion targetSlaveRot = CalculateRotationThroughPortal(masterPortal, slavePortal, masterT.rotation);
+        Quaternion targetSlaveRot = CalculateRotationThroughPortal(masterLogic, slaveLogic, masterT.rotation);
 
         // Apply HARD Sync - Immediate position snap for responsiveness
         // Use transform directly instead of MovePosition to eliminate interpolation delay
@@ -487,26 +503,29 @@ public class PropTeleportStrategy : ITeleportStrategy
         // Overwrite Velocity - No Blending
         // Slave must strictly match Master's velocity state
         slaveRb.linearVelocity = TransformDirectionAcrossPortals(
-            masterPortal,
-            slavePortal,
+            masterLogic,
+            slaveLogic,
             masterRb.linearVelocity);
         slaveRb.angularVelocity = TransformDirectionAcrossPortals(
-            masterPortal,
-            slavePortal,
+            masterLogic,
+            slaveLogic,
             masterRb.angularVelocity);
     }
 
     private void CalculateCloneTransform(GameObject fromPortal, GameObject toPortal, Transform original, out Vector3 position, out Quaternion rotation)
     {
+        PortalLogic fromLogic = fromPortal.GetComponent<PortalLogic>();
+        PortalLogic toLogic = toPortal.GetComponent<PortalLogic>();
+
         // Calculate position relative to source portal
-        Vector3 localPos = fromPortal.transform.InverseTransformPoint(original.position);
+        Vector3 localPos = PortalLogic.InverseTransformPointStabilized(fromLogic, original.position);
 
         // Mirror X and Z for the destination (same as PlayerTeleportStrategy)
         Vector3 targetLocalPos = new Vector3(-localPos.x, localPos.y, -localPos.z);
-        position = toPortal.transform.TransformPoint(targetLocalPos);
+        position = PortalLogic.TransformPointStabilized(toLogic, targetLocalPos);
 
         // Calculate rotation using the corrected formula
-        rotation = CalculateRotationThroughPortal(fromPortal.transform, toPortal.transform, original.rotation);
+        rotation = CalculateRotationThroughPortal(fromLogic, toLogic, original.rotation);
     }
 
     private void CreateClone(GameObject fromPortal, GameObject toPortal)
@@ -583,12 +602,12 @@ public class PropTeleportStrategy : ITeleportStrategy
             if (!cloneRb.isKinematic)
             {
                 cloneRb.linearVelocity = TransformDirectionAcrossPortals(
-                    fromPortal.transform,
-                    toPortal.transform,
+                    fromPortal.GetComponent<PortalLogic>(),
+                    toPortal.GetComponent<PortalLogic>(),
                     origRb.linearVelocity);
                 cloneRb.angularVelocity = TransformDirectionAcrossPortals(
-                    fromPortal.transform,
-                    toPortal.transform,
+                    fromPortal.GetComponent<PortalLogic>(),
+                    toPortal.GetComponent<PortalLogic>(),
                     origRb.angularVelocity);
             }
         }
@@ -602,14 +621,17 @@ public class PropTeleportStrategy : ITeleportStrategy
     private void UpdateClonePositionForHeld(GameObject fromPortal, GameObject toPortal)
     {
         if (_context.Clone == null) return;
+        
+        PortalLogic fromLogic = fromPortal.GetComponent<PortalLogic>();
+        PortalLogic toLogic = toPortal.GetComponent<PortalLogic>();
 
         // Calculate position relative to source portal
-        Vector3 localPos = fromPortal.transform.InverseTransformPoint(_context.transform.position);
+        Vector3 localPos = PortalLogic.InverseTransformPointStabilized(fromLogic, _context.transform.position);
         Vector3 mirroredLocalPos = new Vector3(-localPos.x, localPos.y, -localPos.z);
-        Vector3 targetClonePos = toPortal.transform.TransformPoint(mirroredLocalPos);
+        Vector3 targetClonePos = PortalLogic.TransformPointStabilized(toLogic, mirroredLocalPos);
 
         // Calculate rotation
-        Quaternion targetCloneRot = CalculateRotationThroughPortal(fromPortal.transform, toPortal.transform, _context.transform.rotation);
+        Quaternion targetCloneRot = CalculateRotationThroughPortal(fromLogic, toLogic, _context.transform.rotation);
 
         // Apply to clone
         Rigidbody cloneRb = _context.Clone.GetComponent<Rigidbody>();
@@ -652,12 +674,12 @@ public class PropTeleportStrategy : ITeleportStrategy
             if (originalRb != null)
             {
                 cloneRb.linearVelocity = TransformDirectionAcrossPortals(
-                    fromPortal.transform,
-                    toPortal.transform,
+                    fromPortal.GetComponent<PortalLogic>(),
+                    toPortal.GetComponent<PortalLogic>(),
                     originalRb.linearVelocity);
                 cloneRb.angularVelocity = TransformDirectionAcrossPortals(
-                    fromPortal.transform,
-                    toPortal.transform,
+                    fromPortal.GetComponent<PortalLogic>(),
+                    toPortal.GetComponent<PortalLogic>(),
                     originalRb.angularVelocity);
 
                 if (IsFloorPortal(toPortal.transform) && cloneRb.linearVelocity.magnitude < MIN_FLOOR_EXIT_SPEED)
@@ -871,15 +893,18 @@ public class PropTeleportStrategy : ITeleportStrategy
         return t.gameObject;
     }
 
-    private static Vector3 TransformDirectionAcrossPortals(Transform fromPortal, Transform toPortal, Vector3 direction)
+    private static Vector3 TransformDirectionAcrossPortals(PortalLogic fromPortal, PortalLogic toPortal, Vector3 direction)
     {
-        Vector3 localDir = fromPortal.InverseTransformDirection(direction);
+        Vector3 localDir = PortalLogic.InverseTransformDirectionStabilized(fromPortal, direction);
         localDir = new Vector3(-localDir.x, localDir.y, -localDir.z);
-        return toPortal.TransformDirection(localDir);
+        return PortalLogic.TransformDirectionStabilized(toPortal, localDir);
     }
 
     private static bool IsFloorPortal(Transform portalTransform)
     {
+        // Use Surface forward (normal) - Stabilized or not?
+        // IsFloorPortal just checks orientation.
+        // We can just check the forward vector.
         float upDot = Vector3.Dot(portalTransform.forward, Vector3.up);
         return Mathf.Abs(upDot) > FLOOR_PORTAL_DOT_THRESHOLD;
     }

@@ -14,6 +14,10 @@ public class PortalLogic : MonoBehaviour
     private GameObject _otherPortal;
     private Material _portalMaterial;
 
+    // Expose Surface for coordinate calculations (unsheared)
+    public Transform Surface => _surface != null ? _surface.transform : transform;
+
+
     private Matrix4x4 _originalProjection;
     private Material _otherPortalMaterial;
     private RenderTexture renderTexture;
@@ -607,13 +611,18 @@ public class PortalLogic : MonoBehaviour
             // We want: Player -> WorldToLocal(B) -> Flip -> LocalToWorld(A).
             // So: A * Flip * B_inv * Player.
             
-            localToWorldMatrix = transform.localToWorldMatrix * Matrix4x4.Rotate(Quaternion.Euler(0, 180, 0)) * _otherPortal.transform.worldToLocalMatrix * localToWorldMatrix;
+            // FIX: Use Stabilized Matrices to ensure strict view matching with Clone positioning
+            // and avoid shear artifacts from parent texturing/scaling.
+            Matrix4x4 destMatrix = GetStabilizedMatrix();
+            
+            PortalLogic otherLogicMat = _otherPortal.GetComponent<PortalLogic>();
+            Matrix4x4 srcInverseMatrix = (otherLogicMat != null) ? otherLogicMat.GetStabilizedInverseMatrix() : _otherPortal.transform.worldToLocalMatrix;
+            
+            localToWorldMatrix = destMatrix * Matrix4x4.Rotate(Quaternion.Euler(0, 180, 0)) * srcInverseMatrix * localToWorldMatrix;
             
             int renderOrderIndex = recursionLimit - i - 1;
             renderPositions[renderOrderIndex] = localToWorldMatrix.GetColumn(3);
             renderRotations[renderOrderIndex] = localToWorldMatrix.rotation;
-            
-            // Optimization: Bounds check could go here
         }
 
         // Hide screen so camera can see through
@@ -1104,21 +1113,123 @@ public class PortalLogic : MonoBehaviour
         return Vector3.Dot(transform.forward, Vector3.up);
     }
 
-    /*
-    public void AdjustTriggerSize()
+    /// <summary>
+    /// Returns a matrix that represents the portal's transform using the Stabilized Rotation.
+    /// This effectively removes any shear or tilt caused by parent scaling, treating the portal
+    /// as a pure window with the enforced orientation.
+    /// </summary>
+    public Matrix4x4 GetStabilizedMatrix()
     {
-        Vector3 newCenter = new(0f, 0f, _disableWallCollisionTrigger.center.z);
-        float dot = GetPortalTilt();
-        Vector3 oldSize = _disableWallCollisionTrigger.size;
-        _disableWallCollisionTrigger.size = new Vector3(
-            oldSize.x - (triggerScaleFactorX * dot),
-            oldSize.y - (triggerScaleFactorY * dot),
-            oldSize.z + triggerZExpansion
-        );
-
-        _disableWallCollisionTrigger.center = newCenter;
+        // Use Root Position, Stabilized Rotation, and One Scale
+        return Matrix4x4.TRS(transform.position, GetStabilizedRotation(), Vector3.one);
     }
-    */
+
+    /// <summary>
+    /// Returns the inverse of the Stabilized Matrix.
+    /// Used for transforming points into the portal's stabilized local space.
+    /// </summary>
+    public Matrix4x4 GetStabilizedInverseMatrix()
+    {
+        return Matrix4x4.TRS(transform.position, GetStabilizedRotation(), Vector3.one).inverse;
+    }
 
 
+    // === Stabilized Helper Methods for Floor Portals ===
+    
+    /// <summary>
+    /// Gets the stabilized rotation of the portal surface.
+    /// For wall portals, this is just the transform rotation.
+    /// For floor/ceiling portals, this enforces a purely horizontal Right vector
+    /// to match the visual clipping and prevent trapezoidal distortion/shifts.
+    /// </summary>
+    public Quaternion GetStabilizedRotation()
+    {
+        // Use the Surface if available (it has local rotation applied), otherwise transform
+        Transform t = _surface != null ? _surface.transform : transform;
+        
+        Vector3 surfForward = t.forward;
+        Vector3 surfRight = t.right;
+        
+        // Check for Floor/Ceiling alignment (Vertical Normal)
+        // If so, FLATTEN the basis to avoid trapezoidal intersection with the floor
+        // caused by micro-tilts in the X/Z rotation.
+        if (Mathf.Abs(Vector3.Dot(surfForward, Vector3.up)) > 0.9f)
+        {
+             surfRight.y = 0;
+             surfRight.Normalize();
+             
+             // Re-derive Up from Forward and the now-horizontal Right.
+             // Unity is Left-Handed: Cross(Forward, Right) = Up? 
+             // Z x X = Y.
+             // So Up = Cross(Forward, Right).
+             Vector3 surfUp = Vector3.Cross(surfForward, surfRight);
+             
+             return Quaternion.LookRotation(surfForward, surfUp);
+        }
+        
+        return t.rotation;
+    }
+
+    /// <summary>
+    /// Transforms a point from world space to local space, using the STABILIZED rotation.
+    /// Use this for Teleportation logic to match the visual clipping.
+    /// </summary>
+    public static Vector3 InverseTransformPointStabilized(PortalLogic portal, Vector3 worldPos)
+    {
+        // P_local = Rot_inv * (P_world - P_origin)
+        Vector3 localPos = worldPos - portal.transform.position;
+        return Quaternion.Inverse(portal.GetStabilizedRotation()) * localPos;
+    }
+
+    /// <summary>
+    /// Transforms a point from local space to world space, using the STABILIZED rotation.
+    /// Use this for Teleportation logic to match the visual clipping.
+    /// </summary>
+    public static Vector3 TransformPointStabilized(PortalLogic portal, Vector3 localPos)
+    {
+        // P_world = P_origin + (Rot * P_local)
+        return portal.transform.position + (portal.GetStabilizedRotation() * localPos);
+    }
+
+    /// <summary>
+    /// Transforms a direction from world space to local space, using the STABILIZED rotation.
+    /// </summary>
+    public static Vector3 InverseTransformDirectionStabilized(PortalLogic portal, Vector3 worldDir)
+    {
+        return Quaternion.Inverse(portal.GetStabilizedRotation()) * worldDir;
+    }
+
+    /// <summary>
+    /// Transforms a direction from local space to world space, using the STABILIZED rotation.
+    /// </summary>
+    public static Vector3 TransformDirectionStabilized(PortalLogic portal, Vector3 localDir)
+    {
+        return portal.GetStabilizedRotation() * localDir;
+    }
+
+    // === Static Helpers for Unscaled (Shear-Free) Transformations ===
+    // These methods ignore the scale/shear of the hierarchy and strictly use Position and Rotation.
+    
+    public static Vector3 InverseTransformPointUnscaled(Transform t, Vector3 worldPos)
+    {
+        // Vector form of Matrix4x4.TRS(t.position, t.rotation, Vector3.one).inverse.MultiplyPoint3x4(worldPos)
+        Vector3 localPos = worldPos - t.position;
+        return Quaternion.Inverse(t.rotation) * localPos;
+    }
+
+    public static Vector3 TransformPointUnscaled(Transform t, Vector3 localPos)
+    {
+        // Vector form of Matrix4x4.TRS(t.position, t.rotation, Vector3.one).MultiplyPoint3x4(localPos)
+        return t.position + (t.rotation * localPos);
+    }
+
+    public static Vector3 InverseTransformDirectionUnscaled(Transform t, Vector3 worldDir)
+    {
+        return Quaternion.Inverse(t.rotation) * worldDir;
+    }
+
+    public static Vector3 TransformDirectionUnscaled(Transform t, Vector3 localDir)
+    {
+        return t.rotation * localDir;
+    }
 }
