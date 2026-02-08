@@ -35,6 +35,7 @@ public class PlayerTeleportStrategy : ITeleportStrategy
     private const float FLOOR_PORTAL_DOT_THRESHOLD = 0.85f;
     private const float FLOOR_CAMERA_LERP_TIME = 0.35f;
     private const float DEFAULT_CAMERA_LERP_TIME = 0.25f;
+    private const float INFINITE_FALL_CAMERA_LERP_TIME = 0.05f; // Molto ridotto per cadute infinite
     private const float MIN_FLOOR_EXIT_SPEED = 3.0f;
 
     private readonly SoundSource _teleportSound;
@@ -118,8 +119,8 @@ public class PlayerTeleportStrategy : ITeleportStrategy
                 // Check if we are behind the portal before rendering to avoid seeing the wall
                 {
                      Vector3 localPos = PortalLogic.InverseTransformPointStabilized(_currentFromPortal.GetComponent<PortalLogic>(), _context.transform.position);
-                     // Increased threshold for better high-speed fall handling
-                     if (localPos.z < -0.05f) // More room for fast falling objects
+                     // Threshold aumentata per gestire meglio cadute ad alta velocità
+                     if (localPos.z < -0.02f) // Ridotto threshold per teletrasporto più rapido
                      {
                          Rigidbody rb = _context.GetComponent<Rigidbody>();
                          _oldLinearVelocity = rb.linearVelocity;
@@ -225,8 +226,8 @@ public class PlayerTeleportStrategy : ITeleportStrategy
             Vector3 localDelta = PortalLogic.InverseTransformDirectionStabilized(fromPortal.GetComponent<PortalLogic>(), positionDelta);
             bool movingThroughPortal = localDelta.z < -0.001f;
             
-            // Permetti teleport anche se la velocità è bassa ma abbiamo chiaramente attraversato
-            bool clearCrossing = (currentPlayerDot < -0.05f && lastPlayerDot >= 0.0f);
+            // Threshold ridotta per facilitare il crossing durante cadute ad alta velocità
+            bool clearCrossing = (currentPlayerDot < -0.02f && lastPlayerDot >= 0.0f); // Ridotto da -0.05f a -0.02f
             
             if (crossedPlane && (movingThroughPortal || clearCrossing))
             {
@@ -420,6 +421,10 @@ public class PlayerTeleportStrategy : ITeleportStrategy
         
         Quaternion portalDelta = destFullRotation * Quaternion.AngleAxis(180f, Vector3.up) * Quaternion.Inverse(srcFullRotation);
 
+        // Rileva caduta infinita (pavimento->soffitto o soffitto->pavimento)
+        bool isInfiniteFall = (IsFloorPortal(fromPortal.transform) && IsCeilingPortal(toPortal.transform)) ||
+                               (IsCeilingPortal(fromPortal.transform) && IsFloorPortal(toPortal.transform));
+        
         bool floorLerp = cameraTransform != null && ShouldLerpToFloor(fromPortal.transform, toPortal.transform);
 
         bool forceUpwardExit = false;
@@ -448,8 +453,8 @@ public class PlayerTeleportStrategy : ITeleportStrategy
 
         Vector3 targetPosition = PortalLogic.InverseTransformPointStabilized(fromPortal.GetComponent<PortalLogic>(), _context.transform.position);
 
-        // Increased from 0.05f to 0.15f to prevent hitting portal edges during infinite falls
-        const float defaultExitOffset = 0.15f;
+        // Aumentato exitOffset per evitare collisioni durante cadute infinite
+        const float defaultExitOffset = 0.30f; // Aumentato da 0.15f a 0.30f
         float exitOffset = defaultExitOffset;
 
         // Fix: Infinite loop detection
@@ -465,9 +470,14 @@ public class PlayerTeleportStrategy : ITeleportStrategy
             _rapidTeleportCount = 0;
         }
 
-        if (_rapidTeleportCount > 2)
+        // Per cadute infinite, usa offset ancora più grande
+        if (isInfiniteFall)
         {
-             exitOffset = 0.25f; // Increased from 0.1f for better clearance
+            exitOffset = 0.40f; // Offset maggiore per cadute infinite
+        }
+        else if (_rapidTeleportCount > 2)
+        {
+             exitOffset = 0.35f; // Increased from 0.25f for better clearance
         }
         _lastTeleportTime = Time.time;
 
@@ -541,7 +551,24 @@ public class PlayerTeleportStrategy : ITeleportStrategy
                 pitch = pitchOverride;
             }
 
-            if (cameraMouseLook != null)
+            // Per cadute infinite, applica la rotazione immediatamente senza LERP
+            if (isInfiniteFall)
+            {
+                // Nessun LERP per cadute infinite - applica immediatamente
+                if (cameraMouseLook != null)
+                {
+                    cameraMouseLook.SetPitch(pitch);
+                    Vector3 localEuler = cameraTransform.localEulerAngles;
+                    localEuler.y = 0f;
+                    localEuler.z = 0f;
+                    cameraTransform.localEulerAngles = localEuler;
+                }
+                else
+                {
+                    cameraTransform.localRotation = Quaternion.Euler(pitch, 0f, 0f);
+                }
+            }
+            else if (cameraMouseLook != null)
             {
                 float targetPitch = floorLerp ? 0f : pitch;
                 float duration = floorLerp ? FLOOR_CAMERA_LERP_TIME : DEFAULT_CAMERA_LERP_TIME;
