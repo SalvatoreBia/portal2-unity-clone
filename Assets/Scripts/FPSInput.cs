@@ -42,9 +42,9 @@ public class FPSInput : MonoBehaviour
     
     [Header("Movement Feel")]
     [Tooltip("Velocità di decelerazione a terra (più alto = stop più veloce)")]
-    [SerializeField] private float groundDeceleration = 15f;
+    [SerializeField] private float groundDeceleration = 35f;
     [Tooltip("Velocità di accelerazione a terra")]
-    [SerializeField] private float groundAcceleration = 20f;
+    [SerializeField] private float groundAcceleration = 25f;
 
     [SerializeField] private LayerMask draggableMask;
     [Tooltip("Layer per rilevare i portali (assicurati che le superfici dei portali siano su questo layer o Default)")]
