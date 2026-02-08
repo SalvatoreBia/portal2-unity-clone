@@ -127,9 +127,9 @@ public class PropTeleportStrategy : ITeleportStrategy
             }
             else
             {
-                 // Truly destroyed or no replacement found
-                 DestroyObjectInWall();
-                 return;
+                // Truly destroyed or no replacement found
+                ForceResetPortalState();
+                return;
             }
         }
         else if (_currentToPortal == null)
@@ -146,7 +146,7 @@ public class PropTeleportStrategy : ITeleportStrategy
 
         if (_currentFromPortal == null) // Double check safety
         {
-            DestroyObjectInWall();
+            ForceResetPortalState();
             return;
         }
         
@@ -325,8 +325,20 @@ public class PropTeleportStrategy : ITeleportStrategy
         float currentDot = localPosNow.z;
         float lastDot = localPosLast.z;
 
-        // Teleport when crossing the portal plane (Z goes from positive to negative)
-        if (currentDot < 0.0f && lastDot >= 0.0f)
+        // Crossing detection logic (matching PlayerTeleportStrategy for consistency)
+        bool crossedPlane = (currentDot < 0.0f && lastDot >= 0.0f);
+        
+        // Use POSITION DELTA to ensure we are actually moving THROUGH the portal
+        Vector3 positionDelta = _context.transform.position - _lastPosition;
+        Vector3 localDelta = PortalLogic.InverseTransformDirectionStabilized(fromPortal.GetComponent<PortalLogic>(), positionDelta);
+        bool movingThroughPortal = localDelta.z < -0.0001f;
+        
+        // Clear crossing: Allows teleport if we've significantly crossed the plane, 
+        // even if delta is tiny (helps with resting objects when portal is placed)
+        bool clearCrossing = (currentDot < -0.02f && lastDot >= 0.0f);
+
+        // Teleport when crossing the portal plane 
+        if (crossedPlane && (movingThroughPortal || clearCrossing))
         {
             // === FIX: Validazione portali prima di teleportare ===
             // Se uno dei portali non è più valido, annulla il teleporto
@@ -337,7 +349,7 @@ public class PropTeleportStrategy : ITeleportStrategy
                 return;
             }
 
-            Debug.Log(_context.isHeld);
+            Debug.Log($"[PROP_TELEPORT] Crossing detected! currentDot: {currentDot:F3}, lastDot: {lastDot:F3}, moving: {movingThroughPortal}, clear: {clearCrossing}");
             CompleteTeleport(fromPortal, toPortal, _context.isHeld);
         }
     }
@@ -350,7 +362,7 @@ public class PropTeleportStrategy : ITeleportStrategy
         {
             if (_currentFromPortal == null || _currentToPortal == null)
             {
-                DestroyObjectInWall();
+                ForceResetPortalState();
                 return;
             }
         }
@@ -853,20 +865,31 @@ public class PropTeleportStrategy : ITeleportStrategy
         }
     }
 
-    private void DestroyObjectInWall()
+    private void ForceResetPortalState()
     {
-        Debug.LogError($"[PROP_DESTROY_IN_WALL] DESTROYING OBJECT IN WALL: {_context.gameObject.name}. Clone: {_context.Clone?.name ?? "NULL"}");
+        Debug.LogWarning($"[PROP_TELEPORT] ForceResetPortalState - Object: {_context.gameObject.name}. Cleaning up state without destroying original.");
+        
         // Cleanup Clone
         if (_context.Clone != null)
         {
-            Debug.Log($"[PROP_DESTROY_IN_WALL] Destroying clone: {_context.Clone.name}");
+            Debug.Log($"[PROP_TELEPORT] Destroying clone: {_context.Clone.name}");
             Object.Destroy(_context.Clone);
             _context.Clone = null;
         }
 
-        // Cleanup Original
-        Debug.Log($"[PROP_DESTROY_IN_WALL] Destroying original: {_context.gameObject.name}");
-        Object.Destroy(_context.gameObject);
+        // Restore collision with last known source portal wall if possible
+        if (_currentFromPortal != null)
+        {
+            PortalLogic pl = _currentFromPortal.GetComponent<PortalLogic>();
+            if (pl != null)
+            {
+                Collider ownCollider = _context.GetComponent<Collider>();
+                if (ownCollider != null)
+                {
+                    pl.RestoreCollisionForObject(ownCollider);
+                }
+            }
+        }
 
         // Reset State
         _isInPortalZone = false;
@@ -891,6 +914,18 @@ public class PropTeleportStrategy : ITeleportStrategy
             t = t.parent;
         }
         return t.gameObject;
+    }
+
+    public bool IsCurrentFromPortal(GameObject portal)
+    {
+        if (!_isInPortalZone) return false;
+        return _currentFromPortal == portal;
+    }
+
+    public bool IsCurrentToPortal(GameObject portal)
+    {
+        if (!_isInPortalZone) return false;
+        return _currentToPortal == portal;
     }
 
     private static Vector3 TransformDirectionAcrossPortals(PortalLogic fromPortal, PortalLogic toPortal, Vector3 direction)

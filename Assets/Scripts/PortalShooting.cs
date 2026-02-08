@@ -975,8 +975,8 @@ public class PortalShooting : MonoBehaviour
             PortalLogic oldLogic = portalRef.GetComponent<PortalLogic>();
             if (oldLogic != null)
             {
-                Debug.Log($"[PORTAL_SHOOTING] Notifying players before destroying {portalColor} portal.");
-                oldLogic.NotifyPlayersBeforeDestruction();
+                Debug.Log($"[PORTAL_SHOOTING] Notifying teleportables before destroying {portalColor} portal.");
+                oldLogic.NotifyTeleportablesBeforeDestruction();
             }
             
             string otherColor = (portalColor == "blue") ? "orange" : "blue";
