@@ -36,6 +36,16 @@ public class FPSInput : MonoBehaviour
     [Header("Better Jump")]
     [SerializeField] private float fallMultiplier = 2.5f;
 
+    [Header("Jump Tuning")]
+    [Tooltip("Tempo dopo aver lasciato il terreno in cui è ancora possibile saltare (coyote time)")]
+    [SerializeField] private float coyoteTime = 0.12f;
+    [Tooltip("Tempo di buffer per l'input del salto prima di atterrare")]
+    [SerializeField] private float jumpBufferTime = 0.12f;
+
+    [Header("Air Movement")]
+    [Tooltip("Reattività del movimento in aria (più alto = più reattivo)")]
+    [SerializeField] private float airAcceleration = 15f;
+
     [SerializeField] private LayerMask draggableMask;
     [Tooltip("Layer per rilevare i portali (assicurati che le superfici dei portali siano su questo layer o Default)")]
     [SerializeField] private LayerMask portalMask = ~0; // Default a Everything
@@ -85,6 +95,7 @@ public class FPSInput : MonoBehaviour
     private float _lastGroundedTime;
 
     private bool _hasJumped; // Tracks if a jump was initiated by input
+    private float _jumpBufferTimer; // Jump input buffer countdown
 
     // ---------- Portal fall-speed cap (prevents extra downward boost in loops) ----------
     private bool _portalFallSpeedCapActive;
@@ -233,7 +244,12 @@ public class FPSInput : MonoBehaviour
     {
         _jumpHeld = Input.GetButton("Jump");
         if (Input.GetButtonDown("Jump"))
+        {
             _jumpPressed = true;
+            _jumpBufferTimer = jumpBufferTime;
+        }
+        if (_jumpBufferTimer > 0f)
+            _jumpBufferTimer -= Time.deltaTime;
     }
 
     // ===================== INTERAZIONE BOTTONE =====================
@@ -472,6 +488,7 @@ public class FPSInput : MonoBehaviour
             // A valid ground was found
             _isGrounded = true;
             _hasJumped = false;
+            _lastGroundedTime = Time.time;
             // Only clear the portal fall-speed cap when the player has actually settled.
             // Requirements to clear:
             // 1. Enough time has passed (PORTAL_CAP_MIN_DURATION) to allow a full oscillation
@@ -561,7 +578,7 @@ public class FPSInput : MonoBehaviour
             
             if (input.sqrMagnitude > 0.01f)
             {
-                Vector3 targetVel = Vector3.Lerp(currentHorizontalVel, worldMove, Time.fixedDeltaTime * 10f);
+                Vector3 targetVel = Vector3.Lerp(currentHorizontalVel, worldMove, Time.fixedDeltaTime * airAcceleration);
                 _rb.linearVelocity = new Vector3(targetVel.x, _rb.linearVelocity.y, targetVel.z);
             }
         }
@@ -574,10 +591,18 @@ public class FPSInput : MonoBehaviour
         
         if(_jumpPressed) _hasJumped = true;
 
-        if (_jumpPressed && _isGrounded)
+        // Coyote time: permetti il salto per un breve periodo dopo aver lasciato il terreno
+        bool canCoyoteJump = !_isGrounded && (Time.time - _lastGroundedTime <= coyoteTime) && _rb.linearVelocity.y <= 0.1f;
+        // Jump buffer: se abbiamo premuto salto poco prima di atterrare
+        bool bufferedJump = _jumpBufferTimer > 0f;
+
+        if ((_jumpPressed || bufferedJump) && (_isGrounded || canCoyoteJump))
         {
             _rb.linearVelocity = new Vector3(_rb.linearVelocity.x, 0f, _rb.linearVelocity.z);
             _rb.AddForce(Vector3.up * jumpForce, ForceMode.Impulse);
+            _jumpBufferTimer = 0f;
+            _lastGroundedTime = -100f; // Previene doppio salto con coyote time
+            _hasJumped = true;
         }
 
         if (_rb.linearVelocity.y < 0f)
