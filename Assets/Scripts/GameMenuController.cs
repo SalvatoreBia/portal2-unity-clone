@@ -82,6 +82,9 @@ public class GameMenuController : MonoBehaviour
     [Tooltip("Text component for the loading title.")]
     [SerializeField] private TMPro.TMP_Text loadingTitleText;
 
+    [Tooltip("Sound played upon player death.")]
+    [SerializeField] private AudioClip deathSound;
+
     /// <summary>
     /// Starts the loading sequence with a specified duration and title.
     /// </summary>
@@ -290,6 +293,8 @@ public class GameMenuController : MonoBehaviour
         ToggleGameplayScripts(true);
     }
 
+
+
     /// <summary>
     /// Shows the Game Over screen.
     /// </summary>
@@ -305,6 +310,12 @@ public class GameMenuController : MonoBehaviour
 
         ToggleGameplayScripts(false);
         ToggleGameplayScripts(false);
+
+        if (deathSound != null && _uiAudioSource != null)
+        {
+            float vol = PlayerPrefs.GetFloat("EffectsVolume", 1.0f);
+            _uiAudioSource.PlayOneShot(deathSound, vol);
+        }
     }
 
     /// <summary>

@@ -366,3 +366,5 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::EmancipationGrill
   enabledAtStart: 1
+  playerPassSound: {fileID: 8300000, guid: b87350ac00ba17947bd4280c48869a4b, type: 3}
+  objectVaporizeSound: {fileID: 8300000, guid: 8974609d30e2c6b439114288eff187f1, type: 3}

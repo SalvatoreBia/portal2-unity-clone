@@ -1174,6 +1174,24 @@ public class FPSInput : MonoBehaviour
         }
     }
 
+    void OnCollisionStay(Collision collision)
+    {
+        // Se lanciato dalla FaithPlate e stiamo toccando qualcosa (muro), sblocca l'input
+        if (_launchedByFaithPlate)
+        {
+            // Controlla se la collisione è prevalentemente orizzontale (muro)
+            foreach (ContactPoint contact in collision.contacts)
+            {
+                // Se la normale è quasi orizzontale, è un muro
+                if (Mathf.Abs(contact.normal.y) < 0.5f)
+                {
+                    _launchedByFaithPlate = false;
+                    return;
+                }
+            }
+        }
+    }
+
     public bool IsOnEmancipationGrill()
     {
         CapsuleCollider cc = (CapsuleCollider)_playerCollider;
