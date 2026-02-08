@@ -582,7 +582,8 @@ public class PlayerTeleportStrategy : ITeleportStrategy
 
         if (input != null)
         {
-            if (IsFloorPortal(toPortal.transform))
+            // Applica il cap solo per loop portale (entrambi floor/ceiling), non per muro->soffitto/pavimento
+            if (IsFloorPortal(toPortal.transform) && IsFloorPortal(fromPortal.transform))
             {
                 input.SetPortalFallSpeedCap(targetSpeed);
             }

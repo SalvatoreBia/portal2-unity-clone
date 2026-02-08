@@ -30,11 +30,21 @@ public class FPSInput : MonoBehaviour
     private bool _isSprinting;
 
     [Header("Jump Parameters")]
-    public float jumpForce = 4.0f;
+    public float jumpForce = 5.5f;
     [SerializeField] private float groundCheckDistance = 1.1f;
+    [Tooltip("Tempo in cui il player può ancora saltare dopo aver lasciato il terreno")]
+    [SerializeField] private float coyoteTime = 0.15f;
+    [Tooltip("Tempo in cui il salto viene bufferizzato prima di toccare terra")]
+    [SerializeField] private float jumpBufferTime = 0.2f;
 
     [Header("Better Jump")]
     [SerializeField] private float fallMultiplier = 2.5f;
+    
+    [Header("Movement Feel")]
+    [Tooltip("Velocità di decelerazione a terra (più alto = stop più veloce)")]
+    [SerializeField] private float groundDeceleration = 15f;
+    [Tooltip("Velocità di accelerazione a terra")]
+    [SerializeField] private float groundAcceleration = 20f;
 
     [SerializeField] private LayerMask draggableMask;
     [Tooltip("Layer per rilevare i portali (assicurati che le superfici dei portali siano su questo layer o Default)")]
@@ -85,6 +95,10 @@ public class FPSInput : MonoBehaviour
     private float _lastGroundedTime;
 
     private bool _hasJumped; // Tracks if a jump was initiated by input
+    
+    // ---------- Coyote Time & Jump Buffer ----------
+    private float _lastGroundedMoment;
+    private float _lastJumpPressTime;
 
     // ---------- Portal fall-speed cap (prevents extra downward boost in loops) ----------
     private bool _portalFallSpeedCapActive;
@@ -114,6 +128,8 @@ public class FPSInput : MonoBehaviour
         _remoteHoldAnchor = _remoteHoldAnchorObj.transform;
         _remoteHoldAnchorObj.SetActive(false); // Disattivo di base
         _lastGroundedTime = Time.time;
+        _lastGroundedMoment = -10f;
+        _lastJumpPressTime = -10f;
     }
 
     void Update()
@@ -233,7 +249,10 @@ public class FPSInput : MonoBehaviour
     {
         _jumpHeld = Input.GetButton("Jump");
         if (Input.GetButtonDown("Jump"))
+        {
             _jumpPressed = true;
+            _lastJumpPressTime = Time.time;
+        }
     }
 
     // ===================== INTERAZIONE BOTTONE =====================
@@ -472,6 +491,7 @@ public class FPSInput : MonoBehaviour
             // A valid ground was found
             _isGrounded = true;
             _hasJumped = false;
+            _lastGroundedMoment = Time.time;
             // Only clear the portal fall-speed cap when the player has actually settled.
             // Requirements to clear:
             // 1. Enough time has passed (PORTAL_CAP_MIN_DURATION) to allow a full oscillation
@@ -533,21 +553,34 @@ public class FPSInput : MonoBehaviour
 
         if (_isGrounded)
         {
-            // A terra: controllo completo
-            Vector3 worldMove = transform.TransformDirection(input) * currentSpeed;
+            // A terra: accelerazione/decelerazione graduale per mantenere momentum
+            Vector3 currentHorizontalVel = new Vector3(_rb.linearVelocity.x, 0f, _rb.linearVelocity.z);
+            Vector3 targetMove = transform.TransformDirection(input) * currentSpeed;
 
-            // Applica restrizione
+            // Applica restrizione al target
             if (restrictionDir != Vector3.zero)
             {
-                float dot = Vector3.Dot(worldMove, restrictionDir);
-                if (dot > 0) worldMove -= restrictionDir * dot;
+                float dot = Vector3.Dot(targetMove, restrictionDir);
+                if (dot > 0) targetMove -= restrictionDir * dot;
             }
 
-            _rb.linearVelocity = new Vector3(worldMove.x, _rb.linearVelocity.y, worldMove.z);
+            Vector3 newHorizontalVel;
+            if (input.sqrMagnitude > 0.01f)
+            {
+                // C'è input: accelera verso la velocità target
+                newHorizontalVel = Vector3.MoveTowards(currentHorizontalVel, targetMove, groundAcceleration * Time.fixedDeltaTime);
+            }
+            else
+            {
+                // Nessun input: decelera gradualmente (mantiene momentum per un po')
+                newHorizontalVel = Vector3.MoveTowards(currentHorizontalVel, Vector3.zero, groundDeceleration * Time.fixedDeltaTime);
+            }
+
+            _rb.linearVelocity = new Vector3(newHorizontalVel.x, _rb.linearVelocity.y, newHorizontalVel.z);
         }
         else
         {
-            // In aria: controllo ridotto
+            // In aria: controllo ridotto ma mantiene momentum
             Vector3 worldMove = transform.TransformDirection(input) * currentSpeed * airControl;
 
             // Applica restrizione anche in aria
@@ -572,14 +605,31 @@ public class FPSInput : MonoBehaviour
         // Blocca salto se lanciato dalla FaithPlate
         if (_launchedByFaithPlate) return;
         
-        if(_jumpPressed) _hasJumped = true;
-
-        if (_jumpPressed && _isGrounded)
+        // Coyote Time: permette di saltare per un breve momento dopo aver lasciato il terreno
+        float timeSinceGrounded = Time.time - _lastGroundedMoment;
+        bool canCoyoteJump = timeSinceGrounded < coyoteTime;
+        
+        // Jump Buffer: esegue il salto se è stato premuto poco prima di toccare terra
+        float timeSinceJumpPress = Time.time - _lastJumpPressTime;
+        bool hasBufferedJump = timeSinceJumpPress < jumpBufferTime;
+        
+        // Può saltare se: è a terra O è nel coyote time
+        bool canJump = _isGrounded || canCoyoteJump;
+        
+        // Esegue il salto se: (pressed questo frame O buffered) E può saltare E non ha già saltato
+        if ((_jumpPressed || hasBufferedJump) && canJump && !_hasJumped)
         {
+            // Resetta velocità verticale per salto consistente
             _rb.linearVelocity = new Vector3(_rb.linearVelocity.x, 0f, _rb.linearVelocity.z);
             _rb.AddForce(Vector3.up * jumpForce, ForceMode.Impulse);
+            
+            _hasJumped = true;
+            _lastJumpPressTime = -10f; // Invalida il buffer dopo aver usato il salto
+            
+            Debug.Log($"[Jump] Executed! Coyote: {canCoyoteJump}, Buffered: {hasBufferedJump}");
         }
 
+        // Better Jump: caduta più rapida per un feel migliore (solo quando si scende)
         if (_rb.linearVelocity.y < 0f)
         {
             if (_portalFallSpeedCapActive)
