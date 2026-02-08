@@ -496,20 +496,30 @@ public class PlayerTeleportStrategy : ITeleportStrategy
             _context.transform.rotation = bodyRot;
             Physics.SyncTransforms();
 
-            // 4) Calcola pitch camera (rotazione locale X relativa al body)
-            Quaternion desiredCameraLocalRot = Quaternion.Inverse(bodyRot) * desiredCameraWorldRot;
-            float pitch = NormalizeAngle(desiredCameraLocalRot.eulerAngles.x);
+            // 4) Calcola pitch camera direttamente dal vettore forward desiderato
+            //    Robusto: funziona correttamente anche con camera "sottosopra"
+            //    perché il pitch FPS dipende solo dalla direzione di sguardo, non dal roll.
+            float pitch = Mathf.Asin(Mathf.Clamp(-desiredForward.y, -1f, 1f)) * Mathf.Rad2Deg;
             pitch = Mathf.Clamp(pitch, -90f, 90f);
 
-            // 5) Controlla se la camera finirebbe "sottosopra" (roll significativo rimosso)
-            //    In quel caso usiamo un lerp di comfort per raddrizzare dolcemente
+            // 5) Controlla se la camera finirebbe "sottosopra" (up della camera punta verso il basso)
             Vector3 desiredUp = desiredCameraWorldRot * Vector3.up;
             bool isUpsideDown = Vector3.Dot(desiredUp, Vector3.up) < 0f;
 
+            Debug.Log($"[TELEPORT_ROT] desiredForward={desiredForward}, desiredUp={desiredUp}, pitch={pitch:F1}, isUpsideDown={isUpsideDown}, isInfiniteFall={isInfiniteFall}");
+
             if (isUpsideDown && !isInfiniteFall)
             {
-                // Sottosopra (es. pavimento->pavimento): lerp di raddrizzamento
-                StartCameraPitchLerp(cameraTransform, cameraMouseLook, pitch, FLOOR_CAMERA_LERP_TIME);
+                // Camera sottosopra (es. muro->soffitto, pavimento->pavimento):
+                // 1) Applica il pitch RAW immediatamente → il player vede la direzione di uscita corretta
+                ApplyCameraPitch(cameraTransform, cameraMouseLook, pitch);
+
+                // 2) Lerp di "raddrizzamento": da pitch a -pitch
+                //    Questo simula la rotazione visiva da -Up a Up
+                //    (la camera passa da guardare in basso a guardare in alto, o viceversa)
+                float correctedPitch = Mathf.Clamp(-pitch, -90f, 90f);
+                Debug.Log($"[TELEPORT_ROT] Upside-down lerp: rawPitch={pitch:F1} → correctedPitch={correctedPitch:F1}");
+                StartCameraPitchLerp(cameraTransform, cameraMouseLook, correctedPitch, FLOOR_CAMERA_LERP_TIME);
             }
             else
             {
@@ -766,15 +776,12 @@ public class PlayerTeleportStrategy : ITeleportStrategy
         // Ceiling portal points downward (negative dot)
         float upDot = Vector3.Dot(portalTransform.forward, Vector3.up);
         return upDot < -FLOOR_PORTAL_DOT_THRESHOLD;
-negative dot)
-        float upDot = Vector3.Dot(portalTransform.forward, Vector3.up);
-        return upDot < -FLOOR_PORTAL_DOT_THRESHOLD;
-AL_DOT_THRESHOLD) return false;
+    }
 
-        Vector3 camForward = cameraWorldRotation * Vector3.forward;
-        float angleToUp = Vector3.Angle(camForward, srcForward);
-
-        return angleToUp <= LOOK_UP_ANGLE_THRESHOLD;
+    private static bool IsWallPortal(Transform portalTransform)
+    {
+        float upDot = Mathf.Abs(Vector3.Dot(portalTransform.forward, Vector3.up));
+        return upDot <= FLOOR_PORTAL_DOT_THRESHOLD;
     }
 
     private bool ShouldLerpToFloor(Transform srcPortal, Transform destPortal)
