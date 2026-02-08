@@ -95261,6 +95261,10 @@ PrefabInstance:
       propertyPath: m_Name
       value: Walls_5
       objectReference: {fileID: 0}
+    - target: {fileID: 8430548100911756308, guid: fe587a0d902833ed493655b293411559, type: 3}
+      propertyPath: m_TagString
+      value: PortableSurface
+      objectReference: {fileID: 0}
     - target: {fileID: 8717711280736922508, guid: fe587a0d902833ed493655b293411559, type: 3}
       propertyPath: m_Mesh
       value: 
@@ -97637,7 +97641,7 @@ GameObject:
   - component: {fileID: 1469119637}
   m_Layer: 0
   m_Name: Floor_1
-  m_TagString: Untagged
+  m_TagString: PortableSurface
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0

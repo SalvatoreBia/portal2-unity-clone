@@ -118,7 +118,8 @@ public class PlayerTeleportStrategy : ITeleportStrategy
                 // Check if we are behind the portal before rendering to avoid seeing the wall
                 {
                      Vector3 localPos = PortalLogic.InverseTransformPointStabilized(_currentFromPortal.GetComponent<PortalLogic>(), _context.transform.position);
-                     if (localPos.z < -0.01f) // Slightly behind
+                     // Increased threshold for better high-speed fall handling
+                     if (localPos.z < -0.05f) // More room for fast falling objects
                      {
                          Rigidbody rb = _context.GetComponent<Rigidbody>();
                          _oldLinearVelocity = rb.linearVelocity;
@@ -447,7 +448,8 @@ public class PlayerTeleportStrategy : ITeleportStrategy
 
         Vector3 targetPosition = PortalLogic.InverseTransformPointStabilized(fromPortal.GetComponent<PortalLogic>(), _context.transform.position);
 
-        const float defaultExitOffset = 0.05f;
+        // Increased from 0.05f to 0.15f to prevent hitting portal edges during infinite falls
+        const float defaultExitOffset = 0.15f;
         float exitOffset = defaultExitOffset;
 
         // Fix: Infinite loop detection
@@ -465,7 +467,7 @@ public class PlayerTeleportStrategy : ITeleportStrategy
 
         if (_rapidTeleportCount > 2)
         {
-             exitOffset = 0.1f; // Reduced from 0.2f (less aggressive)
+             exitOffset = 0.25f; // Increased from 0.1f for better clearance
         }
         _lastTeleportTime = Time.time;
 
@@ -560,6 +562,8 @@ public class PlayerTeleportStrategy : ITeleportStrategy
 
         float entrySpeed = _oldLinearVelocity.magnitude;
         float targetSpeed = entrySpeed;
+        // Apply minimum exit speed ONLY for floor portals (not ceiling)
+        // This prevents the "gliding" effect when falling from ceiling portals
         if (IsFloorPortal(toPortal.transform))
         {
             targetSpeed = Mathf.Max(entrySpeed, MIN_FLOOR_EXIT_SPEED);
@@ -582,8 +586,12 @@ public class PlayerTeleportStrategy : ITeleportStrategy
 
         if (input != null)
         {
-            // Applica il cap solo per loop portale (entrambi floor/ceiling), non per muro->soffitto/pavimento
-            if (IsFloorPortal(toPortal.transform) && IsFloorPortal(fromPortal.transform))
+            // Apply fall speed cap only for portal loops (both floor OR both ceiling)
+            // Don't cap when transitioning ceiling->floor (natural fall)
+            bool bothFloor = IsFloorPortal(toPortal.transform) && IsFloorPortal(fromPortal.transform);
+            bool bothCeiling = IsCeilingPortal(toPortal.transform) && IsCeilingPortal(fromPortal.transform);
+            
+            if (bothFloor || bothCeiling)
             {
                 input.SetPortalFallSpeedCap(targetSpeed);
             }
@@ -777,9 +785,16 @@ public class PlayerTeleportStrategy : ITeleportStrategy
 
     private static bool IsFloorPortal(Transform portalTransform)
     {
-        // Use Surface forward (normal)
+        // Floor portal points upward (positive dot)
         float upDot = Vector3.Dot(portalTransform.forward, Vector3.up);
-        return Mathf.Abs(upDot) > FLOOR_PORTAL_DOT_THRESHOLD;
+        return upDot > FLOOR_PORTAL_DOT_THRESHOLD;
+    }
+    
+    private static bool IsCeilingPortal(Transform portalTransform)
+    {
+        // Ceiling portal points downward (negative dot)
+        float upDot = Vector3.Dot(portalTransform.forward, Vector3.up);
+        return upDot < -FLOOR_PORTAL_DOT_THRESHOLD;
     }
 
     private bool ShouldFlipCameraUp(Transform srcPortal, Transform destPortal, Quaternion cameraWorldRotation)

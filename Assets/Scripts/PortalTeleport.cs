@@ -9,8 +9,9 @@ public class PortalTeleport : MonoBehaviour
     private BoxCollider _boxCollider;
     private float _lastTilt;
 
-    private const float TRIGGER_SCALE_FACTOR_X = 0.3f;
-    private const float TRIGGER_SCALE_FACTOR_Y = 0.3f;
+    // Reduced from 0.3f to 0.2f to make trigger wider and prevent edge collisions
+    private const float TRIGGER_SCALE_FACTOR_X = 0.2f;
+    private const float TRIGGER_SCALE_FACTOR_Y = 0.2f;
 
     void Start()
     {
