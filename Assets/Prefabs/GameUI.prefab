@@ -4928,6 +4928,7 @@ MonoBehaviour:
   portalPointerImage: {fileID: 8197702391228738299}
   loadingDuck: {fileID: 1568624563751194143}
   loadingTitleText: {fileID: 202194198136562451}
+  deathSound: {fileID: 8300000, guid: 0ddfac49b8f05d9498a9fa14ea9c70ae, type: 3}
   loadingDuration: 0.8
 --- !u!1 &8939476274348243258
 GameObject:
