@@ -1,169 +1,130 @@
 using UnityEngine;
 
-/// <summary>
-/// Main controller for the player character, handling movement, jumping, inventory/pickup interaction,
-/// and portal-specific physics behaviors.
-/// </summary>
 [RequireComponent(typeof(Rigidbody))]
 public class FPSInput : MonoBehaviour
 {
+    private const float DROPPED_OBJECT_IGNORE_TIME = 2.0f;
+    private const float VELOCITY_NEAR_ZERO_THRESHOLD = 0.5f;
+    private const float INPUT_DEADZONE = 0.01f;
+    private const float INPUT_DEADZONE_STEP = 0.1f;
+    private const float HOLD_POSITION_THRESHOLD = 0.05f;
+    private const float WALL_NORMAL_THRESHOLD = 0.5f;
+    private const float FEET_RAYCAST_OFFSET = 0.1f;
+    private const float FEET_RAYCAST_DISTANCE = 0.6f;
+    private const float STEP_RAYCAST_DISTANCE = 0.8f;
+    private const float HOLD_ROTATION_LERP_SPEED = 10f;
+    private const float AIR_CONTROL_LERP_SPEED = 10f;
+    private const float CAMERA_DEAD_Y = -0.6f;
+    private const float CAMERA_ALIVE_Y = 0.6f;
+    private const float PUSH_FORCE_MULTIPLIER = 3f;
+    private const float FAITHPLATE_LANDING_VELOCITY_THRESHOLD = 0.1f;
+
     [Header("Pickup Settings")]
-    /// <summary> The local transform point where held objects gravitate towards. </summary>
     [SerializeField] Transform holdArea;
-    /// <summary> Reference to the player's main viewpoint camera. </summary>
     [SerializeField] Camera playerCamera;
-    /// <summary> The GameObject currently being carried by the player. </summary>
     private GameObject heldObj;
-    /// <summary> The Rigidbody of the currently held object. </summary>
     private Rigidbody heldObjRb;
 
-    /// <summary> The currently active hold area (may change when holding through portals). </summary>
     private Transform _activeHoldArea;
-    /// <summary> The transform used to determine rotation of the held object. </summary>
     private Transform _activeRotationSource;
-    /// <summary> True if an object is being held across a portal. </summary>
     private bool _portalHoldActive;
 
     [Header("Physics Parameters")]
-    /// <summary> Maximum distance from which an object can be picked up. </summary>
     [SerializeField] private float pickupRange = 2.5f;
-    /// <summary> Force multiplier applied to smooth the held object's movement toward the hold area. </summary>
     [SerializeField] private float pickupForce = 150.0f;
-    /// <summary> Maximum velocity allowed when an object is released. </summary>
     [SerializeField] private float maxThrowVelocity = 7.0f;
 
     [Header("Movement Parameters")]
-    /// <summary> Base walking speed. </summary>
     public float speed = 5.0f;
-    /// <summary> Multiplier for movement control while in the air (0 to 1). </summary>
     [Range(0f, 1f)] public float airControl = 0.7f;
 
     [Header("Sprint Settings")]
-    /// <summary> Speed multiplier applied when sprinting. </summary>
-    [Tooltip("Speed multiplier during sprinting (e.g., 2.0 = double speed).")]
+    [Tooltip("Moltiplicatore velocità durante la corsa (es: 2.0 = doppia velocità)")]
     public float sprintSpeedMultiplier = 2.0f;
-    /// <summary> List of level indices where sprinting is permitted. </summary>
-    [Tooltip("Levels where sprinting is enabled (1 = Level_1, etc.).")]
+    [Tooltip("Livelli in cui la corsa è abilitata (1 = Livello_1, 2 = Livello_2, 3 = Livello_3)")]
     public int[] sprintEnabledLevels = new int[] { 1, 2, 3 };
-    /// <summary> Whether the player is currently in a sprinting state. </summary>
     private bool _isSprinting;
 
     [Header("Jump Parameters")]
-    /// <summary> Upward force impulse applied during a jump. </summary>
     public float jumpForce = 5.5f;
-    /// <summary> Distance to check below feet for grounding. </summary>
     [SerializeField] private float groundCheckDistance = 1.1f;
-    /// <summary> Grace period (seconds) to jump after leaving a platform. </summary>
-    [Tooltip("Grace period to jump after leaving a floor surface.")]
+    [Tooltip("Tempo in cui il player può ancora saltare dopo aver lasciato il terreno")]
     [SerializeField] private float coyoteTime = 0.15f;
-    /// <summary> Buffer duration (seconds) to queue a jump before hitting the floor. </summary>
-    [Tooltip("Duration to buffer jump input before landing.")]
+    [Tooltip("Tempo in cui il salto viene bufferizzato prima di toccare terra")]
     [SerializeField] private float jumpBufferTime = 0.2f;
 
-    [Header("Better Jump Physics")]
-    /// <summary> Gravity multiplier applied while falling to improve movement feel. </summary>
+    [Header("Better Jump")]
     [SerializeField] private float fallMultiplier = 2.5f;
     
     [Header("Movement Feel")]
-    /// <summary> Rate of horizontal deceleration when no input is provided on the ground. </summary>
-    [Tooltip("Rate of deceleration on ground (higher = faster stop).")]
+    [Tooltip("Velocità di decelerazione a terra (più alto = stop più veloce)")]
     [SerializeField] private float groundDeceleration = 30f;
-    /// <summary> Rate of horizontal acceleration when movement input is provided on the ground. </summary>
-    [Tooltip("Rate of acceleration on ground.")]
+    [Tooltip("Velocità di accelerazione a terra")]
     [SerializeField] private float groundAcceleration = 20f;
 
-    /// <summary> Layer mask for identifying objects that can be picked up. </summary>
     [SerializeField] private LayerMask draggableMask;
-    /// <summary> Layer mask for identifying portals or portal-surface collisions. </summary>
-    [Tooltip("Layer for detecting portal triggers.")]
-    [SerializeField] private LayerMask portalMask = ~0;
+    [Tooltip("Layer per rilevare i portali (assicurati che le superfici dei portali siano su questo layer o Default)")]
+    [SerializeField] private LayerMask portalMask = ~0; // Default a Everything
 
     [Header("Restricted Zones")]
-    /// <summary> Collider representing a minimum distance zone to prevent clipping into held objects. </summary>
     [SerializeField] private Collider minAreaCollider;
-    /// <summary> Force applied to push objects out of the restricted zone. </summary>
     [SerializeField] private float repulsionForce = 50f;
 
     [Header("Step Interaction")]
-    /// <summary> Maximum height of an obstacle the player can step up onto. </summary>
     [SerializeField] private float stepOffset = 0.3f;
-    /// <summary> Speed at which the player climbs up steps. </summary>
     [SerializeField] private float stepClimbSpeed = 2f;
 
+    // ---------- NUOVO: Parametri interazione pulsante ----------
     [Header("Button Interaction")]
-    /// <summary> Maximum distance to interact with a pedestal button. </summary>
     [SerializeField] private float buttonMaxDistance = 2.5f;
-    /// <summary> Optional filter for button-only collision layers. </summary>
-    [SerializeField] private LayerMask buttonMask;
+    [SerializeField] private LayerMask buttonMask; // opzionale: layer dei soli "Button"
+    // Rimosso: _currentButton, _buttonHeld (gestione demandata al bottone stesso)
     
-    /// <summary> Buffered state for the 'E' key being pressed this frame. </summary>
     private bool _eDownBuffered;
-    /// <summary> Buffered state for the 'E' key being held. </summary>
     private bool _eHeldBuffered;
-    /// <summary> Buffered state for the 'E' key being released this frame. </summary>
     private bool _eUpBuffered;
 
-    /// <summary> Reference to the player's Rigidbody. </summary>
+    // ---------- Interni movimento ----------
     private Rigidbody _rb;
-    /// <summary> Reference to the player's main Collider. </summary>
     private Collider _playerCollider;
-    /// <summary> Current horizontal movement input (X-axis). </summary>
     private float _inputX;
-    /// <summary> Current vertical movement input (Z-axis). </summary>
     private float _inputZ;
-    /// <summary> True if jump key was pressed this frame. </summary>
     private bool _jumpPressed;
-    /// <summary> True if jump key is currently held. </summary>
     private bool _jumpHeld;
-    /// <summary> True if the player is considered grounded. </summary>
     private bool _isGrounded;
-    /// <summary> True if the player is in a 'death' state. </summary>
     private bool _dead;
     
-    /// <summary> Reference to the last object that was dropped, used for ignoring self-collision. </summary>
+    // Track previous object state for Jump/GroundCheck logic
     private GameObject _lastHeldObj;
-    /// <summary> Timestamp of when the last object was dropped. </summary>
     private float _lastDropTime;
 
-    /// <summary> Hidden GameObject used as a coordinate anchor for objects held through portals. </summary>
+    // ---------- NUOVO: Logica Remote Hold (Attraverso portale) ----------
     private GameObject _remoteHoldAnchorObj;
-    /// <summary> Transform of the remote hold anchor. </summary>
     private Transform _remoteHoldAnchor;
-    /// <summary> The portal closest to the player during a portal-hold. </summary>
-    private Transform _currentSourcePortal;
-    /// <summary> The portal where the held object is currently located. </summary>
-    private Transform _currentDestPortal;
+    private Transform _currentSourcePortal; // Il portale vicino al player
+    private Transform _currentDestPortal;   // Il portale dove sta l'oggetto
 
-    /// <summary> Valve-style state: True if the held object is on the opposite side of a portal. </summary>
-    private bool _heldObjectOnOppositeSide;
-    /// <summary> The portal currently connecting the player to their held object. </summary>
-    private GameObject _heldObjectPortal;
-    /// <summary> Timestamp of the last frame the player was grounded. </summary>
+    // ---------- VALVE-STYLE: Portal Hold State Tracking ----------
+    // Ispirato al sistema di Portal di Valve (m_bHeldObjectOnOppositeSideOfPortal)
+    private bool _heldObjectOnOppositeSide;   // L'oggetto è dall'altra parte del portale?
+    private GameObject _heldObjectPortal;      // Il portale che "connette" player e oggetto
     private float _lastGroundedTime;
 
-    /// <summary> Internal flag to track if a jump session is active. </summary>
-    private bool _hasJumped;
+    private bool _hasJumped; // Tracks if a jump was initiated by input
     
-    /// <summary> Last recorded moment the player was grounded. </summary>
+    // ---------- Coyote Time & Jump Buffer ----------
     private float _lastGroundedMoment;
-    /// <summary> Last recorded moment the jump input was pressed. </summary>
     private float _lastJumpPressTime;
 
-    /// <summary> True if a vertical speed cap is active to prevent excessive loop acceleration. </summary>
+    // ---------- Portal fall-speed cap (prevents extra downward boost in loops) ----------
     private bool _portalFallSpeedCapActive;
-    /// <summary> The current vertical speed ceiling. </summary>
     private float _portalFallSpeedCap;
-    /// <summary> When the current speed cap was initially set. </summary>
     private float _portalFallSpeedCapSetTime;
-    /// <summary> Minimum time a cap must persist to avoid jitter. </summary>
-    private const float PORTAL_CAP_MIN_DURATION = 2.0f;
+    private const float PORTAL_CAP_MIN_DURATION = 2.0f; // Minimum time before cap can be cleared
 
-    /// <summary> If true, WASD input is disabled to preserve FaithPlate launch trajectory. </summary>
-    private bool _launchedByFaithPlate;
+    // ---------- FaithPlate Launch State ----------
+    private bool _launchedByFaithPlate; // Blocca input WASD quando lanciato dalla FaithPlate
 
-    /// <summary>
-    /// Initializes rigidbodies, coordinate anchors, and timers.
-    /// </summary>
     void Start()
     {
         _rb = GetComponent<Rigidbody>();
@@ -175,71 +136,73 @@ public class FPSInput : MonoBehaviour
         _activeRotationSource = transform;
         _portalHoldActive = false;
 
+        // Se non è impostata la camera dall’Inspector, prova a recuperarla
         if (!playerCamera) playerCamera = Camera.main;
 
+        // Creiamo un oggetto vuoto che useremo come ancora per le prese attraverso i portali
         _remoteHoldAnchorObj = new GameObject("RemoteHoldAnchor");
         _remoteHoldAnchor = _remoteHoldAnchorObj.transform;
-        _remoteHoldAnchorObj.SetActive(false);
+        _remoteHoldAnchorObj.SetActive(false); // Disattivo di base
         _lastGroundedTime = Time.time;
         _lastGroundedMoment = -10f;
         _lastJumpPressTime = -10f;
     }
 
-    /// <summary>
-    /// Handles input gathering and buffering. Coordinates death state resets.
-    /// </summary>
     void Update()
     {
         if (_dead)
         {
             if (Input.GetKeyDown(KeyCode.E))
             {
-                if (CheckpointSystem.Instance != null)
-                {
-                    CheckpointSystem.Instance.ResetToLastCheckpoint();
-                    Resume();
-                }
-                else
-                {
-                    Debug.LogError("CRITICAL ERROR: CheckpointSystem Instance missing from scene!");
-                    Resume(); 
-                }
+                Resume();
             }
             return;
         }
 
+        // Movimento/jump (input continui)
         HandleMovementInput();
         HandleJumpInput();
 
+        // Bufferizziamo l'input del tasto E qui — non eseguiamo ancora
+        // la raycast/interazione: la eseguiamo in LateUpdate, così
+        // la camera ha già aggiornato la rotazione (evita miss mentre si
+        // muove il mouse nello stesso frame del click).
         _eDownBuffered = Input.GetKeyDown(KeyCode.E);
         _eHeldBuffered = Input.GetKey(KeyCode.E);
         _eUpBuffered = Input.GetKeyUp(KeyCode.E);
 
+        // 0) Check for destroyed held object (e.g. by Emancipation Grill)
+        // Check if heldObj is not real null, but Unity null (destroyed)
         if (!System.Object.ReferenceEquals(heldObj, null) && heldObj == null)
         {
              ForceClearHoldState();
         }
 
         if (Time.timeScale == 0 || _dead) return;
+    
+        // NOTE: Interaction logic is handled in LateUpdate to sync with camera
+        
+        // Reset events handled in LateUpdate
+        // _eDownBuffered = false; // Moved to LateUpdate
+        // _eUpBuffered = false;   // Moved to LateUpdate
     }
 
-    /// <summary>
-    /// Executes interaction logic after the camera has updated its orientation.
-    /// </summary>
     void LateUpdate()
     {
         if (_dead) return;
 
+        // 1) Interazione con bottone (prioritaria rispetto al pickup):
         HandleButtonInteraction();
+
+        // 2) Pickup/Drop oggetti (bloccato se sto premendo un bottone):
         HandlePickupInput();
 
+        // Reset degli eventi one-shot (down/up) dopo l'elaborazione
         _eDownBuffered = false;
         _eUpBuffered = false;
+        // _eHeldBuffered rimane aggiornato ogni Update
     }
 
-    /// <summary>
-    /// Handles physics-based movement, jumping, and object manipulation.
-    /// </summary>
     void FixedUpdate()
     {
         if (_dead) return;
@@ -255,26 +218,22 @@ public class FPSInput : MonoBehaviour
         _jumpPressed = false;
     }
 
-    /// <summary>
-    /// Gathers raw axes for movement and checks for sprint authorization.
-    /// </summary>
+    // ===================== INPUT/STATE =====================
+
     void HandleMovementInput()
     {
         _inputX = Input.GetAxisRaw("Horizontal");
         _inputZ = Input.GetAxisRaw("Vertical");
         
+        // Sprint con Shift (solo se abilitato nel livello corrente)
         _isSprinting = Input.GetKey(KeyCode.LeftShift) && IsSprintEnabledInCurrentLevel();
     }
 
-    /// <summary>
-    /// Determines if sprinting is allowed based on the current active scene name.
-    /// expects scenes to be named "Livello_X".
-    /// </summary>
-    /// <returns>True if sprinting is permitted.</returns>
     bool IsSprintEnabledInCurrentLevel()
     {
         string sceneName = UnityEngine.SceneManagement.SceneManager.GetActiveScene().name;
         
+        // Estrae il numero del livello dal nome della scena (es: "Livello_1" -> 1)
         if (sceneName.StartsWith("Livello_"))
         {
             if (int.TryParse(sceneName.Substring(8), out int levelNumber))
@@ -287,12 +246,11 @@ public class FPSInput : MonoBehaviour
             return false;
         }
         
+        // Per scene di test o altre scene, la corsa è sempre disabilitata
+        // (puoi cambiare questo comportamento se vuoi)
         return false;
     }
 
-    /// <summary>
-    /// Updates jump input buffers and timers.
-    /// </summary>
     void HandleJumpInput()
     {
         _jumpHeld = Input.GetButton("Jump");
@@ -303,73 +261,90 @@ public class FPSInput : MonoBehaviour
         }
     }
 
-    /// <summary>
-    /// Checks for button interaction through raycasting if no object is currently held.
-    /// </summary>
+    // ===================== INTERAZIONE BOTTONE =====================
+
+    // ===================== INTERAZIONE BOTTONE =====================
+
     void HandleButtonInteraction()
     {
+        // Se sto trasportando un oggetto, NON posso premere il bottone
         if (heldObj != null) return;
 
+        // Determina se stiamo guardando un PedestalButton entro distanza massima
         PedestalButton lookedButton = RaycastButton();
 
+        // Evidenziazione o UI hint potrebbe andare qui (opzionale)
+
+        // PRESS (Momentary)
         if (_eDownBuffered && lookedButton != null)
         {
             lookedButton.Press();
+            // Non settiamo _buttonHeld perché il bottone gestisce la sua animazione
         }
+
+        // Il resto della logica hold/release non serve più per il PedestalButton
     }
 
-    /// <summary>
-    /// Performs a raycast to detect pedestal buttons within range.
-    /// </summary>
-    /// <returns>The detected button or null.</returns>
     PedestalButton RaycastButton()
     {
         if (!playerCamera) return null;
 
         Ray ray = new Ray(playerCamera.transform.position, playerCamera.transform.forward);
         bool hitSomething = (buttonMask.value == 0)
-            ? Physics.Raycast(ray, out RaycastHit hit, buttonMaxDistance)
-            : Physics.Raycast(ray, out hit, buttonMaxDistance, buttonMask);
+            ? Physics.Raycast(ray, out RaycastHit hit, buttonMaxDistance)                             // nessun mask: colpisci tutto
+            : Physics.Raycast(ray, out hit, buttonMaxDistance, buttonMask);                           // con mask: solo layer selezionati
 
         if (!hitSomething) return null;
 
+        // Cerchiamo un PedestalButton direttamente o nei genitori
         var button = hit.collider.GetComponentInParent<PedestalButton>();
         return button;
     }
 
-    /// <summary>
-    /// Coordinates picking up or dropping objects based on 'E' input.
-    /// Handles portal-aware raycasting.
-    /// </summary>
+    // ReleaseButton non serve più
+
+    // ===================== PICKUP OGGETTI =====================
+
     void HandlePickupInput()
     {
+        // Premi una volta E: pickup o drop
         if (Input.GetKeyDown(KeyCode.E))
         {
             if (heldObj == null)
             {
+                // Usiamo il nuovo Raycast che supporta i portali
                 if (PortalRaycast(out RaycastHit hit, out bool throughPortal, out Transform hitSourcePortal, out Transform hitDestPortal))
                 {
+                    // Check if specific object forbids pickup
                     CompanionCube cube = hit.transform.GetComponent<CompanionCube>();
                     if (cube != null && !cube.CanPickup) return;
 
+                    // Pickup
                     PickupObject(hit.transform.gameObject);
 
+                    // Se abbiamo preso l'oggetto ATTRAVERSO un portale, attiviamo la logica Valve-style
                     if (throughPortal)
                     {
+                        // === VALVE-STYLE: L'oggetto è dall'altra parte del portale ===
+                        // hitSourcePortal = portale vicino al player
+                        // hitDestPortal = portale vicino all'oggetto
                         _heldObjectOnOppositeSide = true;
                         _heldObjectPortal = hitSourcePortal.gameObject;
                         
                         Debug.Log($"[FPSInput] Picked up object through portal. Object on opposite side. Portal: {_heldObjectPortal.name}");
                         
+                        // Manteniamo anche il vecchio sistema per compatibilità (ma non lo usiamo attivamente)
                         _currentSourcePortal = hitSourcePortal;
                         _currentDestPortal = hitDestPortal;
                         _portalHoldActive = true;
                         
-                        _activeHoldArea = holdArea;
+                        // NON usiamo più l'ancora remota, il sistema Valve-style gestisce tutto in MoveDraggedObject
+                        _activeHoldArea = holdArea; // Usiamo la holdArea normale, la trasformazione avviene in MoveDraggedObject
                         _activeRotationSource = transform;
                     }
                     else
                     {
+                        // Pickup diretto (non attraverso portale) - reset stato
                         _heldObjectOnOppositeSide = false;
                         _heldObjectPortal = null;
                         _portalHoldActive = false;
@@ -385,13 +360,8 @@ public class FPSInput : MonoBehaviour
     }
 
     /// <summary>
-    /// Executes a raycast that can recursively traverse active portals.
+    /// Esegue un raycast che può attraversare i portali.
     /// </summary>
-    /// <param name="finalHit">Resulting hit info.</param>
-    /// <param name="throughPortal">True if the object was found through a portal.</param>
-    /// <param name="srcPortal">The entry portal transform.</param>
-    /// <param name="destPortal">The exit portal transform.</param>
-    /// <returns>True if a draggable object was hit.</returns>
     private bool PortalRaycast(out RaycastHit finalHit, out bool throughPortal, out Transform srcPortal, out Transform destPortal)
     {
         throughPortal = false;
@@ -399,21 +369,28 @@ public class FPSInput : MonoBehaviour
         destPortal = null;
         finalHit = new RaycastHit();
 
+        // 1. Raycast Iniziale - Usa RaycastAll per poter filtrare i cloni visuali
         Ray ray = new Ray(playerCamera.transform.position, playerCamera.transform.forward);
+        
+        // Combiniamo draggableMask e portalMask per colpire entrambi
         LayerMask combinedMask = draggableMask | portalMask;
 
         RaycastHit[] hits = Physics.RaycastAll(ray, pickupRange, combinedMask);
+        // Ordina per distanza
         System.Array.Sort(hits, (a, b) => a.distance.CompareTo(b.distance));
 
         foreach (RaycastHit hit in hits)
         {
+            // Caso A: Abbiamo colpito un oggetto prendibile direttamente
             if (((1 << hit.collider.gameObject.layer) & draggableMask) != 0)
             {
+                // Verifica extra: non è un portale? (se i layer si sovrappongono)
                 if (hit.collider.GetComponentInParent<PortalLogic>() == null)
                 {
+                    // Ignora i cloni visuali (hanno nome che termina con "_")
                     if (hit.collider.gameObject.name.EndsWith("_"))
                     {
-                        continue;
+                        continue; // Passa al prossimo hit
                     }
                     
                     finalHit = hit;
@@ -421,35 +398,49 @@ public class FPSInput : MonoBehaviour
                 }
             }
 
+            // Caso B: Abbiamo colpito un portale (o superficie portabile con portale attivo)
             PortalLogic portalLogic = hit.collider.GetComponentInParent<PortalLogic>();
+            // Fallback: cerca nei figli (a volte il collider è sul padre)
             if (portalLogic == null) portalLogic = hit.collider.GetComponentInChildren<PortalLogic>();
 
-            if (portalLogic != null && portalLogic.IsPortalActive())
+            if (portalLogic != null && portalLogic.IsActive())
             {
                 GameObject otherPortalObj = portalLogic.GetOtherPortal();
                 if (otherPortalObj != null)
                 {
+                    // Troviamo il portale di destinazione
                     PortalLogic otherLogic = otherPortalObj.GetComponent<PortalLogic>();
-                    if (otherLogic != null && otherLogic.IsPortalActive())
+                    if (otherLogic != null && otherLogic.IsActive())
                     {
+                        // Calcoliamo la trasformazione del raggio
                         Transform entryT = portalLogic.transform;
                         Transform exitT = otherPortalObj.transform;
 
+                        // Punto di ingresso relativo
                         Vector3 hitPointLocal = entryT.InverseTransformPoint(hit.point);
+                        // Punto di uscita relativo (mirroring X e Z standard Portal)
                         Vector3 exitPointLocal = new Vector3(-hitPointLocal.x, hitPointLocal.y, -hitPointLocal.z);
                         Vector3 rayStartPos = exitT.TransformPoint(exitPointLocal);
 
+                        // Direzione relativa
+                        // Ruotiamo la direzione di ingresso nel local space, poi la trasformiamo in uscita
                         Vector3 localDir = entryT.InverseTransformDirection(ray.direction);
+                        // Il vettore in uscita deve essere ruotato di 180 gradi attorno all'UP del portale di destinazione
+                        // Logica standard: OutDir = DestRot * 180Y * Inv(SrcRot) * InDir
+                        // Oppure più semplicemente usando la trasformazione locale:
                         Vector3 localDirExit = new Vector3(-localDir.x, localDir.y, -localDir.z); 
                         Vector3 rayDir = exitT.TransformDirection(localDirExit);
 
+                        // Distanza rimanente
                         float distanceLeft = pickupRange - hit.distance;
 
+                        // 2. Raycast Secondario (dall'altra parte) - Usa RaycastAll per filtrare cloni
                         RaycastHit[] hits2 = Physics.RaycastAll(rayStartPos, rayDir, distanceLeft, draggableMask);
                         System.Array.Sort(hits2, (a, b) => a.distance.CompareTo(b.distance));
 
                         foreach (RaycastHit hit2 in hits2)
                         {
+                            // Ignora i cloni visuali (hanno nome che termina con "_")
                             if (hit2.collider.gameObject.name.EndsWith("_"))
                             {
                                 continue;
@@ -469,17 +460,11 @@ public class FPSInput : MonoBehaviour
         return false;
     }
 
-    /// <summary>
-    /// Gets the currently held object.
-    /// </summary>
     public GameObject GetHeldObject()
     {
         return heldObj;
     }
 
-    /// <summary>
-    /// Gets the transform where held objects are anchored.
-    /// </summary>
     public Transform GetHoldArea()
     {
         return holdArea;
@@ -487,38 +472,47 @@ public class FPSInput : MonoBehaviour
 
     // ===================== MOVIMENTO/JUMP =====================
 
-    /// <summary>
-    /// Checks for valid ground surfaces below the player using multiple raycasts.
-    /// Filters out self-collisions, held objects, and portal triggers.
-    /// Manages the vertical speed cap for portal oscillations.
-    /// </summary>
     void GroundCheck()
     {   
+        // Use RaycastAll to filter out held/recently dropped objects
         RaycastHit[] hits = Physics.RaycastAll(transform.position, Vector3.down, groundCheckDistance);
         
         foreach (RaycastHit hit in hits)
         {
+            // Skip collision with self (if any)
             if (hit.collider.gameObject == gameObject) continue;
+
+            // Skip portal surfaces so they don't count as ground
             if (hit.collider.GetComponentInParent<PortalLogic>() != null) continue;
+            
+            // Skip currently held object
             if (heldObj != null && hit.collider.gameObject == heldObj) continue;
 
+            // Skip recently dropped object
             if (_lastHeldObj != null && hit.collider.gameObject == _lastHeldObj)
             {
-               if (Time.time - _lastDropTime < 2.0f) continue; 
+               if (Time.time - _lastDropTime < DROPPED_OBJECT_IGNORE_TIME) continue; 
             }
 
+            // A valid ground was found
             _isGrounded = true;
             _hasJumped = false;
             _lastGroundedMoment = Time.time;
-
+            // Only clear the portal fall-speed cap when the player has actually settled.
+            // Requirements to clear:
+            // 1. Enough time has passed (PORTAL_CAP_MIN_DURATION) to allow a full oscillation
+            // 2. Player velocity is nearly zero (actually resting, not mid-bounce)
+            // This prevents the fallMultiplier (2.5x) from accelerating the player
+            // during portal oscillations, preserving energy like cubes do.
             bool enoughTimePassed = Time.time - _portalFallSpeedCapSetTime > PORTAL_CAP_MIN_DURATION;
-            bool velocityNearZero = Mathf.Abs(_rb.linearVelocity.y) < 0.5f;
+            bool velocityNearZero = Mathf.Abs(_rb.linearVelocity.y) < VELOCITY_NEAR_ZERO_THRESHOLD;
             if (enoughTimePassed && velocityNearZero)
             {
                 ClearPortalFallSpeedCap();
             }
-
-            if (_launchedByFaithPlate && _rb.linearVelocity.y <= 0.1f)
+            // Reset FaithPlate launch solo quando effettivamente atterrato (velocità Y <= 0)
+            // Evita reset prematuro mentre il player sta ancora salendo
+            if (_launchedByFaithPlate && _rb.linearVelocity.y <= FAITHPLATE_LANDING_VELOCITY_THRESHOLD)
             {
                 _launchedByFaithPlate = false;
             }
@@ -528,12 +522,9 @@ public class FPSInput : MonoBehaviour
         _isGrounded = false;
     }
 
-    /// <summary>
-    /// Calculates and applies horizontal movement forces.
-    /// Handles air control, sprinting, and repulsion zones for held objects.
-    /// </summary>
     void ApplyMovement()
     {
+        // Se lanciato dalla FaithPlate, ignora completamente l'input WASD
         if (_launchedByFaithPlate)
         {
             return;
@@ -542,16 +533,19 @@ public class FPSInput : MonoBehaviour
         Vector3 input = new Vector3(_inputX, 0f, _inputZ);
         input = Vector3.ClampMagnitude(input, 1f);
 
+        // Pre-calcolo restrizione se necessario
         Vector3 restrictionDir = Vector3.zero;
         if (heldObj != null && minAreaCollider != null)
         {
             Collider heldCol = heldObj.GetComponent<Collider>();
             if (heldCol != null && heldCol.bounds.Intersects(minAreaCollider.bounds))
             {
+                // Calcola direzione 2D (XZ) verso l'oggetto
                 restrictionDir = heldObj.transform.position - transform.position;
                 restrictionDir.y = 0;
                 restrictionDir.Normalize();
 
+                // Force Repulsiva (sempre, terra o aria)
                 if (heldObjRb != null)
                 {
                     Vector3 repulsionDir = (heldObj.transform.position - minAreaCollider.bounds.center).normalized;
@@ -560,13 +554,16 @@ public class FPSInput : MonoBehaviour
             }
         }
 
+        // Calcola la velocità effettiva (con o senza sprint)
         float currentSpeed = _isSprinting ? speed * sprintSpeedMultiplier : speed;
 
         if (_isGrounded)
         {
+            // A terra: accelerazione/decelerazione graduale per mantenere momentum
             Vector3 currentHorizontalVel = new Vector3(_rb.linearVelocity.x, 0f, _rb.linearVelocity.z);
             Vector3 targetMove = transform.TransformDirection(input) * currentSpeed;
 
+            // Applica restrizione al target
             if (restrictionDir != Vector3.zero)
             {
                 float dot = Vector3.Dot(targetMove, restrictionDir);
@@ -574,12 +571,14 @@ public class FPSInput : MonoBehaviour
             }
 
             Vector3 newHorizontalVel;
-            if (input.sqrMagnitude > 0.01f)
+            if (input.sqrMagnitude > INPUT_DEADZONE)
             {
+                // C'è input: accelera verso la velocità target
                 newHorizontalVel = Vector3.MoveTowards(currentHorizontalVel, targetMove, groundAcceleration * Time.fixedDeltaTime);
             }
             else
             {
+                // Nessun input: decelera gradualmente (mantiene momentum per un po')
                 newHorizontalVel = Vector3.MoveTowards(currentHorizontalVel, Vector3.zero, groundDeceleration * Time.fixedDeltaTime);
             }
 
@@ -587,8 +586,10 @@ public class FPSInput : MonoBehaviour
         }
         else
         {
+            // In aria: controllo ridotto ma mantiene momentum
             Vector3 worldMove = transform.TransformDirection(input) * currentSpeed * airControl;
 
+            // Applica restrizione anche in aria
             if (restrictionDir != Vector3.zero)
             {
                 float dot = Vector3.Dot(worldMove, restrictionDir);
@@ -597,41 +598,44 @@ public class FPSInput : MonoBehaviour
             
             Vector3 currentHorizontalVel = new Vector3(_rb.linearVelocity.x, 0f, _rb.linearVelocity.z);
             
-            if (input.sqrMagnitude > 0.01f)
+            if (input.sqrMagnitude > INPUT_DEADZONE)
             {
-                Vector3 targetVel = Vector3.Lerp(currentHorizontalVel, worldMove, Time.fixedDeltaTime * 10f);
+                Vector3 targetVel = Vector3.Lerp(currentHorizontalVel, worldMove, Time.fixedDeltaTime * AIR_CONTROL_LERP_SPEED);
                 _rb.linearVelocity = new Vector3(targetVel.x, _rb.linearVelocity.y, targetVel.z);
             }
         }
     }
 
-    /// <summary>
-    /// Processes jump requests, implementing coyote time and jump buffering.
-    /// Also applies 'Better Jump' gravity scaling for improved fall feel.
-    /// </summary>
     void ApplyJumpForces()
     {
+        // Blocca salto se lanciato dalla FaithPlate
         if (_launchedByFaithPlate) return;
         
+        // Coyote Time: permette di saltare per un breve momento dopo aver lasciato il terreno
         float timeSinceGrounded = Time.time - _lastGroundedMoment;
         bool canCoyoteJump = timeSinceGrounded < coyoteTime;
         
+        // Jump Buffer: esegue il salto se è stato premuto poco prima di toccare terra
         float timeSinceJumpPress = Time.time - _lastJumpPressTime;
         bool hasBufferedJump = timeSinceJumpPress < jumpBufferTime;
         
+        // Può saltare se: è a terra O è nel coyote time
         bool canJump = _isGrounded || canCoyoteJump;
         
+        // Esegue il salto se: (pressed questo frame O buffered) E può saltare E non ha già saltato
         if ((_jumpPressed || hasBufferedJump) && canJump && !_hasJumped)
         {
+            // Resetta velocità verticale per salto consistente
             _rb.linearVelocity = new Vector3(_rb.linearVelocity.x, 0f, _rb.linearVelocity.z);
             _rb.AddForce(Vector3.up * jumpForce, ForceMode.Impulse);
             
             _hasJumped = true;
-            _lastJumpPressTime = -10f;
+            _lastJumpPressTime = -10f; // Invalida il buffer dopo aver usato il salto
             
             Debug.Log($"[Jump] Executed! Coyote: {canCoyoteJump}, Buffered: {hasBufferedJump}");
         }
 
+        // Better Jump: caduta più rapida per un feel migliore (solo quando si scende)
         if (_rb.linearVelocity.y < 0f)
         {
             if (_portalFallSpeedCapActive)
@@ -648,23 +652,26 @@ public class FPSInput : MonoBehaviour
         }
     }
 
-    /// <summary>
-    /// Detects low obstacles in the movement direction and automatically bumps the player up (step climbing).
-    /// </summary>
     void HandleStepClimb()
     {
         Vector3 input = new Vector3(_inputX, 0f, _inputZ);
-        if (input.sqrMagnitude < 0.1f) return;
+        if (input.sqrMagnitude < INPUT_DEADZONE_STEP) return;
 
         Vector3 moveDir = transform.TransformDirection(input).normalized;
 
+        // Use collider bounds to find feet level
+        // (Assuming pivot might not be at bottom, bounds.min.y is safer)
         float feetY = _playerCollider.bounds.min.y;
         Vector3 feetPos = new Vector3(transform.position.x, feetY, transform.position.z);
 
-        if (Physics.Raycast(feetPos + Vector3.up * 0.1f, moveDir, out RaycastHit hitLower, 0.6f))
+        // Check feet level (low obstacle check) - slightly above ground
+        if (Physics.Raycast(feetPos + Vector3.up * FEET_RAYCAST_OFFSET, moveDir, out RaycastHit hitLower, FEET_RAYCAST_DISTANCE))
         {
-            if (!Physics.Raycast(feetPos + Vector3.up * (stepOffset + 0.1f), moveDir, 0.8f))
+            // Check head level (step height check)
+            if (!Physics.Raycast(feetPos + Vector3.up * (stepOffset + FEET_RAYCAST_OFFSET), moveDir, STEP_RAYCAST_DISTANCE))
             {
+                // Clear above, climb
+                // We add to position directly for a "snap" step effect
                 _rb.position += Vector3.up * stepClimbSpeed * Time.fixedDeltaTime;
             }
         }
@@ -672,11 +679,6 @@ public class FPSInput : MonoBehaviour
 
     // ===================== PICKUP HELPERS =====================
 
-    /// <summary>
-    /// Sets up the state for picking up a specific object.
-    /// Handles Rigidbody constraints, damping, and collision ignores.
-    /// </summary>
-    /// <param name="pickObj">The GameObject to grab.</param>
     public void PickupObject(GameObject pickObj)
     {
         heldObjRb = pickObj.GetComponent<Rigidbody>();
@@ -687,6 +689,7 @@ public class FPSInput : MonoBehaviour
             heldObjRb.constraints = RigidbodyConstraints.FreezeRotation;
             heldObj = pickObj;
 
+            // IGNORA COLLISIONI TRA PLAYER E OGGETTO
             Collider objCol = heldObj.GetComponent<Collider>();
             if (_playerCollider != null && objCol != null)
             {
@@ -699,25 +702,26 @@ public class FPSInput : MonoBehaviour
                 teleportable.isHeld = true;
             }
 
+            // Notify Manager
             if (Managers.Player != null && Managers.Player is PlayerManager pm)
             {
                 pm.SetHoldingObject(true);
             }
 
             Managers.Player.SoundCommunicator?.PlayHoldSound();
+
+            // NON resettare lo stato qui - HandlePickupInput lo setta DOPO questa chiamata
+            // se l'oggetto è stato preso attraverso un portale
         }
     }
 
-    /// <summary>
-    /// Restores an object to its natural state and releases it from the player's grasp.
-    /// Resets all portal-hold state variables.
-    /// </summary>
     void DropObject()
     {
         if (heldObjRb != null)
         {
             if (heldObj != null)
             {
+                // RIPRISTINA COLLISIONI PRIMA DI PERDERE RIFERIMENTO
                 Collider objCol = heldObj.GetComponent<Collider>();
                 if (_playerCollider != null && objCol != null)
                 {
@@ -730,10 +734,12 @@ public class FPSInput : MonoBehaviour
                     teleportable.isHeld = false;
                 }
                 
+                // Salva riferimento e tempo per logica Jump/GroundCheck
                 _lastHeldObj = heldObj;
                 _lastDropTime = Time.time;
             }
 
+            // Reset Valve-style portal state
             _heldObjectOnOppositeSide = false;
             _heldObjectPortal = null;
             _portalHoldActive = false;
@@ -747,6 +753,7 @@ public class FPSInput : MonoBehaviour
             heldObjRb.linearDamping = 0.1f;
             heldObjRb.constraints = RigidbodyConstraints.None;
             
+            // Limit release velocity
             if (heldObjRb.linearVelocity.magnitude > maxThrowVelocity)
             {
                 heldObjRb.linearVelocity = heldObjRb.linearVelocity.normalized * maxThrowVelocity;
@@ -756,6 +763,7 @@ public class FPSInput : MonoBehaviour
             heldObj = null;
             heldObjRb = null;
 
+            // Notify Manager
             if (Managers.Player != null && Managers.Player is PlayerManager pm)
             {
                 pm.SetHoldingObject(false);
@@ -774,10 +782,6 @@ public class FPSInput : MonoBehaviour
         DropObject();
     }
 
-    /// <summary>
-    /// Enforces a vertical velocity cap, primarily used to prevent infinite gravity acceleration in loops.
-    /// </summary>
-    /// <param name="speed">The maximum downward speed.</param>
     public void SetPortalFallSpeedCap(float speed)
     {
         _portalFallSpeedCapActive = true;
@@ -786,9 +790,6 @@ public class FPSInput : MonoBehaviour
         Debug.Log("[FPSInput] Portal fall-speed cap set: " + _portalFallSpeedCap);
     }
 
-    /// <summary>
-    /// Disables the portal fall-speed cap.
-    /// </summary>
     public void ClearPortalFallSpeedCap()
     {
         if (_portalFallSpeedCapActive)
@@ -800,8 +801,8 @@ public class FPSInput : MonoBehaviour
     }
 
     /// <summary>
-    /// Cleans up the hold state without accessing the held object's properties (to avoid null reference if destroyed).
-    /// Used for objects destroyed by Emancipation Grills.
+    /// Cleans up the hold state without accessing the held object's properties (which might be destroyed).
+    /// Used when the held object is destroyed externally (e.g. Emancipation Grill).
     /// </summary>
     public void ForceClearHoldState()
     {
@@ -809,6 +810,7 @@ public class FPSInput : MonoBehaviour
         heldObjRb = null;
         _lastHeldObj = null;
 
+        // Reset all portal holding flags
         _heldObjectOnOppositeSide = false;
         _heldObjectPortal = null;
         _portalHoldActive = false;
@@ -818,6 +820,7 @@ public class FPSInput : MonoBehaviour
         _currentDestPortal = null;
         if (_remoteHoldAnchorObj != null) _remoteHoldAnchorObj.SetActive(false);
 
+        // Notify Manager
         if (Managers.Player != null && Managers.Player is PlayerManager pm)
         {
             pm.SetHoldingObject(false);
@@ -826,64 +829,76 @@ public class FPSInput : MonoBehaviour
         Managers.Player.SoundCommunicator?.StopHoldSound();
     }
 
-    /// <summary>
-    /// Smoothly moves and rotates the currently held object toward the target hold area.
-    /// Handles specialized 'Valve-style' cross-portal holding, calculating mirrored transformations
-    /// so the object tracks the player through the portal aperture.
-    /// </summary>
     void MoveDraggedObject()
     {
-        if (_activeHoldArea == null) return;
+        if (_activeHoldArea == null) return; // rotation source può essere null se usiamo transform
 
+        // --- VALVE-STYLE: Se l'oggetto è dall'altra parte di un portale ---
         if (_heldObjectOnOppositeSide && _heldObjectPortal != null)
         {
+            // Trova il portale linked
             PortalLogic portalLogic = _heldObjectPortal.GetComponent<PortalLogic>();
-            if (portalLogic != null && portalLogic.IsPortalActive())
+            if (portalLogic != null && portalLogic.IsActive())
             {
                 GameObject otherPortal = portalLogic.GetOtherPortal();
                 if (otherPortal != null)
                 {
+                    // Calcola la posizione target attraverso la trasformazione del portale
+                    // Il player è vicino a _heldObjectPortal, l'oggetto è vicino a otherPortal
                     Transform srcPortal = _heldObjectPortal.transform;
                     Transform dstPortal = otherPortal.transform;
                     
+                    // Posizione del holdArea relativa al portale del player
                     Vector3 localHoldPos = srcPortal.InverseTransformPoint(holdArea.position);
+                    // Mirror X e Z
                     Vector3 mirroredPos = new Vector3(-localHoldPos.x, localHoldPos.y, -localHoldPos.z);
+                    // Trasforma nello spazio del portale di destinazione (dove sta l'oggetto)
                     Vector3 targetPos = dstPortal.TransformPoint(mirroredPos);
                     
+                    // Calcola rotazione target
                     Quaternion srcRot = Quaternion.LookRotation(-srcPortal.forward, srcPortal.up);
                     Quaternion dstRot = Quaternion.LookRotation(dstPortal.forward, dstPortal.up);
                     Quaternion rotDelta = dstRot * Quaternion.Inverse(srcRot);
                     Quaternion targetRot = rotDelta * holdArea.rotation;
                     
-                    if (Vector3.Distance(heldObj.transform.position, targetPos) > 0.05f)
+                    // Applica forza verso il target (attraverso il portale)
+                    if (Vector3.Distance(heldObj.transform.position, targetPos) > HOLD_POSITION_THRESHOLD)
                     {
                         Vector3 toTarget = (targetPos - heldObj.transform.position);
                         heldObjRb.AddForce(toTarget * pickupForce, ForceMode.Acceleration);
                     }
                     
-                    heldObjRb.MoveRotation(Quaternion.Lerp(heldObj.transform.rotation, targetRot, Time.fixedDeltaTime * 10f));
+                    heldObjRb.MoveRotation(Quaternion.Lerp(heldObj.transform.rotation, targetRot, Time.fixedDeltaTime * HOLD_ROTATION_LERP_SPEED));
                     return;
                 }
             }
             
+            // Se arriviamo qui, il portale non è più valido - drop the object
             Debug.Log("[FPSInput] Portal no longer valid while holding object on opposite side. Dropping.");
             DropObject();
             return;
         }
 
+        // --- NUOVO: Aggiorna posizione Ancora Remota se necessario ---
         if (_portalHoldActive && _remoteHoldAnchorObj.activeSelf && _currentSourcePortal != null && _currentDestPortal != null)
         {
+            // Calcoliamo dove deve essere l'ancora fantasma dall'altra parte
+            // 1. Posizione della holdArea "vera" relativa al portale di entrata
             Vector3 localHoldPos = _currentSourcePortal.InverseTransformPoint(holdArea.position);
+            // 2. Ruota di 180° su X e Z (mirroring standard dei portali)
             Vector3 mirroredPos = new Vector3(-localHoldPos.x, localHoldPos.y, -localHoldPos.z);
+            // 3. Trasforma nello spazio del portale di uscita
             _remoteHoldAnchor.position = _currentDestPortal.TransformPoint(mirroredPos);
             
+            // Aggiorna anche rotazione per allineamento
             Quaternion srcRot = Quaternion.LookRotation(-_currentSourcePortal.forward, _currentSourcePortal.up);
             Quaternion dstRot = Quaternion.LookRotation(_currentDestPortal.forward, _currentDestPortal.up);
             Quaternion rotDelta = dstRot * Quaternion.Inverse(srcRot);
             _remoteHoldAnchor.rotation = rotDelta * holdArea.rotation;
         }
+        // -------------------------------------------------------------
 
-        if (Vector3.Distance(heldObj.transform.position, _activeHoldArea.position) > 0.05f)
+        if (Vector3.Distance(heldObj.transform.position, _activeHoldArea.position) > HOLD_POSITION_THRESHOLD)
         {
             Vector3 toTarget = (_activeHoldArea.position - heldObj.transform.position);
             heldObjRb.AddForce(toTarget * pickupForce, ForceMode.Acceleration);
@@ -891,16 +906,9 @@ public class FPSInput : MonoBehaviour
 
         Transform rotSource = (_activeRotationSource != null) ? _activeRotationSource : transform;
         Quaternion finalTargetRot = rotSource.rotation;
-        heldObjRb.MoveRotation(Quaternion.Lerp(heldObj.transform.rotation, finalTargetRot, Time.fixedDeltaTime * 10f));
+        heldObjRb.MoveRotation(Quaternion.Lerp(heldObj.transform.rotation, finalTargetRot, Time.fixedDeltaTime * HOLD_ROTATION_LERP_SPEED));
     }
 
-    /// <summary>
-    /// Initiates a hold state from a portal transition. Used when an object is teleported
-    /// but must maintain its relative attachment to the player across the portal aperture.
-    /// </summary>
-    /// <param name="newHeldObj">The new instance of the held object (after cloning/teleporting).</param>
-    /// <param name="portalHoldArea">The remote transform to follow.</param>
-    /// <param name="portalRotationSource">The remote rotation source to follow.</param>
     public void BeginPortalHold(GameObject newHeldObj, Transform portalHoldArea, Transform portalRotationSource)
     {
         if (newHeldObj == null) return;
@@ -937,10 +945,6 @@ public class FPSInput : MonoBehaviour
         }
     }
 
-    /// <summary>
-    /// Resets the hold area to the standard local settings, typically called when
-    /// the player crosses the portal or the object returns to the same side.
-    /// </summary>
     public void EndPortalHold()
     {
         if (!_portalHoldActive) return;
@@ -949,29 +953,31 @@ public class FPSInput : MonoBehaviour
         _activeRotationSource = transform;
         _portalHoldActive = false;
         
+        // Reset Remote Anchor
         _remoteHoldAnchorObj.SetActive(false);
         _currentSourcePortal = null;
         _currentDestPortal = null;
     }
 
     /// <summary>
-    /// Checks if the player is currently exerting a "remote hold" through a portal via an anchor object.
+    /// Restituisce true se stiamo tenendo un oggetto attraverso un portale (remote hold).
     /// </summary>
-    /// <returns>True if remote hold is currently active.</returns>
     public bool IsRemoteHoldActive()
     {
         return _portalHoldActive && _remoteHoldAnchorObj != null && _remoteHoldAnchorObj.activeSelf;
     }
 
     /// <summary>
-    /// Safely transfers a remote hold state to a local one when the object completes its transition.
-    /// Typically called when an object held through a portal finally emerges on the player's side.
+    /// Chiamato quando un oggetto tenuto attraverso il portale (remote hold) completa
+    /// l'attraversamento del portale e arriva dalla nostra parte.
+    /// Questo trasferisce la presa al nuovo oggetto e disattiva il remote hold.
     /// </summary>
-    /// <param name="newObj">The local instance of the object to hold.</param>
     public void TransferRemoteHoldToLocal(GameObject newObj)
     {
         if (!_portalHoldActive) return;
 
+        // L'oggetto precedente viene distrutto dalla PropTeleportStrategy
+        // Prendi il nuovo oggetto normalmente
         heldObj = newObj;
         heldObjRb = newObj.GetComponent<Rigidbody>();
 
@@ -982,6 +988,7 @@ public class FPSInput : MonoBehaviour
             heldObjRb.constraints = RigidbodyConstraints.FreezeRotation;
         }
 
+        // Ignora collisioni
         Collider objCol = newObj.GetComponent<Collider>();
         if (_playerCollider != null && objCol != null)
         {
@@ -994,27 +1001,30 @@ public class FPSInput : MonoBehaviour
             teleportable.isHeld = true;
         }
 
+        // Ora l'oggetto è dalla nostra parte, torna alla holdArea normale
         _activeHoldArea = holdArea;
         _activeRotationSource = transform;
         _portalHoldActive = false;
         
+        // Reset Remote Anchor
         _remoteHoldAnchorObj.SetActive(false);
         _currentSourcePortal = null;
         _currentDestPortal = null;
         
+        // Reset Valve-style state
         _heldObjectOnOppositeSide = false;
         _heldObjectPortal = null;
     }
 
     // ===================== VALVE-STYLE PORTAL HOLD API =====================
-    // These functions implement Valve's Portal system for tracking objects
-    // that cross portals while being held.
+    // Queste funzioni implementano il sistema di Portal di Valve per il tracking
+    // degli oggetti che attraversano i portali mentre sono tenuti in mano.
 
     /// <summary>
-    /// Toggles the 'opposite side' state when a held object crosses a portal.
-    /// This follows Valve's Portal logic for tracking objects held through apertures.
+    /// Chiamato quando un oggetto tenuto in mano attraversa un portale.
+    /// Toggle lo stato "opposite side" come fa Portal di Valve.
     /// </summary>
-    /// <param name="portal">The portal being crossed.</param>
+    /// <param name="portal">Il portale attraversato (entrata se oggetto va via, uscita se torna)</param>
     public void ToggleHeldObjectOnOppositeSide(GameObject portal)
     {
         _heldObjectOnOppositeSide = !_heldObjectOnOppositeSide;
@@ -1032,9 +1042,9 @@ public class FPSInput : MonoBehaviour
     }
 
     /// <summary>
-    /// Updates the hold state when the player themselves crosses a portal while carrying an object.
+    /// Chiamato quando il PLAYER attraversa un portale mentre tiene un oggetto.
     /// </summary>
-    /// <param name="exitPortal">The portal the player just emerged from.</param>
+    /// <param name="exitPortal">Il portale di USCITA del player</param>
     public void OnPlayerTeleportedWithHeldObject(GameObject exitPortal)
     {
         if (heldObj == null) return;
@@ -1043,20 +1053,24 @@ public class FPSInput : MonoBehaviour
 
         if (_heldObjectOnOppositeSide)
         {
+            // Il player ha attraversato, ma l'oggetto è rimasto indietro
+            // Il portale di riferimento è quello di USCITA (il linked portal)
             _heldObjectPortal = exitPortal;
             Debug.Log($"[FPSInput] Player teleported. Held object stayed behind. Portal: {exitPortal?.name}");
         }
         else
         {
+            // Player e oggetto sono di nuovo dalla stessa parte
             _heldObjectPortal = null;
             Debug.Log("[FPSInput] Player teleported. Held object back on same side.");
             
+            // Aggiorna la posizione dell'oggetto per evitare compenetrazioni
             SnapHeldObjectToHoldArea();
         }
     }
 
     /// <summary>
-    /// Returns true if the held object is currently on the opposite side of a portal.
+    /// Restituisce true se l'oggetto tenuto è dall'altra parte di un portale rispetto al player.
     /// </summary>
     public bool IsHeldObjectOnOppositeSide()
     {
@@ -1064,7 +1078,7 @@ public class FPSInput : MonoBehaviour
     }
 
     /// <summary>
-    /// Returns the portal that is currently 'connecting' the player to their held object.
+    /// Restituisce il portale che "connette" player e oggetto quando sono su lati opposti.
     /// </summary>
     public GameObject GetHeldObjectPortal()
     {
@@ -1072,7 +1086,7 @@ public class FPSInput : MonoBehaviour
     }
 
     /// <summary>
-    /// Instantly snaps the held object to the local hold area's position and rotation.
+    /// Forza l'oggetto tenuto alla posizione del holdArea, usato dopo teleport.
     /// </summary>
     private void SnapHeldObjectToHoldArea()
     {
@@ -1083,14 +1097,15 @@ public class FPSInput : MonoBehaviour
     }
 
     /// <summary>
-    /// Transfers the player's grasp to a new GameObject instance.
-    /// Used when objects are cloned during portal transitions.
+    /// Trasferisce la presa a un nuovo oggetto senza perdere lo stato di hold.
+    /// Usato quando l'oggetto viene "clonato" attraverso il portale.
+    /// NON distrugge l'oggetto precedente - questo deve essere fatto dal chiamante.
     /// </summary>
-    /// <param name="newObj">The new object to hold.</param>
     public void TransferHoldToNewObject(GameObject newObj)
     {
         if (newObj == null) return;
 
+        // Rimuovi collisioni ignorate dal vecchio oggetto
         if (heldObj != null)
         {
             Collider oldCol = heldObj.GetComponent<Collider>();
@@ -1100,6 +1115,7 @@ public class FPSInput : MonoBehaviour
             }
         }
 
+        // Aggiorna riferimenti
         heldObj = newObj;
         heldObjRb = newObj.GetComponent<Rigidbody>();
 
@@ -1110,6 +1126,7 @@ public class FPSInput : MonoBehaviour
             heldObjRb.constraints = RigidbodyConstraints.FreezeRotation;
         }
 
+        // Ignora collisioni con il nuovo oggetto
         Collider objCol = newObj.GetComponent<Collider>();
         if (_playerCollider != null && objCol != null)
         {
@@ -1126,7 +1143,7 @@ public class FPSInput : MonoBehaviour
     }
 
     /// <summary>
-    /// Fully resets all portal-related hold state variables.
+    /// Reset completo dello stato di portal hold. Usato per cleanup.
     /// </summary>
     public void ResetPortalHoldState()
     {
@@ -1146,18 +1163,15 @@ public class FPSInput : MonoBehaviour
 
     // ===================== DEAD/RESUME =====================
 
-    /// <summary>
-    /// Disables player input and lowers the camera. Typically called on death.
-    /// </summary>
     public void Stop()
     {
-        Debug.LogError($"[FPS_INPUT_STOP] Player Stop() called! This disables player input.");
+        Debug.LogError($"[FPS_INPUT_STOP] Player Stop() called! This disables player input. Stack trace: {System.Environment.StackTrace}");
         DropObject();
         _dead = true;
 
         Vector3 newLocalCamPos = new Vector3(
             playerCamera.transform.localPosition.x,
-            -0.6f,
+            CAMERA_DEAD_Y,
             playerCamera.transform.localPosition.z
         );
 
@@ -1167,14 +1181,11 @@ public class FPSInput : MonoBehaviour
         foreach (MouseLook comp in mls) comp.Stop();
     }
 
-    /// <summary>
-    /// Re-enables player input and resets camera height.
-    /// </summary>
     void Resume()
     {
         Vector3 newLocalCamPos = new Vector3(
             playerCamera.transform.localPosition.x,
-            0.6f,
+            CAMERA_ALIVE_Y,
             playerCamera.transform.localPosition.z
         );
 
@@ -1191,24 +1202,24 @@ public class FPSInput : MonoBehaviour
 
     // ===================== FAITHPLATE LAUNCH CONTROL =====================
     /// <summary>
-    /// Locks or unlocks WASD input. Used by FaithPlates to preserve launch trajectories.
+    /// Chiamato dalla FaithPlate per bloccare l'input WASD durante il volo.
+    /// L'input viene sbloccato automaticamente quando il player atterra o tocca un muro.
     /// </summary>
-    /// <param name="launched">True to block input.</param>
     public void SetLaunchedByFaithPlate(bool launched)
     {
         _launchedByFaithPlate = launched;
     }
 
-    /// <summary>
-    /// Unlocks input if the player hits a wall after a FaithPlate launch.
-    /// </summary>
     void OnCollisionEnter(Collision collision)
     {
+        // Se lanciato dalla FaithPlate e tocchiamo qualcosa (muro), sblocca l'input
         if (_launchedByFaithPlate)
         {
+            // Controlla se la collisione è prevalentemente orizzontale (muro)
             foreach (ContactPoint contact in collision.contacts)
             {
-                if (Mathf.Abs(contact.normal.y) < 0.5f)
+                // Se la normale è quasi orizzontale, è un muro
+                if (Mathf.Abs(contact.normal.y) < WALL_NORMAL_THRESHOLD)
                 {
                     _launchedByFaithPlate = false;
                     return;
@@ -1217,16 +1228,16 @@ public class FPSInput : MonoBehaviour
         }
     }
 
-    /// <summary>
-    /// Handles wall-touch unlocking for FaithPlate launches and physical pushing of draggable objects.
-    /// </summary>
     void OnCollisionStay(Collision collision)
     {
+        // Se lanciato dalla FaithPlate e stiamo toccando qualcosa (muro), sblocca l'input
         if (_launchedByFaithPlate)
         {
+            // Controlla se la collisione è prevalentemente orizzontale (muro)
             foreach (ContactPoint contact in collision.contacts)
             {
-                if (Mathf.Abs(contact.normal.y) < 0.5f)
+                // Se la normale è quasi orizzontale, è un muro
+                if (Mathf.Abs(contact.normal.y) < WALL_NORMAL_THRESHOLD)
                 {
                     _launchedByFaithPlate = false;
                     break;
@@ -1234,6 +1245,7 @@ public class FPSInput : MonoBehaviour
             }
         }
 
+        // === Spinta oggetti draggable quando NON li stiamo tenendo in mano ===
         if (heldObj == null && (_inputX != 0 || _inputZ != 0))
         {
             GameObject otherObj = collision.gameObject;
@@ -1242,22 +1254,20 @@ public class FPSInput : MonoBehaviour
                 Rigidbody objRb = otherObj.GetComponent<Rigidbody>();
                 if (objRb != null && !objRb.isKinematic)
                 {
+                    // Calcola direzione di spinta basata sul movimento del player
                     Vector3 pushDir = new Vector3(_inputX, 0f, _inputZ);
                     pushDir = transform.TransformDirection(pushDir);
                     pushDir.y = 0;
                     pushDir.Normalize();
 
-                    float pushForce = speed * 3f;
+                    // Applica forza all'oggetto proporzionale alla velocità del player
+                    float pushForce = speed * PUSH_FORCE_MULTIPLIER;
                     objRb.AddForce(pushDir * pushForce, ForceMode.Force);
                 }
             }
         }
     }
 
-    /// <summary>
-    /// Checks if the player is currently inside an Emancipation Grill surface.
-    /// </summary>
-    /// <returns>True if overlapping a grill.</returns>
     public bool IsOnEmancipationGrill()
     {
         CapsuleCollider cc = (CapsuleCollider)_playerCollider;
@@ -1266,9 +1276,6 @@ public class FPSInput : MonoBehaviour
         return Physics.CheckCapsule(point1, point2, cc.radius, LayerMask.GetMask("EmancipationGrill"), QueryTriggerInteraction.Collide);
     }
 
-    /// <summary>
-    /// Calculates the two sphere centers of a capsule collider for use in capsule overlap checks.
-    /// </summary>
     void GetCapsulePoints(CapsuleCollider cc, out Vector3 p1, out Vector3 p2)
     {
         float halfHeight = (cc.height /2f) - cc.radius;
