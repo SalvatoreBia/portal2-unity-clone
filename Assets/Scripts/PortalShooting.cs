@@ -1,3 +1,8 @@
+using UnityEngine;
+using System;
+using System.Collections;
+using System.Collections.Generic;
+
 /// <summary>
 /// Handles the shooting and placement logic for portals, including surface validation,
 /// snapping, and overlap resolution.

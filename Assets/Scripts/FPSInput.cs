@@ -424,13 +424,13 @@ public class FPSInput : MonoBehaviour
             PortalLogic portalLogic = hit.collider.GetComponentInParent<PortalLogic>();
             if (portalLogic == null) portalLogic = hit.collider.GetComponentInChildren<PortalLogic>();
 
-            if (portalLogic != null && portalLogic.IsActive())
+            if (portalLogic != null && portalLogic.IsPortalActive())
             {
                 GameObject otherPortalObj = portalLogic.GetOtherPortal();
                 if (otherPortalObj != null)
                 {
                     PortalLogic otherLogic = otherPortalObj.GetComponent<PortalLogic>();
-                    if (otherLogic != null && otherLogic.IsActive())
+                    if (otherLogic != null && otherLogic.IsPortalActive())
                     {
                         Transform entryT = portalLogic.transform;
                         Transform exitT = otherPortalObj.transform;
@@ -838,7 +838,7 @@ public class FPSInput : MonoBehaviour
         if (_heldObjectOnOppositeSide && _heldObjectPortal != null)
         {
             PortalLogic portalLogic = _heldObjectPortal.GetComponent<PortalLogic>();
-            if (portalLogic != null && portalLogic.Active)
+            if (portalLogic != null && portalLogic.IsPortalActive())
             {
                 GameObject otherPortal = portalLogic.GetOtherPortal();
                 if (otherPortal != null)
