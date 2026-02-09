@@ -16,7 +16,7 @@ GameObject:
   - component: {fileID: 7047965945289367525}
   - component: {fileID: 7630352233947559160}
   m_Layer: 0
-  m_Name: Lava
+  m_Name: Goo
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0

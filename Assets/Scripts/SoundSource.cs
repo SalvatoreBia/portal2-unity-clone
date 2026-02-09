@@ -133,6 +133,28 @@ public class SoundSource : MonoBehaviour {
     }
 
     /// <summary>
+    /// Plays the currently assigned clip as a one-shot effect with a specific volume scale.
+    /// The final volume is `(SoundSource.volume * volumeScale)`.
+    /// </summary>
+    /// <param name="volumeScale">The scale of the volume (0-1).</param>
+    public void PlayOneShot(float volumeScale) {
+        if (_isActive && _audioSource != null && _audioSource.clip != null) {
+            _audioSource.PlayOneShot(_audioSource.clip, volumeScale);
+        }
+    }
+
+    /// <summary>
+    /// Plays the specified clip as a one-shot effect with a specific volume scale.
+    /// </summary>
+    /// <param name="clip">The clip to play.</param>
+    /// <param name="volumeScale">The scale of the volume (0-1).</param>
+    public void PlayOneShot(AudioClip clip, float volumeScale) {
+        if (_isActive && _audioSource != null) {
+            _audioSource.PlayOneShot(clip, volumeScale);
+        }
+    }
+
+    /// <summary>
     /// Stops any sound currently playing from the AudioSource.
     /// </summary>
     public void Stop() {

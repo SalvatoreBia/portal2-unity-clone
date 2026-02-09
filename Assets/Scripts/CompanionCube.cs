@@ -17,6 +17,30 @@ public class CompanionCube : MonoBehaviour
         Debug.Log("WeightedCube destroyed");
     }
 
+    [Header("Audio")]
+    [Tooltip("The audio source to play when colliding")]
+    [SerializeField] private SoundSource _collisionSound;
+    
+    [Tooltip("Minimum relative velocity to trigger collision sound")]
+    [SerializeField] private float _minCollisionVelocity = 2.0f;
+
+    [Tooltip("Velocity at which the collision sound plays at max volume")]
+    [SerializeField] private float _maxCollisionVelocity = 10.0f;
+
+    /// <summary>
+    /// Plays a sound when colliding with something hard enough.
+    /// </summary>
+    /// <param name="collision">Collision data.</param>
+    private void OnCollisionEnter(Collision collision)
+    {
+        float magnitude = collision.relativeVelocity.magnitude;
+        if (_collisionSound != null && magnitude >= _minCollisionVelocity)
+        {
+            float volume = Mathf.Clamp01((magnitude - _minCollisionVelocity) / (_maxCollisionVelocity - _minCollisionVelocity));
+            _collisionSound.PlayOneShot(volume);
+        }
+    }
+
     /// <summary> Whether the player can currently pick up this cube. </summary>
     public bool CanPickup = true;
 
