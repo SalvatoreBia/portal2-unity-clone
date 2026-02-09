@@ -45,6 +45,15 @@ public class SoundSource : MonoBehaviour {
     }
 
     /// <summary>
+    /// Gets or sets the pitch of the audio source.
+    /// </summary>
+    public float Pitch {
+        get { return _audioSource != null ? _audioSource.pitch : 1f; }
+        set { if (_audioSource != null) _audioSource.pitch = value; }
+    }
+
+
+    /// <summary>
     /// Ensures the AudioSource reference is assigned.
     /// </summary>
     void Awake() {
@@ -91,7 +100,7 @@ public class SoundSource : MonoBehaviour {
     }
 
     /// <summary>
-    /// Configures the clip and looping state of the AudioSource.
+    /// Configuration the clip and looping state of the AudioSource.
     /// </summary>
     /// <param name="clip">The AudioClip to assign.</param>
     /// <param name="loop">True to enable looping.</param>
@@ -102,6 +111,13 @@ public class SoundSource : MonoBehaviour {
             _audioSource.clip = clip;
             _audioSource.loop = loop;
         }
+    }
+
+    /// <summary>
+    /// Returns true if the AudioSource is currently playing.
+    /// </summary>
+    public bool IsPlaying {
+        get { return _audioSource != null && _audioSource.isPlaying; }
     }
 
     /// <summary>

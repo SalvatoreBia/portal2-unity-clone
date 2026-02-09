@@ -214,6 +214,14 @@ public class FPSInput : MonoBehaviour
 
         if (_isGrounded) HandleStepClimb();
 
+        // Walk Sound Logic
+        float hSpeed = new Vector3(_rb.linearVelocity.x, 0, _rb.linearVelocity.z).magnitude;
+        
+        bool isWalking = _isGrounded && hSpeed > 0.5f;
+        // Logic changed: pass absolute speed. 
+        // 5.0f is normal speed, 10.0f is sprint.
+        Managers.Player.SoundCommunicator?.UpdateWalkSound(isWalking, hSpeed);
+
         if (heldObj != null) MoveDraggedObject();
         _jumpPressed = false;
     }
@@ -488,6 +496,15 @@ public class FPSInput : MonoBehaviour
             }
 
             // A valid ground was found
+            if (!_isGrounded)
+            {
+                // Only play land sound if falling fast enough (prevents micro-lands when walking down slopes)
+                // And ensure we are actually moving down
+                if (_rb.linearVelocity.y < -2.0f)
+                {
+                    Managers.Player.SoundCommunicator?.PlayLandSound();
+                }
+            }
             _isGrounded = true;
             _hasJumped = false;
             _lastGroundedMoment = Time.time;
@@ -621,6 +638,7 @@ public class FPSInput : MonoBehaviour
             // Resetta velocità verticale per salto consistente
             _rb.linearVelocity = new Vector3(_rb.linearVelocity.x, 0f, _rb.linearVelocity.z);
             _rb.AddForce(Vector3.up * jumpForce, ForceMode.Impulse);
+            Managers.Player.SoundCommunicator?.PlayJumpSound();
             
             _hasJumped = true;
             _lastJumpPressTime = -10f; // Invalida il buffer dopo aver usato il salto

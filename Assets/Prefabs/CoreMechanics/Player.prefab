@@ -1284,6 +1284,7 @@ GameObject:
   - component: {fileID: 6276271996602860309}
   - component: {fileID: 4438516131594577803}
   - component: {fileID: 1371824805048313057}
+  - component: {fileID: 9182413825763883346}
   m_Layer: 6
   m_Name: Player
   m_TagString: Player
@@ -1510,6 +1511,13 @@ MonoBehaviour:
   _portalShootClip: {fileID: 8300000, guid: 8d1860ded3430064f9e37a3b02dfd817, type: 3}
   _warpClip: {fileID: 8300000, guid: 574d024e986273049ae5ea5793e19c06, type: 3}
   _holdClip: {fileID: 8300000, guid: 31e2c7978b6fe2242972ea6d67075101, type: 3}
+  _movementSource: {fileID: 9182413825763883346}
+  _walkVolume: 0.5
+  _jumpClip: {fileID: 8300000, guid: 8506254f5fbca6f4bba3b8eb22d7105b, type: 3}
+  _jumpVolume: 0.6
+  _landClip: {fileID: 8300000, guid: de08c33d3c56cc346af1b08560ca8d2e, type: 3}
+  _landVolume: 0.6
+  _walkClip: {fileID: 8300000, guid: 6d1405cfbae41194ab50c7846a68494b, type: 3}
 --- !u!114 &6438720627100588020
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1538,7 +1546,7 @@ AudioSource:
   OutputAudioMixerGroup: {fileID: 0}
   m_audioClip: {fileID: 0}
   m_Resource: {fileID: 0}
-  m_PlayOnAwake: 1
+  m_PlayOnAwake: 0
   m_Volume: 1
   m_Pitch: 1
   Loop: 0
@@ -1651,7 +1659,7 @@ AudioSource:
   OutputAudioMixerGroup: {fileID: 0}
   m_audioClip: {fileID: 0}
   m_Resource: {fileID: 0}
-  m_PlayOnAwake: 1
+  m_PlayOnAwake: 0
   m_Volume: 1
   m_Pitch: 1
   Loop: 0
@@ -1736,6 +1744,22 @@ AudioSource:
     m_PreInfinity: 2
     m_PostInfinity: 2
     m_RotationOrder: 4
+--- !u!114 &9182413825763883346
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1631342355065331916}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e3317d2f428e1254c98a73fe3454eadb, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::SoundSource
+  _type: 1
+  _maxVolume: 1
+  _isActive: 1
+  _audioSource: {fileID: 1371824805048313057}
 --- !u!1 &1756833697007031376
 GameObject:
   m_ObjectHideFlags: 0
