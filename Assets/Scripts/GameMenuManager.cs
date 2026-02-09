@@ -102,21 +102,25 @@ public class GameMenuManager : MonoBehaviour, IGameManager
         if (levelConfig != null)
         {
             nextLevel = levelConfig.GetNextLevel(currentScene);
+            
             if (!string.IsNullOrEmpty(nextLevel))
             {
+                // Next level exists: Unlock it and show completion panel
                 PlayerPrefs.SetInt(nextLevel, 1);
                 PlayerPrefs.Save();
+                
+                controller?.ShowCompletePanel(nextLevel);
             }
             else
             {
-                Debug.Log("Last level reached or level not found in configuration.");
+                // No next level: This was the last one. Go directly to End scene.
+                SceneManager.LoadScene("End");
             }
         }
         else
         {
             Debug.LogWarning("LevelConfiguration not assigned in GameMenuManager!");
+            controller?.ShowCompletePanel(null);
         }
-
-        controller?.ShowCompletePanel(nextLevel);
     }
 }
