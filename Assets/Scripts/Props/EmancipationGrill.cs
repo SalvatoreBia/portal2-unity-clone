@@ -41,9 +41,12 @@ public class EmancipationGrill : MonoBehaviour
     {
         Vector3 contactPoint = other.ClosestPoint(transform.position);
 
+        // Check if this is the player by looking at the object itself and its hierarchy
         bool isPlayer = other.CompareTag("Player") 
                         || other.GetComponentInChildren<PortalShooting>() != null
-                        || other.GetComponent<CharacterController>() != null;
+                        || other.GetComponentInParent<PortalShooting>() != null
+                        || other.GetComponent<CharacterController>() != null
+                        || other.GetComponentInParent<CharacterController>() != null;
 
         if (isPlayer)
         {
@@ -52,7 +55,12 @@ public class EmancipationGrill : MonoBehaviour
                 PlaySoundAtPoint(playerPassSound, contactPoint);
             }
 
+            // Find PortalShooting component in the hierarchy to destroy portals
             PortalShooting ps = other.GetComponentInChildren<PortalShooting>();
+            if (ps == null)
+            {
+                ps = other.GetComponentInParent<PortalShooting>();
+            }
             
             if (ps != null)
             {
