@@ -125,9 +125,11 @@ public class PlayerTeleportStrategy : ITeleportStrategy
         _teleportGraceDistance = graceDistance;
     }
 
+    /// <summary>
+    /// Updates physics state. Player physics is handled by CharacterController, so no direct synchronization is needed here.
+    /// </summary>
     public void FixedUpdate()
     {
-        // Player physics is handled by CharacterController, no sync needed
     }
 
     /// <summary>
@@ -212,6 +214,9 @@ public class PlayerTeleportStrategy : ITeleportStrategy
         }
     }
 
+    /// <summary>
+    /// Handles cleanup when the player leaves a portal's trigger volume.
+    /// </summary>
     public void OnPortalExit()
     {
         Debug.Log($"[PLAYER_TELEPORT] OnPortalExit called. Current phantom: {_phantom?.name ?? "NULL"}");
@@ -491,13 +496,12 @@ public class PlayerTeleportStrategy : ITeleportStrategy
         targetPosition = PortalLogic.TransformPointStabilized(dstLogic, targetPosition);
         _context.transform.position = targetPosition;
 
-        PortalLogic sourcePortalLogic = srcLogic;
-        if (sourcePortalLogic != null)
+        if (srcLogic != null)
         {
             Collider playerCollider = _context.GetComponent<Collider>();
             if (playerCollider != null)
             {
-                sourcePortalLogic.RestoreCollisionForObject(playerCollider);
+                srcLogic.RestoreCollisionForObject(playerCollider);
             }
         }
 
@@ -533,13 +537,9 @@ public class PlayerTeleportStrategy : ITeleportStrategy
             _context.transform.rotation = bodyRot;
             Physics.SyncTransforms();
 
-            // 4) Calcola pitch camera direttamente dal vettore forward desiderato
-            //    Robusto: funziona correttamente anche con camera "sottosopra"
-            //    perché il pitch FPS dipende solo dalla direzione di sguardo, non dal roll.
             float pitch = Mathf.Asin(Mathf.Clamp(-desiredForward.y, -1f, 1f)) * Mathf.Rad2Deg;
             pitch = Mathf.Clamp(pitch, -90f, 90f);
 
-            // 5) Controlla se la camera finirebbe "sottosopra" (up della camera punta verso il basso)
             Vector3 desiredUp = desiredCameraWorldRot * Vector3.up;
             bool isUpsideDown = Vector3.Dot(desiredUp, Vector3.up) < 0f;
 
@@ -547,13 +547,8 @@ public class PlayerTeleportStrategy : ITeleportStrategy
 
             if (isUpsideDown && !isInfiniteFall)
             {
-                // Camera sottosopra (es. muro->soffitto, pavimento->pavimento):
-                // 1) Applica il pitch RAW immediatamente → il player vede la direzione di uscita corretta
                 ApplyCameraPitch(cameraTransform, cameraMouseLook, pitch);
 
-                // 2) Lerp di "raddrizzamento": da pitch a -pitch
-                //    Questo simula la rotazione visiva da -Up a Up
-                //    (la camera passa da guardare in basso a guardare in alto, o viceversa)
                 float correctedPitch = Mathf.Clamp(-pitch, -90f, 90f);
                 Debug.Log($"[TELEPORT_ROT] Upside-down lerp: rawPitch={pitch:F1} → correctedPitch={correctedPitch:F1}");
                 StartCameraPitchLerp(cameraTransform, cameraMouseLook, correctedPitch, FLOOR_CAMERA_LERP_TIME);
@@ -821,12 +816,23 @@ public class PlayerTeleportStrategy : ITeleportStrategy
         return upDot < -FLOOR_PORTAL_DOT_THRESHOLD;
     }
 
+    /// <summary>
+    /// Checks if the given portal transform is oriented as a wall portal.
+    /// </summary>
+    /// <param name="portalTransform">The transform of the portal.</param>
+    /// <returns>True if the portal is facing horizontally.</returns>
     private static bool IsWallPortal(Transform portalTransform)
     {
         float upDot = Mathf.Abs(Vector3.Dot(portalTransform.forward, Vector3.up));
         return upDot <= FLOOR_PORTAL_DOT_THRESHOLD;
     }
 
+    /// <summary>
+    /// Determines whether the camera should lerp to a flat pitch based on the destination portal.
+    /// </summary>
+    /// <param name="srcPortal">The source portal transform.</param>
+    /// <param name="destPortal">The destination portal transform.</param>
+    /// <returns>True if the destination is a floor portal.</returns>
     private bool ShouldLerpToFloor(Transform srcPortal, Transform destPortal)
     {
         float dot = Vector3.Dot(destPortal.forward, Vector3.up);
@@ -834,6 +840,13 @@ public class PlayerTeleportStrategy : ITeleportStrategy
         return result;
     }
 
+    /// <summary>
+    /// Starts a coroutine to smoothly interpolate the camera's pitch.
+    /// </summary>
+    /// <param name="cameraTransform">The camera transform.</param>
+    /// <param name="cameraMouseLook">The MouseLook controller.</param>
+    /// <param name="targetPitch">The target pitch angle.</param>
+    /// <param name="duration">The time duration of the lerp.</param>
     private void StartCameraPitchLerp(Transform cameraTransform, MouseLook cameraMouseLook, float targetPitch, float duration)
     {
         if (_cameraLerpRoutine != null)
@@ -848,6 +861,11 @@ public class PlayerTeleportStrategy : ITeleportStrategy
     /// <summary>
     /// Coroutine that interpolates the camera pitch over time.
     /// </summary>
+    /// <param name="cameraTransform">The camera transform to rotate.</param>
+    /// <param name="cameraMouseLook">The MouseLook controller to update.</param>
+    /// <param name="targetPitch">The target pitch to reach.</param>
+    /// <param name="duration">How long the interpolation should take.</param>
+    /// <returns>An IEnumerator for the coroutine.</returns>
     private IEnumerator LerpCameraPitch(Transform cameraTransform, MouseLook cameraMouseLook, float targetPitch, float duration)
     {
         float startPitch = NormalizeAngle(cameraTransform.localEulerAngles.x);
@@ -869,6 +887,9 @@ public class PlayerTeleportStrategy : ITeleportStrategy
     /// <summary>
     /// Applies the specified pitch to the camera and its controller.
     /// </summary>
+    /// <param name="cameraTransform">The camera transform.</param>
+    /// <param name="cameraMouseLook">The MouseLook component.</param>
+    /// <param name="pitch">The pitch angle to apply.</param>
     private void ApplyCameraPitch(Transform cameraTransform, MouseLook cameraMouseLook, float pitch)
     {
         if (cameraMouseLook != null)
@@ -887,6 +908,8 @@ public class PlayerTeleportStrategy : ITeleportStrategy
     /// <summary>
     /// Normalizes an angle to the [-180, 180] range.
     /// </summary>
+    /// <param name="angle">The raw angle in degrees.</param>
+    /// <returns>The normalized angle in degrees.</returns>
     private static float NormalizeAngle(float angle)
     {
         return Mathf.DeltaAngle(0f, angle);
@@ -895,6 +918,8 @@ public class PlayerTeleportStrategy : ITeleportStrategy
     /// <summary>
     /// Sets the layer of a GameObject and all its children.
     /// </summary>
+    /// <param name="obj">The root GameObject.</param>
+    /// <param name="newLayer">The layer index to set.</param>
     private void SetLayerRecursively(GameObject obj, int newLayer)
     {
         obj.layer = newLayer;
