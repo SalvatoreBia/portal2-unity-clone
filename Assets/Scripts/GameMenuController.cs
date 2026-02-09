@@ -71,14 +71,28 @@ public class GameMenuController : MonoBehaviour
     [Header("Panels")]
     [Tooltip("Panel displayed during loading sequences.")]
     [SerializeField] private GameObject loadingPanel;
-    [Tooltip("Panel displayed when the game is paused.")]
-    [SerializeField] private GameObject pausePanel;
+    [Tooltip("Main Container for the Pause Menu (includes Principal and Settings).")]
+    [SerializeField] private GameObject pauseMenuContainer;
+    [Tooltip("The main buttons panel within the Pause Menu.")]
+    [SerializeField] private GameObject principalPausePanel;
     [Tooltip("Heads-Up Display panel containing crosshairs and other gameplay info.")]
     [SerializeField] private GameObject hudPanel;
     [Tooltip("Panel displayed upon player death.")]
     [SerializeField] private GameObject deathPanel;
     [Tooltip("Panel displayed upon level completion.")]
     [SerializeField] private GameObject completePanel;
+    [Tooltip("Panel displayed for in-game settings.")]
+    [SerializeField] private GameObject settingsPanel;
+
+    [Header("Settings UI")]
+    [Tooltip("Slider for adjusting mouse sensitivity in-game.")]
+    [SerializeField] private Slider sensitivitySlider;
+    [Tooltip("Slider for adjusting music volume.")]
+    [SerializeField] private Slider musicSlider;
+    [Tooltip("Slider for adjusting sound effects volume.")]
+    [SerializeField] private Slider effectsSlider;
+    [Tooltip("Toggle for enabling/disabling weapon effects.")]
+    [SerializeField] private Toggle weaponEffectsToggle;
 
     [Header("Audio")]
     [Tooltip("Music played upon level completion.")]
@@ -115,7 +129,7 @@ public class GameMenuController : MonoBehaviour
     /// </summary>
     /// <param name="duration">Duration of the loading screen.</param>
     /// <param name="title">Title to display (optional).</param>
-    public void StartLoading(float duration, string title)
+    private void StartLoading(float duration, string title)
     {
         SetLoadingPanel(true);
         SetPausePanel(false);
@@ -146,7 +160,7 @@ public class GameMenuController : MonoBehaviour
     /// <summary>
     /// Activates or deactivates the loading panel.
     /// </summary>
-    public void SetLoadingPanel(bool active)
+    private void SetLoadingPanel(bool active)
     {
         if (loadingPanel != null) loadingPanel.SetActive(active);
     }
@@ -154,25 +168,25 @@ public class GameMenuController : MonoBehaviour
     /// <summary>
     /// Checks if the loading panel is currently active.
     /// </summary>
-    public bool IsLoading => loadingPanel != null && loadingPanel.activeSelf;
+    private bool IsLoading => loadingPanel != null && loadingPanel.activeSelf;
 
     /// <summary>
     /// Checks if the death panel is currently active.
     /// </summary>
-    public bool IsDeathPanelActive => deathPanel != null && deathPanel.activeSelf;
+    private bool IsDeathPanelActive => deathPanel != null && deathPanel.activeSelf;
 
     /// <summary>
     /// Activates or deactivates the pause panel.
     /// </summary>
-    public void SetPausePanel(bool active)
+    private void SetPausePanel(bool active)
     {
-        if (pausePanel != null) pausePanel.SetActive(active);
+        if (pauseMenuContainer != null) pauseMenuContainer.SetActive(active);
     }
 
     /// <summary>
     /// Activates or deactivates the HUD panel.
     /// </summary>
-    public void SetHUDPanel(bool active)
+    private void SetHUDPanel(bool active)
     {
         if (hudPanel != null) hudPanel.SetActive(active);
     }
@@ -180,7 +194,7 @@ public class GameMenuController : MonoBehaviour
     /// <summary>
     /// Activates or deactivates the death panel.
     /// </summary>
-    public void SetDeathPanel(bool active)
+    private void SetDeathPanel(bool active)
     {
         if (deathPanel != null) deathPanel.SetActive(active);
     }
@@ -188,7 +202,7 @@ public class GameMenuController : MonoBehaviour
     /// <summary>
     /// Activates or deactivates the complete panel.
     /// </summary>
-    public void SetCompletePanel(bool active)
+    private void SetCompletePanel(bool active)
     {
         if (completePanel != null) completePanel.SetActive(active);
     }
@@ -196,7 +210,7 @@ public class GameMenuController : MonoBehaviour
     /// <summary>
     /// Checks if the complete panel is currently active.
     /// </summary>
-    public bool IsCompletePanelActive => completePanel != null && completePanel.activeSelf;
+    private bool IsCompletePanelActive => completePanel != null && completePanel.activeSelf;
 
     [Header("Game State")]
     /// <summary> Default duration for loading screens. </summary>
@@ -216,12 +230,22 @@ public class GameMenuController : MonoBehaviour
         if (Input.GetKeyDown(KeyCode.Escape))
         {
             if (IsLoading || IsDeathPanelActive) return ;
-            if (isPaused) Unpause();
-            else Pause();
+            
+            // If paused (Container is active), ESC resumes game regardless of sub-panel
+            if (isPaused) 
+            {
+                Unpause();
+            }
+            else 
+            {
+                Pause();
+            }
         }
 
         if (isPaused || IsDeathPanelActive)
         {
+            if (IsSettingsPanelActive) return;
+
             if (Input.GetKeyDown(KeyCode.R))
             {
                 RestartLevel();
@@ -250,6 +274,142 @@ public class GameMenuController : MonoBehaviour
                 QuitGame();
             }
         }
+    }
+
+    /// <summary>
+    /// Checks if the settings panel is currently active.
+    /// </summary>
+    private bool IsSettingsPanelActive => settingsPanel != null && settingsPanel.activeSelf;
+
+    /// <summary>
+    /// Toggles the settings panel visibility and updates slider values.
+    /// </summary>
+    private void ShowSettings(bool show)
+    {
+        if (settingsPanel == null) return;
+
+        settingsPanel.SetActive(show);
+        if (principalPausePanel != null) principalPausePanel.SetActive(!show);
+
+        if (show)
+        {
+            InitializeSettings();
+        }
+    }
+
+    /// <summary>
+    /// Opens the settings panel from the pause menu.
+    /// Suggested for use by UI buttons.
+    /// </summary>
+    public void OpenSettings()
+    {
+        ShowSettings(true);
+    }
+
+    /// <summary>
+    /// Closes the settings panel and returns to the pause menu.
+    /// Suggested for use by UI buttons.
+    /// </summary>
+    public void CloseSettings()
+    {
+        ShowSettings(false);
+    }
+
+    /// <summary>
+    /// Initializes the settings UI components with saved values and adds listeners.
+    /// </summary>
+    private void InitializeSettings()
+    {
+        // Sensitivity
+        if (sensitivitySlider != null)
+        {
+            sensitivitySlider.minValue = 0.1f;
+            sensitivitySlider.maxValue = 5.0f;
+
+            float savedSensitivity = PlayerPrefs.GetFloat("MouseSensitivity", 9.0f);
+            sensitivitySlider.value = savedSensitivity;
+
+            sensitivitySlider.onValueChanged.RemoveAllListeners();
+            sensitivitySlider.onValueChanged.AddListener(UpdateSensitivity);
+        }
+
+        // Music Volume
+        if (musicSlider != null)
+        {
+            float savedMusic = PlayerPrefs.GetFloat("MusicVolume", 1.0f);
+            musicSlider.value = savedMusic;
+
+            musicSlider.onValueChanged.RemoveAllListeners();
+            musicSlider.onValueChanged.AddListener(UpdateMusicVolume);
+        }
+
+        // Effects Volume
+        if (effectsSlider != null)
+        {
+            float savedEffects = PlayerPrefs.GetFloat("EffectsVolume", 1.0f);
+            effectsSlider.value = savedEffects;
+
+            effectsSlider.onValueChanged.RemoveAllListeners();
+            effectsSlider.onValueChanged.AddListener(UpdateEffectsVolume);
+        }
+
+        // Weapon Effects Toggle
+        if (weaponEffectsToggle != null)
+        {
+            int savedWeaponEffects = PlayerPrefs.GetInt("WeaponEffects", 1);
+            weaponEffectsToggle.isOn = (savedWeaponEffects == 1);
+
+            weaponEffectsToggle.onValueChanged.RemoveAllListeners();
+            weaponEffectsToggle.onValueChanged.AddListener(UpdateWeaponEffects);
+        }
+    }
+
+    /// <summary>
+    /// Updates sensitivity and propagates changes to active MouseLook instances.
+    /// </summary>
+    private void UpdateSensitivity(float value)
+    {
+        PlayerPrefs.SetFloat("MouseSensitivity", value);
+        PlayerPrefs.Save();
+
+        MouseLook[] mouseLooks = FindObjectsByType<MouseLook>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+        foreach (var ml in mouseLooks)
+        {
+            ml.UpdateSensitivity(value);
+        }
+    }
+
+    /// <summary>
+    /// Updates music volume and saves preference.
+    /// </summary>
+    private void UpdateMusicVolume(float value)
+    {
+        PlayerPrefs.SetFloat("MusicVolume", value);
+        PlayerPrefs.Save();
+        
+        // Update current music if playing (victory music is handled by _uiAudioSource)
+        if (_uiAudioSource != null && _uiAudioSource.clip == victoryMusic && _uiAudioSource.isPlaying)
+        {
+            _uiAudioSource.volume = value;
+        }
+    }
+
+    /// <summary>
+    /// Updates effects volume and saves preference.
+    /// </summary>
+    private void UpdateEffectsVolume(float value)
+    {
+        PlayerPrefs.SetFloat("EffectsVolume", value);
+        PlayerPrefs.Save();
+    }
+
+    /// <summary>
+    /// Updates weapon effects toggle and saves preference.
+    /// </summary>
+    private void UpdateWeaponEffects(bool value)
+    {
+        PlayerPrefs.SetInt("WeaponEffects", value ? 1 : 0);
+        PlayerPrefs.Save();
     }
 
     /// <summary>
@@ -295,6 +455,9 @@ public class GameMenuController : MonoBehaviour
         isPaused = true;
         
         SetPausePanel(true);
+        if (principalPausePanel != null) principalPausePanel.SetActive(true);
+        if (settingsPanel != null) settingsPanel.SetActive(false);
+
         SetHUDPanel(false);
 
         Time.timeScale = 0f;
@@ -312,7 +475,7 @@ public class GameMenuController : MonoBehaviour
     {
         isPaused = false;
 
-        SetPausePanel(false);
+        SetPausePanel(false); // Should hide container
         SetHUDPanel(true);
 
         Time.timeScale = 1f;
@@ -374,6 +537,11 @@ public class GameMenuController : MonoBehaviour
             _uiAudioSource.loop = true;
             _uiAudioSource.Play();
         }
+    }
+    /// Dal menu dei settings ritorna al menu principale
+    public void ReturnPauseMenu()
+    {
+        CloseSettings();
     }
 
     /// <summary>
@@ -513,7 +681,7 @@ public class GameMenuController : MonoBehaviour
     /// </summary>
     /// <param name="bluePlaced">True if the blue portal is placed.</param>
     /// <param name="orangePlaced">True if the orange portal is placed.</param>
-    public void UpdatePortalIcons(bool bluePlaced, bool orangePlaced)
+    private void UpdatePortalIcons(bool bluePlaced, bool orangePlaced)
     {
         if (portalPointerImage == null || portalPointerSprites == null || portalPointerSprites.Length < 4) return;
 
