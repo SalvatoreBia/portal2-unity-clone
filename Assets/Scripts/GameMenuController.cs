@@ -229,9 +229,8 @@ public class GameMenuController : MonoBehaviour
     {
         if (Input.GetKeyDown(KeyCode.Escape))
         {
-            if (IsLoading || IsDeathPanelActive) return ;
+            if (IsLoading || IsDeathPanelActive || IsCompletePanelActive) return ;
             
-            // If paused (Container is active), ESC resumes game regardless of sub-panel
             if (isPaused) 
             {
                 Unpause();
@@ -242,7 +241,7 @@ public class GameMenuController : MonoBehaviour
             }
         }
 
-        if (isPaused || IsDeathPanelActive)
+        if (isPaused)
         {
             if (IsSettingsPanelActive) return;
 
@@ -254,9 +253,20 @@ public class GameMenuController : MonoBehaviour
             {
                 LoadMainMenu();
             }
-            else if (Input.GetKeyDown(KeyCode.Q))
+            else if (Input.GetKeyDown(KeyCode.S))
             {
-                QuitGame();
+                OpenSettings();
+            }
+        }
+        else if (IsDeathPanelActive)
+        {
+            if (Input.GetKeyDown(KeyCode.R))
+            {
+                RestartLevel();
+            }
+            else if (Input.GetKeyDown(KeyCode.M))
+            {
+                LoadMainMenu();
             }
         }
         else if (IsCompletePanelActive)
@@ -268,10 +278,6 @@ public class GameMenuController : MonoBehaviour
             else if (Input.GetKeyDown(KeyCode.M))
             {
                 LoadMainMenu();
-            }
-            else if (Input.GetKeyDown(KeyCode.Q))
-            {
-                QuitGame();
             }
         }
     }
