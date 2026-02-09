@@ -2,18 +2,34 @@ using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
 
+/// <summary>
+/// Manages the game's checkpoint system, including taking snapshots of the player, portals, and props.
+/// Allows resetting the game state to either the initial start state or the last reached checkpoint.
+/// </summary>
 public class CheckpointSystem : MonoBehaviour
 {
+    /// <summary> Singleton instance of the CheckpointSystem. </summary>
     public static CheckpointSystem Instance { get; private set; }
 
+    /// <summary>
+    /// Represents a snapshot of a GameObject's physical state at a specific point in time.
+    /// </summary>
     public readonly struct ObjSnapshot
     {
+        /// <summary> The GameObject that was snapped. </summary>
         public GameObject Obj { get; }
+        /// <summary> World position of the object. </summary>
         public Vector3 Pos { get; }
+        /// <summary> World rotation of the object. </summary>
         public Quaternion Rot { get; }
+        /// <summary> Linear velocity of the object's Rigidbody, if it exists. </summary>
         public Vector3? LinVelocity { get; }
+        /// <summary> Angular velocity of the object's Rigidbody, if it exists. </summary>
         public Vector3? AngVelocity { get; }
 
+        /// <summary>
+        /// Creates a snapshot including Rigidbody physics state.
+        /// </summary>
         public ObjSnapshot(GameObject o, Rigidbody rb)
         {
             Obj = o;
@@ -23,6 +39,9 @@ public class CheckpointSystem : MonoBehaviour
             AngVelocity = rb != null ? rb.angularVelocity : null;
         }
 
+        /// <summary>
+        /// Creates a snapshot without Rigidbody physics state.
+        /// </summary>
         public ObjSnapshot(GameObject o)
         {
             Obj = o;
@@ -33,13 +52,23 @@ public class CheckpointSystem : MonoBehaviour
         }
     }
 
+    /// <summary>
+    /// Represents a full game state checkpoint.
+    /// </summary>
     public readonly struct CheckPoint
     {
+        /// <summary> Snapshot of the player. </summary>
         public ObjSnapshot Player { get; }
+        /// <summary> Snapshot of the blue portal. </summary>
         public ObjSnapshot BluePortal { get; }
+        /// <summary> Snapshot of the orange portal. </summary>
         public ObjSnapshot OrangePortal { get; }
+        /// <summary> List of snapshots for all props in the scene. </summary>
         public List<ObjSnapshot> Props { get; }
 
+        /// <summary>
+        /// Initializes a new checkpoint with the provided snapshots.
+        /// </summary>
         public CheckPoint(ObjSnapshot player, ObjSnapshot bluePortal, ObjSnapshot orangePortal, List<ObjSnapshot> props)
         {
             Player = player;
@@ -49,26 +78,41 @@ public class CheckpointSystem : MonoBehaviour
         }
     }
 
+    /// <summary> The checkpoint captured at the very beginning of the level. </summary>
     private CheckPoint _initCheckPoint;
+    /// <summary> The most recently updated checkpoint. </summary>
     private CheckPoint _lastCheckPoint;
 
+    /// <summary> Reference to the player GameObject. </summary>
     public GameObject player;
+    /// <summary> Stores the object the player was holding when the last checkpoint was updated. </summary>
     private GameObject _playerHeldObjLast;
+    /// <summary> Reference to the player's PortalShooting component. </summary>
     private PortalShooting _ps;
+    /// <summary> Reference to the player's FPSInput component. </summary>
     private FPSInput _fps;
 
+    /// <summary> Reference to the blue portal GameObject. </summary>
     private GameObject _bluePortal;
+    /// <summary> Current snapshot of the blue portal. </summary>
     private ObjSnapshot _blueSnapshot;
+    /// <summary> Reference to the orange portal GameObject. </summary>
     private GameObject _orangePortal;
+    /// <summary> Current snapshot of the orange portal. </summary>
     private ObjSnapshot _orangeSnapshot;
 
+    /// <summary> List of dynamically registered props (e.g., spawned cubes). </summary>
     private List<GameObject> _dynamicProps = new();
 
+    /// <summary> List of pre-placed draggable objects in the scene. </summary>
     [Header("Dynamic Props")]
     [Tooltip("All objects marked as draggable")]
     public List<GameObject> draggables = new();
 
 
+    /// <summary>
+    /// Awake is used to initialize the singleton instance.
+    /// </summary>
     private void Awake()
     {
         if (Instance != null && Instance != this)
@@ -79,11 +123,13 @@ public class CheckpointSystem : MonoBehaviour
         Instance = this;
     }
 
+    /// <summary>
+    /// Start is used to initialize references and capture the initial checkpoint.
+    /// </summary>
     private void Start()
     {
         _ps = player.GetComponent<PortalShooting>();
         _fps = player.GetComponent<FPSInput>();
-
 
         _bluePortal = Managers.Portal.GetPortal("blue");
         _orangePortal = Managers.Portal.GetPortal("orange");
@@ -92,22 +138,32 @@ public class CheckpointSystem : MonoBehaviour
 
         _playerHeldObjLast = null;
 
-
         _initCheckPoint = _lastCheckPoint = CreateCheckpointFromSnapshots();
     }
 
+    /// <summary>
+    /// Creates a physics-enabled snapshot of the player.
+    /// </summary>
+    /// <returns>A new ObjSnapshot of the player.</returns>
     private ObjSnapshot CreatePlayerSnapshot()
     {
         Rigidbody rb = player.GetComponent<Rigidbody>();
         return new ObjSnapshot(player, rb);
     }
 
+    /// <summary>
+    /// Updates the internal snapshots for both portals.
+    /// </summary>
     private void UpdatePortalSnapshots()
     {
         if (_bluePortal != null) _blueSnapshot = new ObjSnapshot(_bluePortal);
         if (_orangePortal != null) _orangeSnapshot = new ObjSnapshot(_orangePortal);
     }
 
+    /// <summary>
+    /// Creates physics-enabled snapshots for all tracked props and draggables.
+    /// </summary>
+    /// <returns>A list of ObjSnapshots for all props.</returns>
     private List<ObjSnapshot> CreatePropsSnapshots()
     {
         return draggables.Concat(_dynamicProps)
@@ -118,6 +174,10 @@ public class CheckpointSystem : MonoBehaviour
             }).ToList();
     }
 
+    /// <summary>
+    /// Combines player, portal, and prop snapshots into a complete CheckPoint.
+    /// </summary>
+    /// <returns>A new CheckPoint representing the current game state.</returns>
     private CheckPoint CreateCheckpointFromSnapshots()
     {
         return new CheckPoint(
@@ -128,6 +188,9 @@ public class CheckpointSystem : MonoBehaviour
         );
     }
 
+    /// <summary>
+    /// Updates the 'last checkpoint' to the current game state, including held objects and portal positions.
+    /// </summary>
     public void UpdateLastCheckpoint()
     {
         _playerHeldObjLast = _fps.GetHeldObject();
@@ -135,6 +198,10 @@ public class CheckpointSystem : MonoBehaviour
         _lastCheckPoint = CreateCheckpointFromSnapshots();
     }
 
+    /// <summary>
+    /// Registers a new dynamic property to be tracked by the checkpoint system.
+    /// </summary>
+    /// <param name="obj">The GameObject to track.</param>
     public void RegisterDynamicProp(GameObject obj)
     {
         if (!_dynamicProps.Contains(obj))
@@ -143,17 +210,23 @@ public class CheckpointSystem : MonoBehaviour
         }
     }
 
+    /// <summary> Resets the entire level state to the initial checkpoint. </summary>
     public void ResetToInitialCheckpoint() => ApplyCheckpoint(false);
+
+    /// <summary> Resets the entire level state to the last reached checkpoint. </summary>
     public void ResetToLastCheckpoint() => ApplyCheckpoint(true);
 
+    /// <summary>
+    /// Restores the game state from either the initial or last captured checkpoint.
+    /// This includes positioning the player, portals, and props, and restoring held object states.
+    /// </summary>
+    /// <param name="isLastCheckpoint">Whether to apply the last reached checkpoint (true) or the initial one (false).</param>
     private void ApplyCheckpoint(bool isLastCheckpoint)
     {
         CheckPoint cp = isLastCheckpoint ? _lastCheckPoint : _initCheckPoint;
 
-
         player.transform.SetPositionAndRotation(cp.Player.Pos, cp.Player.Rot);
         ResetRigidbody(player);
-
 
         if (cp.BluePortal.Obj != null)
         {
@@ -167,7 +240,6 @@ public class CheckpointSystem : MonoBehaviour
             ResetRigidbody(cp.OrangePortal.Obj);
         }
 
-
         foreach (var snap in cp.Props)
         {
             if (snap.Obj != null)
@@ -176,7 +248,6 @@ public class CheckpointSystem : MonoBehaviour
                 ResetRigidbody(snap.Obj);
             }
         }
-
 
         if (_playerHeldObjLast != null && _playerHeldObjLast.activeInHierarchy)
         {
@@ -218,6 +289,10 @@ public class CheckpointSystem : MonoBehaviour
         }
     }
 
+    /// <summary>
+    /// Resets the velocities of a Rigidbody attached to the given GameObject.
+    /// </summary>
+    /// <param name="obj">The GameObject containing the Rigidbody to reset.</param>
     private void ResetRigidbody(GameObject obj)
     {
         if (obj.TryGetComponent<Rigidbody>(out var rb))
@@ -227,6 +302,10 @@ public class CheckpointSystem : MonoBehaviour
         }
     }
 
+    /// <summary>
+    /// Saves the current checkpoint state to a JSON file on disk.
+    /// </summary>
+    /// <param name="filename">The name of the file to save.</param>
     public void SaveCheckpointToDisk(string filename = "checkpoint.json")
     {
         string path = System.IO.Path.Combine(Application.persistentDataPath, filename);
@@ -234,6 +313,10 @@ public class CheckpointSystem : MonoBehaviour
         CheckpointSerializer.Save(path, CreateCheckpointFromSnapshots());
     }
 
+    /// <summary>
+    /// Loads a checkpoint state from a JSON file on disk and applies it.
+    /// </summary>
+    /// <param name="filename">The name of the file to load.</param>
     public void LoadCheckpointFromDisk(string filename = "checkpoint.json")
     {
         string path = System.IO.Path.Combine(Application.persistentDataPath, filename);
@@ -244,15 +327,19 @@ public class CheckpointSystem : MonoBehaviour
 
         if (!TryReconstructCheckpoint(serialized, objectMap, out CheckPoint reconstructed))
         {
-            Debug.LogError("LoadCheckpointFromDisk: impossibile ricostruire checkpoint!");
+            Debug.LogError("LoadCheckpointFromDisk: Failed to reconstruct checkpoint from disk!");
             return;
         }
 
         _lastCheckPoint = reconstructed;
         ApplyCheckpoint(true);
-        Debug.Log($"Checkpoint caricato da {path}");
+        Debug.Log($"Checkpoint loaded from {path}");
     }
 
+    /// <summary>
+    /// Builds a mapping of UniqueIDs to their respective GameObjects in the scene.
+    /// </summary>
+    /// <returns>A dictionary mapping string IDs to GameObjects.</returns>
     private Dictionary<string, GameObject> BuildObjectMap()
     {
         var map = new Dictionary<string, GameObject>();
@@ -264,6 +351,13 @@ public class CheckpointSystem : MonoBehaviour
         return map;
     }
 
+    /// <summary>
+    /// Attempts to reconstruct a runtime CheckPoint object from its serialized form using an object map.
+    /// </summary>
+    /// <param name="serialized">The serialized checkpoint data.</param>
+    /// <param name="objectMap">A map of IDs to active GameObjects.</param>
+    /// <param name="checkpoint">The output reconstructed CheckPoint.</param>
+    /// <returns>True if reconstruction was successful, false otherwise.</returns>
     private bool TryReconstructCheckpoint(
         CheckpointSerializer.SerializableCheckpoint serialized,
         Dictionary<string, GameObject> objectMap,

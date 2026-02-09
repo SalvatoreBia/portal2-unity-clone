@@ -6,13 +6,26 @@ using UnityEngine;
 [RequireComponent(typeof(Collider))]
 public class EmancipationGrill : MonoBehaviour
 {
+    /// <summary>
+    /// Whether the grill is active when the scene starts.
+    /// </summary>
     [Header("Initial Settings")]
     [SerializeField] private bool enabledAtStart = true;
 
+    /// <summary>
+    /// The sound effect to play when the player passes through the grill.
+    /// </summary>
     [Header("Audio & Effects")]
     [SerializeField] private AudioClip playerPassSound;
+
+    /// <summary>
+    /// The sound effect to play when an object is vaporized by the grill.
+    /// </summary>
     [SerializeField] private AudioClip objectVaporizeSound;
 
+    /// <summary>
+    /// Initializes the grill state based on the initial settings.
+    /// </summary>
     void Start()
     {
         if (enabledAtStart) Enable();
@@ -73,7 +86,6 @@ public class EmancipationGrill : MonoBehaviour
         AudioSource audioSource = tempAudio.AddComponent<AudioSource>();
         SoundSource soundSource = tempAudio.AddComponent<SoundSource>();
 
-        // Configure AudioSource for 3D sound
         audioSource.spatialBlend = 1.0f;
         audioSource.rolloffMode = AudioRolloffMode.Logarithmic;
         audioSource.minDistance = 1.0f;
@@ -81,10 +93,8 @@ public class EmancipationGrill : MonoBehaviour
 
         soundSource.IsActive = true;
         
-        // Play the sound
         soundSource.PlayOneShot(clip);
 
-        // Destroy after clip length
         Destroy(tempAudio, clip.length);
     }
 

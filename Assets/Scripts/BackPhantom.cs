@@ -1,37 +1,59 @@
 using UnityEngine;
 
 /// <summary>
-/// classe responsabile della gestione di un giocatore fantasma.
-/// <br/><br/>
-/// questa copia simula tutto quello che fa il player nel momento in cui
-/// quest ultimo entra nel box trigger esterno del portale (quello usato
-/// per rilevare oggetti e disattivare le collisioni con il muro dove
-/// il portale è piazzato). replica tutti i movimenti, le rotazioni e
-/// e l'hold point del player, e verrà generato nell'area DIETRO il portale
-/// di uscita.
-/// <br/><br/>
-/// Questo clone serve per poter implementare il teletrasporto di oggetti
-/// tenuti in mano dal player. Esempio : voglio entrare nel portale con
-/// un cubo in mano. In poche parole quello che succede è che il cubo entra
-/// prima del player, e a un certo punto verrà teletrasportato, quindi il player
-/// se lo ritroverà staccato dalle mani. appena viene teletrasportato, passerà
-/// nelle mani del phantom, e siccome simula tutti i movimenti del player, è
-/// come se lo stesse ancora tenendo in mano. I dettagli implementativi di questa
-/// meccanica sono in PropTeleportStrategy.cs
+/// This class is responsible for managing a "phantom" player object.
+/// This phantom replicates the player's movement, rotation, and hold point when the player 
+/// is near a portal. It is positioned behind the destination portal to allow seamless 
+/// teleportation of objects held by the player.
+/// For example, if a player enters a portal while holding a cube, the cube might teleport 
+/// before the player does. To maintain the "held" state, the cube is transferred to the 
+/// phantom's hold point until the player completes the teleportation.
 /// </summary>
 public class BackPhantom : MonoBehaviour
 {
+    /// <summary>
+    /// The GameObject representing the phantom player.
+    /// </summary>
     private static GameObject _phantom;
+
+    /// <summary>
+    /// The CapsuleCollider attached to the phantom to simulate the player's physical presence.
+    /// </summary>
     private static CapsuleCollider _cc;
+
+    /// <summary>
+    /// The Rigidbody attached to the phantom for physics interactions (set to kinematic).
+    /// </summary>
     private static Rigidbody _rb;
 
+    /// <summary>
+    /// The transform representing the point where the phantom "holds" objects.
+    /// </summary>
     private static Transform _holdPoint;
+
+    /// <summary>
+    /// The object currently held by the phantom.
+    /// </summary>
     private static GameObject _heldObject;
 
+    /// <summary>
+    /// Reference to the actual player GameObject.
+    /// </summary>
     private static GameObject _player;
+
+    /// <summary>
+    /// Reference to the player's main camera.
+    /// </summary>
     private static Camera _playerCamera;
+
+    /// <summary>
+    /// Reference to the FPSInput component on the player for input handling and state.
+    /// </summary>
     private static FPSInput _playerInput;
 
+    /// <summary>
+    /// Initializes the phantom object and its components if it doesn't already exist.
+    /// </summary>
     public static void Init()
     {
         if (_phantom != null) return;
@@ -67,6 +89,9 @@ public class BackPhantom : MonoBehaviour
         }
     }
 
+    /// <summary>
+    /// Destroys the phantom object and clears all static references.
+    /// </summary>
     public static void Destroy()
     {
         _rb = null;
@@ -77,13 +102,18 @@ public class BackPhantom : MonoBehaviour
         _phantom = null;
     }
 
+    /// <summary>
+    /// Synchronizes the phantom's position and rotation relative to the destination portal
+    /// based on the player's position relative to the source portal.
+    /// </summary>
+    /// <param name="src">The source portal GameObject.</param>
+    /// <param name="dest">The destination portal GameObject.</param>
     public static void Sync(GameObject src, GameObject dest)
     {
         if (_player == null || _phantom == null) return;
         if (src == null || dest == null) return;
         if (!src.activeInHierarchy || !dest.activeInHierarchy) return;
 
-        // Use Stabilized transformation to avoid shear
         PortalLogic srcLogic = src.GetComponent<PortalLogic>();
         PortalLogic destLogic = dest.GetComponent<PortalLogic>();
 
@@ -113,31 +143,54 @@ public class BackPhantom : MonoBehaviour
         }
     }
 
+    /// <summary>
+    /// Gets the phantom's hold point transform.
+    /// </summary>
+    /// <returns>The Transform of the phantom's hold point.</returns>
     public static Transform GetHoldPoint()
     {
         return _holdPoint;
     }
 
+    /// <summary>
+    /// Gets the phantom's main transform.
+    /// </summary>
+    /// <returns>The Transform of the phantom GameObject, or null if it doesn't exist.</returns>
     public static Transform GetPhantomTransform()
     {
         return _phantom != null ? _phantom.transform : null;
     }
 
+    /// <summary>
+    /// Sets a reference to the object currently being "held" by the phantom.
+    /// </summary>
+    /// <param name="obj">The GameObject being held.</param>
     public static void SetHeldObject(GameObject obj)
     {
         _heldObject = obj;
     }
 
+    /// <summary>
+    /// Checks if the phantom is currently holding an object.
+    /// </summary>
+    /// <returns>True if an object is held, false otherwise.</returns>
     public static bool HasHeldObject()
     {
         return _heldObject != null;
     }
 
+    /// <summary>
+    /// Resets the phantom's held object reference.
+    /// </summary>
     public static void ClearHeldObject()
     {
         _heldObject = null;
     }
 
+    /// <summary>
+    /// Updates the phantom's hold point position and rotation to match the player's 
+    /// local hold point configuration.
+    /// </summary>
     private static void UpdateHoldPointFromPlayer()
     {
         Transform playerHoldArea = _playerInput != null ? _playerInput.GetHoldArea() : null;

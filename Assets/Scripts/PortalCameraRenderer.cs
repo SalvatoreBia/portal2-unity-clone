@@ -1,15 +1,19 @@
 using UnityEngine;
+using System.Collections.Generic;
 
+/// <summary>
+/// Handles the rendering lifecycle for all active portals in the scene.
+/// Maintains a registry of active portals and triggers their rendering in LateUpdate.
+/// </summary>
 public class PortalCameraRenderer : MonoBehaviour
 {
-    private static System.Collections.Generic.List<PortalLogic> portals = new System.Collections.Generic.List<PortalLogic>();
+    /// <summary> List of all currently registered and active PortalLogic instances. </summary>
+    private static List<PortalLogic> portals = new List<PortalLogic>();
 
-    void Awake()
-    {
-        // portals = FindObjectsOfType<PortalLogic>();
-        // No longer finding on awake, using registration
-    }
-
+    /// <summary>
+    /// Static registration method for portals to add themselves to the render list.
+    /// </summary>
+    /// <param name="portal">The portal instance to register.</param>
     public static void RegisterPortal(PortalLogic portal)
     {
         if (!portals.Contains(portal))
@@ -18,6 +22,10 @@ public class PortalCameraRenderer : MonoBehaviour
         }
     }
 
+    /// <summary>
+    /// Static unregistration method for portals to remove themselves from the render list.
+    /// </summary>
+    /// <param name="portal">The portal instance to unregister.</param>
     public static void UnregisterPortal(PortalLogic portal)
     {
         if (portals.Contains(portal))
@@ -26,16 +34,23 @@ public class PortalCameraRenderer : MonoBehaviour
         }
     }
 
+    /// <summary>
+    /// Triggers the portal rendering process after all other camera calculations are complete.
+    /// </summary>
     void LateUpdate()
     {
-        var mainCam = Camera.main;
+        Camera mainCam = Camera.main;
         if (mainCam != null)
         {
             RenderPortals(mainCam);
         }
     }
 
-    void RenderPortals(Camera currentCamera)
+    /// <summary>
+    /// Iterates through all registered portals and calls their individual Render methods.
+    /// </summary>
+    /// <param name="currentCamera">The main viewpoint camera.</param>
+    private void RenderPortals(Camera currentCamera)
     {
         if (portals == null || currentCamera == null) return;
         

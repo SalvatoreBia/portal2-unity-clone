@@ -2,6 +2,10 @@ using UnityEngine;
 using UnityEngine.UI;
 using UnityEngine.SceneManagement;
 
+/// <summary>
+/// Controller for the in-game menus, including pause, death, level completion, and loading screens.
+/// Manages UI state, transitions, and associated audio effects.
+/// </summary>
 public class GameMenuController : MonoBehaviour
 {
     [Header("UI Sounds")]
@@ -9,26 +13,40 @@ public class GameMenuController : MonoBehaviour
     [SerializeField] private AudioClip hoverSound;
     [Tooltip("Sound played when clicking a button.")]
     [SerializeField] private AudioClip clickSound;
+
+    /// <summary> Audio source for UI sound effects. </summary>
     private AudioSource _uiAudioSource;
 
+    /// <summary>
+    /// Initializes the UI audio source.
+    /// </summary>
     void Awake()
     {
         _uiAudioSource = gameObject.AddComponent<AudioSource>();
         _uiAudioSource.playOnAwake = false;
     }
 
+    /// <summary>
+    /// Subscribes to button hover and click events.
+    /// </summary>
     void OnEnable()
     {
         PortalButtonController.OnHoverSound += PlayHoverSound;
         PortalButtonController.OnClickSound += PlayClickSound;
     }
 
+    /// <summary>
+    /// Unsubscribes from button hover and click events to prevent memory leaks.
+    /// </summary>
     void OnDisable()
     {
         PortalButtonController.OnHoverSound -= PlayHoverSound;
         PortalButtonController.OnClickSound -= PlayClickSound;
     }
 
+    /// <summary>
+    /// Plays the hover sound effect.
+    /// </summary>
     private void PlayHoverSound()
     {
         if (hoverSound != null && _uiAudioSource != null)
@@ -38,6 +56,9 @@ public class GameMenuController : MonoBehaviour
         }
     }
 
+    /// <summary>
+    /// Plays the click sound effect using a persistent audio object.
+    /// </summary>
     private void PlayClickSound()
     {
         if (clickSound != null)
@@ -63,25 +84,29 @@ public class GameMenuController : MonoBehaviour
     [Tooltip("Music played upon level completion.")]
     [SerializeField] private AudioClip victoryMusic;
 
-
     [Header("Pointers")]
     [Tooltip("Sprites for the crosshair (inactive and active).")]
     [SerializeField] private Sprite[] crosshairSprites;
     [Tooltip("Sprites representing the state of placed portals.")]
     [SerializeField] private Sprite[] portalPointerSprites;
 
+    /// <summary> Image component for the center crosshair icon. </summary>
     [Tooltip("Image component for the center crosshair.")]
     [SerializeField] private Image crosshairImage;
+    /// <summary> Image component for the portal status indicator. </summary>
     [Tooltip("Image component for the portal indicator.")]
     [SerializeField] private Image portalPointerImage;
 
     [Header("Loading Components")]
+    /// <summary> Component responsible for the animated loading duck. </summary>
     [Tooltip("Component for the loading duck animation.")]
     [SerializeField] private LoadingDuck loadingDuck;
 
+    /// <summary> Text component displaying the title on the loading screen. </summary>
     [Tooltip("Text component for the loading title.")]
     [SerializeField] private TMPro.TMP_Text loadingTitleText;
 
+    /// <summary> Sound effect played when the player dies. </summary>
     [Tooltip("Sound played upon player death.")]
     [SerializeField] private AudioClip deathSound;
 
@@ -110,6 +135,9 @@ public class GameMenuController : MonoBehaviour
         Invoke("OnLoadingFinished", duration);
     }
 
+    /// <summary>
+    /// Callback triggered when the loading sequence finishes.
+    /// </summary>
     private void OnLoadingFinished()
     {
         StartGame();
@@ -170,18 +198,24 @@ public class GameMenuController : MonoBehaviour
     /// </summary>
     public bool IsCompletePanelActive => completePanel != null && completePanel.activeSelf;
 
-
     [Header("Game State")]
+    /// <summary> Default duration for loading screens. </summary>
     [SerializeField] private float loadingDuration = 0.8f;
+    /// <summary> Tracks whether the game is currently paused. </summary>
     private bool isPaused = false;
+    /// <summary> Tracks whether the orange portal has been placed. </summary>
     private bool isOrangePortalPlaced = false;
+    /// <summary> Tracks whether the blue portal has been placed. </summary>
     private bool isBluePortalPlaced = false;
 
+    /// <summary>
+    /// Processes menu-related inputs for pausing, restarting, and navigation.
+    /// </summary>
     void Update()
     {
         if (Input.GetKeyDown(KeyCode.Escape))
         {
-            if (IsLoading || IsDeathPanelActive) return;
+            if (IsLoading || IsDeathPanelActive) return ;
             if (isPaused) Unpause();
             else Pause();
         }
@@ -219,11 +253,11 @@ public class GameMenuController : MonoBehaviour
     }
 
     /// <summary>
-    /// Initializes the game menu sequence.
+    /// Initializes the game menu sequence, typically called at level start.
     /// </summary>
+    /// <param name="levelDisplayName">A friendly name for the current level.</param>
     public void StartupSequence(string levelDisplayName = null)
     {
-        // Ensure time is running
         Time.timeScale = 1f;
 
         string title = !string.IsNullOrEmpty(levelDisplayName) ? levelDisplayName : SceneManager.GetActiveScene().name;
@@ -253,10 +287,8 @@ public class GameMenuController : MonoBehaviour
         Time.timeScale = 1f;
     }
 
-
-
     /// <summary>
-    /// Pauses the game.
+    /// Pauses the game, freezes time, and reveals the cursor.
     /// </summary>
     public void Pause()
     {
@@ -271,12 +303,10 @@ public class GameMenuController : MonoBehaviour
         Cursor.visible = true;
 
         ToggleGameplayScripts(false);
-
-
     }
 
     /// <summary>
-    /// Unpauses the game.
+    /// Unpauses the game, restores time, and locks the cursor.
     /// </summary>
     public void Unpause()
     {
@@ -293,10 +323,8 @@ public class GameMenuController : MonoBehaviour
         ToggleGameplayScripts(true);
     }
 
-
-
     /// <summary>
-    /// Shows the Game Over screen.
+    /// Shows the Game Over screen and freezes gameplay.
     /// </summary>
     public void ShowGameOver()
     {
@@ -309,7 +337,6 @@ public class GameMenuController : MonoBehaviour
         Cursor.visible = true;
 
         ToggleGameplayScripts(false);
-        ToggleGameplayScripts(false);
 
         if (deathSound != null && _uiAudioSource != null)
         {
@@ -318,15 +345,13 @@ public class GameMenuController : MonoBehaviour
         }
     }
 
-    /// <summary>
-    /// Shows the Level Complete screen.
-    /// </summary>
+    /// <summary> Internal storage for the name of the next level to load. </summary>
     private string _nextLevelName;
 
     /// <summary>
-    /// Shows the Level Complete screen.
+    /// Shows the level completion screen and plays victory music.
     /// </summary>
-    /// <param name="nextLevelName">The name of the next level to load, if any.</param>
+    /// <param name="nextLevelName">The name of the next level to load.</param>
     public void ShowCompletePanel(string nextLevelName = null)
     {
         _nextLevelName = nextLevelName;
@@ -351,24 +376,33 @@ public class GameMenuController : MonoBehaviour
         }
     }
 
-
-
-
+    /// <summary>
+    /// Reloads the current scene.
+    /// </summary>
     public void RestartLevel()
     {
         SceneManager.LoadScene(SceneManager.GetActiveScene().name);
     }
 
+    /// <summary>
+    /// Quits the application.
+    /// </summary>
     public void QuitGame()
     {
         Application.Quit();
     }
 
+    /// <summary>
+    /// Loads the main menu scene.
+    /// </summary>
     public void LoadMainMenu()
     {
         SceneManager.LoadScene("MainMenu");
     }
 
+    /// <summary>
+    /// Loads the next level in the build sequence or by name if specified.
+    /// </summary>
     public void LoadNextLevel()
     {
         if (!string.IsNullOrEmpty(_nextLevelName))
@@ -384,27 +418,30 @@ public class GameMenuController : MonoBehaviour
             }
             else
             {
-                Debug.Log("Last level reached. Returning to main menu or staying here.");
+                Debug.Log("Last level reached.");
             }
         }
     }
 
-
+    /// <summary>
+    /// Enables or disables gameplay-related scripts (Movement, Aiming, Shooting).
+    /// </summary>
+    /// <param name="enable">Whether to enable or disable the scripts.</param>
     private void ToggleGameplayScripts(bool enable)
     {
-        // MouseLook
         MouseLook[] mouseLooks = FindObjectsByType<MouseLook>(FindObjectsInactive.Include, FindObjectsSortMode.None);
         foreach (var ml in mouseLooks) ml.enabled = enable;
 
-        // Player Input
         FPSInput[] inputs = FindObjectsByType<FPSInput>(FindObjectsInactive.Include, FindObjectsSortMode.None);
         foreach (var inp in inputs) inp.enabled = enable;
 
-        // Portal Shooting
         PortalShooting[] shooters = FindObjectsByType<PortalShooting>(FindObjectsInactive.Include, FindObjectsSortMode.None);
         foreach (var ps in shooters) ps.enabled = enable;
     }
 
+    /// <summary>
+    /// Initializes and displays the HUD.
+    /// </summary>
     private void LoadGUI()
     {
         SetHUDPanel(true);
@@ -415,30 +452,45 @@ public class GameMenuController : MonoBehaviour
         ReloadPortalPointer();
     }
 
+    /// <summary>
+    /// Registers that the orange portal has been placed and updates the UI.
+    /// </summary>
     public void PlaceOrangePortal()
     {
         isOrangePortalPlaced = true;
         ReloadPortalPointer();
     }
 
+    /// <summary>
+    /// Registers that the blue portal has been placed and updates the UI.
+    /// </summary>
     public void PlaceBluePortal()
     {
         isBluePortalPlaced = true;
         ReloadPortalPointer();
     }
 
+    /// <summary>
+    /// Registers that the orange portal has been removed and updates the UI.
+    /// </summary>
     public void UnplaceOrangePortal()
     {
         isOrangePortalPlaced = false;
         ReloadPortalPointer();
     }
 
+    /// <summary>
+    /// Registers that the blue portal has been removed and updates the UI.
+    /// </summary>
     public void UnplaceBluePortal()
     {
         isBluePortalPlaced = false;
         ReloadPortalPointer();
     }
 
+    /// <summary>
+    /// Forces a refresh of the portal status indicator icons.
+    /// </summary>
     private void ReloadPortalPointer()
     {
         UpdatePortalIcons(isBluePortalPlaced, isOrangePortalPlaced);

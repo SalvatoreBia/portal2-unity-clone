@@ -3,18 +3,25 @@ using System.Collections;
 
 /// <summary>
 /// Manages the visual destruction effect for the portal projectile.
-/// procedurally generates a particle system to simulate shattering debris.
+/// Procedurally generates a particle system to simulate shattering debris when a portal fails to place.
 /// </summary>
 public class ProjectileDestructionEffect : MonoBehaviour
 {
+    /// <summary>
+    /// The maximum lifetime of the spawned particles.
+    /// </summary>
     public float LifeTime = 1.0f;
+
+    /// <summary>
+    /// The duration over which the particles shrink or fade out.
+    /// </summary>
     public float ShrinkDuration = 0.5f;
 
     /// <summary>
-    /// Initializes and plays the destruction effect.
+    /// Initializes and plays the destruction effect using a procedural particle system.
     /// </summary>
     /// <param name="normal">The surface normal where the projectile hit.</param>
-    /// <param name="portalMaterial">The material of the portal (to match color).</param>
+    /// <param name="portalMaterial">The material of the portal to match the particle color.</param>
     public void Initialize(Vector3 normal, Material portalMaterial)
     {
         ParticleSystem ps = gameObject.AddComponent<ParticleSystem>();

@@ -1,27 +1,42 @@
 using System.Collections.Generic;
 using System.IO;
-using System.Linq;
 using UnityEngine;
 
+/// <summary>
+/// Component attached to the player to manage saving and loading of position snapshots for both the player and tracked props.
+/// </summary>
 public class PlayerCheckpoint : MonoBehaviour
 {
+    /// <summary> Historical list of player position snapshots. </summary>
     private List<Vector3> _playerSnapshots = new();
+    /// <summary> Map of current prop game objects to their snapshotted positions. </summary>
     private Dictionary<GameObject, Vector3> _propSnapshots = new();
 
+    /// <summary> Absolute path to the checkpoint JSON file. </summary>
     private string _savePath;
 
+    /// <summary> Reference to the PortalShooting script to clear portals on load. </summary>
     private PortalShooting _ps;
 
+    /// <summary>
+    /// Initializes the save file path.
+    /// </summary>
     private void Awake()
     {
         _savePath = Path.Combine(Application.persistentDataPath, "checkpoint_save.json");
     }
 
+    /// <summary>
+    /// Gets required components.
+    /// </summary>
     void Start()
     {
         _ps = GetComponent<PortalShooting>();
     }
 
+    /// <summary>
+    /// Listens for the 'L' key to trigger a checkpoint load.
+    /// </summary>
     private void Update()
     {
         if (Input.GetKeyDown(KeyCode.L))
@@ -30,6 +45,10 @@ public class PlayerCheckpoint : MonoBehaviour
         }
     }
 
+    /// <summary>
+    /// Updates the current checkpoint with new snapshots and saves it to disk.
+    /// </summary>
+    /// <param name="props">List of prop game objects to track.</param>
     public void UpdateCheckpoint(List<GameObject> props)
     {
         _playerSnapshots.Add(transform.position);
@@ -43,6 +62,9 @@ public class PlayerCheckpoint : MonoBehaviour
         SaveCheckpointToJSON();
     }
 
+    /// <summary>
+    /// Serializes the current snapshot state to a JSON file.
+    /// </summary>
     private void SaveCheckpointToJSON()
     {
         SaveDataWrapper dataToSave = new SaveDataWrapper();
@@ -66,14 +88,17 @@ public class PlayerCheckpoint : MonoBehaviour
 
         string json = JsonUtility.ToJson(dataToSave, true);
         File.WriteAllText(_savePath, json);
-        Debug.Log("Checkpoint Salvato!");
+        Debug.Log("Checkpoint Saved!");
     }
 
+    /// <summary>
+    /// Loads the checkpoint state from the JSON file and restores positions.
+    /// </summary>
     public void LoadCheckpointFromJSON()
     {
         if (!File.Exists(_savePath))
         {
-            Debug.LogWarning("Nessun file di salvataggio trovato.");
+            Debug.LogWarning("No save file found.");
             return;
         }
 
@@ -127,22 +152,32 @@ public class PlayerCheckpoint : MonoBehaviour
             }
         }
 
-        _ps.DestroyPortals();
+        if (_ps != null) _ps.DestroyPortals();
 
-        Debug.Log("Checkpoint Caricato!");
+        Debug.Log("Checkpoint Loaded!");
     }
 }
 
+/// <summary>
+/// Wrapper class for serializing checkpoint data.
+/// </summary>
 [System.Serializable]
 public class SaveDataWrapper
 {
+    /// <summary> List of historical player positions. </summary>
     public List<Vector3> playerHistory = new List<Vector3>();
+    /// <summary> List of tracked prop data (IDs and positions). </summary>
     public List<PropData> propsList = new List<PropData>();
 }
 
+/// <summary>
+/// Serializable data structure for a single prop's snapshot.
+/// </summary>
 [System.Serializable]
 public class PropData
 {
+    /// <summary> The unique identifier for the prop. </summary>
     public string id;
+    /// <summary> The recorded position of the prop. </summary>
     public Vector3 position;
 }

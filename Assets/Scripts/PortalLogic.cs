@@ -4,40 +4,69 @@ using UnityEngine.SocialPlatforms;
 using UnityEngine.UIElements;
 using System.Collections.Generic;
 
+/// <summary>
+/// Core logic for portal behavior, handling rendering, state transitions, collision management, 
+/// and coordinate transformations between linked portals.
+/// </summary>
 public class PortalLogic : MonoBehaviour
 {
+    /// <summary> The view camera used to capture the recursive portal view. </summary>
     private Camera _camera;
+    /// <summary> The visual frame of the portal. </summary>
     [SerializeField] private GameObject _frame;
+    /// <summary> The visual surface/quad where the portal view is rendered. </summary>
     [SerializeField] private GameObject _surface;
 
+    /// <summary> Tracks whether the portal is currently functional. </summary>
     private bool _isActive;
+    /// <summary> Reference to the portal this one is linked to. </summary>
     private GameObject _otherPortal;
+    /// <summary> The material used when the portal is not active. </summary>
     private Material _portalMaterial;
 
-    // Expose Surface for coordinate calculations (unsheared)
+    /// <summary> 
+    /// Exposes the portal surface for coordinate calculations. 
+    /// Returns the surface transform if assigned, otherwise the root transform.
+    /// </summary>
     public Transform Surface => _surface != null ? _surface.transform : transform;
 
-
+    /// <summary> Original projection matrix of the portal camera. </summary>
     private Matrix4x4 _originalProjection;
+    /// <summary> The material of the linked portal's surface. </summary>
     private Material _otherPortalMaterial;
+    /// <summary> The shared texture used to display the view captured by the camera. </summary>
     private RenderTexture renderTexture;
 
+    /// <summary> Maximum recursion depth for rendering. </summary>
     public int recursionLimit = 5;
+    /// <summary> Near clip plane threshold for the portal camera. </summary>
     public float nearClipLimit = 0.2f;
+    /// <summary> Renderer component of the portal surface. </summary>
     private Renderer screenRenderer;
 
+    /// <summary> Trigger collider used to disable wall collisions for passing objects. </summary>
     private BoxCollider _disableWallCollisionTrigger;
+    /// <summary> Set of colliders currently ignoring collision with the portal's wall. </summary>
     private readonly HashSet<Collider> _ignoredColliders = new();
+    /// <summary> Set of teleportable objects currently within the trigger volume. </summary>
     private readonly HashSet<TeleportableObject> _objectsInTrigger = new();
 
+    /// <summary>
+    /// Swaps the surface material back to the default inactive material.
+    /// </summary>
     public void ResetSurfaceMaterial()
     {
         _surface.GetComponent<Renderer>().material = _portalMaterial;
     }
 
+    /// <summary>
+    /// Establishes a link with another portal.
+    /// </summary>
+    /// <param name="p">The target portal GameObject.</param>
+    /// <param name="m">The target portal's surface material.</param>
     public void SetOtherPortal(GameObject p, Material m)
     {
-        // Se stiamo sostituendo il portale collegato, forza l'uscita di tutti gli oggetti nel trigger
+        // If we are replacing the linked portal, force all objects in the trigger to "exit"
         bool wasReplaced = _otherPortal != null && _otherPortal != p;
         
         _otherPortal = p;
@@ -55,26 +84,32 @@ public class PortalLogic : MonoBehaviour
         }
     }
 
+    /// <summary>
+    /// Breaks the link with the currently connected portal and resets internal tracking state.
+    /// </summary>
     public void ClearOtherPortal()
     {
         Debug.Log($"[PORTAL_LOGIC] ClearOtherPortal called on {name}. Forcing exit on {_objectsInTrigger.Count} objects and resetting collisions.");
         _otherPortal = null;
         _otherPortalMaterial = null;
         
-        // Forza l'uscita su tutti i TeleportableObjects attualmente nel trigger
+        // Force exit on all TeleportableObjects currently in the trigger
         ForceExitAllObjectsInTrigger();
         
-        // FIX: Notifica anche tutti i PortalTeleport children per forzare l'uscita
+        // Notify all PortalTeleport components of the lost link to reset their state
         NotifyPortalTeleportsOfInvalidLink();
         
         ResetIgnoredCollisions();
     }
     
+    /// <summary>
+    /// Notifies all relevant teleportable objects that the portal link is no longer valid.
+    /// </summary>
     private void NotifyPortalTeleportsOfInvalidLink()
     {
         try
         {
-            // Trova tutti i TeleportableObject nella scena che potrebbero essere nel nostro trigger
+            // Find all TeleportableObjects in the scene that might be in our trigger
             TeleportableObject[] allTeleportables = Object.FindObjectsByType<TeleportableObject>(FindObjectsSortMode.None);
             foreach (var to in allTeleportables)
             {
@@ -87,7 +122,7 @@ public class PortalLogic : MonoBehaviour
                     {
                         if (playerStrategy.IsOnPortalSurface())
                         {
-                            // FIX: Controlla sia origine che destinazione
+                            // Check both source and destination portal references
                             if (playerStrategy.IsCurrentFromPortal(gameObject) || playerStrategy.IsCurrentToPortal(gameObject))
                             {
                                 Debug.Log($"[PORTAL_LOGIC] Forcing player exit because this portal ({name}) lost its link.");
@@ -102,9 +137,12 @@ public class PortalLogic : MonoBehaviour
         catch (System.Exception) { }
     }
     
+    /// <summary>
+    /// Clears the tracking list of objects in the trigger and forces them to trigger their exit logic.
+    /// </summary>
     private void ForceExitAllObjectsInTrigger()
     {
-        // Crea una copia per evitare modifiche durante l'iterazione
+        // Create a copy to avoid modification during iteration
         var objectsCopy = new List<TeleportableObject>(_objectsInTrigger);
         
         foreach (var to in objectsCopy)
@@ -123,12 +161,14 @@ public class PortalLogic : MonoBehaviour
         _objectsInTrigger.Clear();
     }
 
+    /// <summary>
+    /// Safely retrieves the linked portal GameObject.
+    /// </summary>
+    /// <returns>The linked portal, or null if it is missing, destroyed, or inactive.</returns>
     public GameObject GetOtherPortal()
     {
-        // Validate the reference is still valid
         if (_otherPortal == null) return null;
         
-        // Unity implicit bool check catches destroyed objects
         if (!_otherPortal) 
         {
             _otherPortal = null;
@@ -143,6 +183,10 @@ public class PortalLogic : MonoBehaviour
         return _otherPortal;
     }
 
+    /// <summary>
+    /// Assigns specific materials to the portal frame and initial surface state.
+    /// </summary>
+    /// <param name="m">The portal material to assign.</param>
     public void AssignColor(Material m)
     {
         var renderer = _frame.GetComponent<Renderer>();
@@ -159,11 +203,14 @@ public class PortalLogic : MonoBehaviour
         renderer.material = m;
     }
 
+    /// <summary>
+    /// Toggles the visibility of all renderers in the frame hierarchy.
+    /// </summary>
+    /// <param name="active">True to show the frame, false to hide it.</param>
     public void SetFrameActive(bool active)
     {
         if (_frame != null)
         {
-            // Disable ALL renderers in the frame hierarchy (the frame is a nested prefab with children)
             foreach (var r in _frame.GetComponentsInChildren<Renderer>(true))
             {
                 r.enabled = active;
@@ -171,6 +218,10 @@ public class PortalLogic : MonoBehaviour
         }
     }
 
+    /// <summary>
+    /// Retrieves the material currently applied to the portal's rendering surface.
+    /// </summary>
+    /// <returns>The surface material.</returns>
     public Material GetSurfaceMaterial()
     {
         if (_surface == null)
@@ -189,13 +240,9 @@ public class PortalLogic : MonoBehaviour
         return renderer.material;
     }
 
-    void Awake()
+    private void Awake()
     {
-
         _camera = GetComponentInChildren<Camera>();
-
-        // Get the material from the Renderer component on this same GameObject.
-        // _otherPortalMaterial = GetComponentInChildren<Renderer>().material;
 
         if (_camera == null)
         {
@@ -204,14 +251,10 @@ public class PortalLogic : MonoBehaviour
             return;
         }
 
-        // Create a new RenderTexture with the screen's dimensions.
-        // The third argument (24) is the depth buffer bits.
+        // Initialize high-resolution render texture for portal view
         renderTexture = new RenderTexture(Screen.width, Screen.height, 24);
-
-        // Assign the RenderTexture to the camera that will be rendering the portal's view.
         _camera.targetTexture = renderTexture;
 
-        // Assign the new RenderTexture to the '_MainTex' property of our portal shader.
         if (_otherPortalMaterial != null)
         {
             _otherPortalMaterial.SetTexture("_MainTex", renderTexture);
@@ -235,28 +278,28 @@ public class PortalLogic : MonoBehaviour
     private static readonly int _ID_PortalRight = Shader.PropertyToID("_PortalRight");
     private static readonly int _ID_PortalUp = Shader.PropertyToID("_PortalUp");
     private static readonly int _ID_PortalSizes = Shader.PropertyToID("_PortalSizes");
-
-    void OnEnable()
+    
+    private void OnEnable()
     {
         PortalCameraRenderer.RegisterPortal(this);
         if (!_activePortals.Contains(this)) _activePortals.Add(this);
     }
 
-    void OnDisable()
+    private void OnDisable()
     {
         ResetIgnoredCollisions();
         PortalCameraRenderer.UnregisterPortal(this);
         if (_activePortals.Contains(this)) _activePortals.Remove(this);
     }
 
-    void OnDestroy()
+    private void OnDestroy()
     {
         ResetIgnoredCollisions();
         
-        // FIX: Notifica i player che stanno usando questo portale come destinazione
+        // Notify players that were using this portal as a destination
         NotifyPlayersUsingThisAsDestination();
         
-        // Notifica l'altro portale che questo è stato distrutto
+        // Notify linked portal that this one is being destroyed
         if (_otherPortal != null && _otherPortal)
         {
             PortalLogic otherLogic = _otherPortal.GetComponent<PortalLogic>();
@@ -267,30 +310,26 @@ public class PortalLogic : MonoBehaviour
             }
         }
         
-        // Quando un portale viene distrutto, aggiorna le proprietà shader globali
-        // per rimuovere gli artefatti visivi (i "buchi" rimasti)
+        // Remove from global active list and update shader properties to clear clipping artifacts
         if (_activePortals.Contains(this))
         {
             _activePortals.Remove(this);
         }
         
-        // Forza l'aggiornamento delle proprietà shader globali
         UpdateGlobalShaderProperties();
         
-        // Se non ci sono più portali attivi, resetta tutto a 0
         if (_activePortals.Count == 0)
         {
             Shader.SetGlobalInt(_ID_PortalCount, 0);
         }
         
-        // Distruggi gli oggetti del portale
         if (_surface != null) Destroy(_surface);
         if (_frame != null) Destroy(_frame);
     }
     
     /// <summary>
-    /// Notifica tutti i player che stanno usando questo portale (come origine o destinazione)
-    /// Chiamare PRIMA di Destroy() per evitare race condition con ValidatePortalLinks.
+    /// Notifies all teleportable objects interacting with this portal before its destruction 
+    /// to avoid race conditions during state reset.
     /// </summary>
     public void NotifyTeleportablesBeforeDestruction()
     {
@@ -318,27 +357,26 @@ public class PortalLogic : MonoBehaviour
         catch (System.Exception) { }
     }
     
+    /// <summary>
+    /// Fallback notification for player destruction handling.
+    /// </summary>
     private void NotifyPlayersUsingThisAsDestination()
     {
-        // Ora gestito da NotifyTeleportablesBeforeDestruction(), ma manteniamo come fallback
         NotifyTeleportablesBeforeDestruction();
     }
     
-    // Store original position/scale for dynamic movement logic
     private Vector3 _originalLocalPos;
     private Vector3 _originalScale = Vector3.one;
     private bool _initializedState = false;
 
-    // Frame offset for manual sync
     private Vector3 _originalFrameLocalPos;
     private Quaternion _originalFrameLocalRot;
 
-    void Start()
+    private void Start()
     {
-        nearClipLimit = 0.002f; // Force small clip for portal camera
+        nearClipLimit = 0.002f;
         _camera = GetComponentInChildren<Camera>();
         screenRenderer = _surface.GetComponent<Renderer>();
-        //_otherPortal = null;
         EnablePortal(false);
         
         if (_surface != null)
@@ -346,103 +384,90 @@ public class PortalLogic : MonoBehaviour
             _originalLocalPos = _surface.transform.localPosition;
             _originalScale = _surface.transform.localScale;
             
-            // Inject dependency to ALL PortalTeleport components in the hierarchy (Surface, Frame, etc.)
-            // Do this BEFORE detaching anything.
+            // Link all manual teleport triggers (sub-components) to this central logic
             var teleports = GetComponentsInChildren<PortalTeleport>(true);
             foreach (var pt in teleports)
             {
                 pt.Initialize(this);
             }
             
-            // Detach surface to prevent inheriting shear from non-uniformly scaled parents (e.g. Floor)
+            // Detach children to avoid non-uniform shear from portable surfaces (e.g. sheared floors)
             _surface.transform.SetParent(null, false); 
-            _surface.transform.localScale = _originalScale; // Reset to unsheared local scale
+            _surface.transform.localScale = _originalScale;
             
             _initializedState = true;
         }
 
-        // Protect Frame from Geometric Clipping
+        // Apply clipping exceptions for the frame to prevent it from disappearing
         if (_frame != null)
         {
             var frameRenderer = _frame.GetComponent<Renderer>();
             if (frameRenderer != null)
             {
-                frameRenderer.material.SetFloat("_IgnorePortalClipping", 1.0f);
+                 frameRenderer.material.SetFloat("_IgnorePortalClipping", 1.0f);
             }
             
-            // Capture Frame offsets before detach
             _originalFrameLocalPos = _frame.transform.localPosition;
             _originalFrameLocalRot = _frame.transform.localRotation;
 
-            // Detach Frame as well to prevent Shear
             _frame.transform.SetParent(null, false);
-            // Assuming frame scale should be matched or preserved. 
-            // Often frames are (1,1,1) locally. 
         }
 
-        // INITIAL SYNC: Ensure Surface and Frame are correctly positioned IMMEDIATELY
-        // after being detached, so that the first physics frame (FixedUpdate)
-        // has correct transforms for coordinate calculations.
+        // IMMEDIATE SYNC: Ensure detached visual elements match the root transform before physics
         if (_initializedState && _surface != null)
         {
             UpdateSurfaceState();
         }
     }
     
-    // ... existing ...
-
-    void LateUpdate()
+    private void LateUpdate()
     {
         if (_initializedState && _surface != null && Camera.main != null)
         {
             UpdateSurfaceState();
         }
 
-        // Only one portal needs to drive the globals update
+        // Synchronize global shader properties for world clipping logic
         if (_activePortals.Count > 0 && _activePortals[0] == this)
         {
             UpdateGlobalShaderProperties();
         }
     }
     
+    /// <summary>
+    /// Synchronizes the position and rotation of detached visual elements (surface, frame) 
+    /// with the root portal transform.
+    /// </summary>
     private void UpdateSurfaceState()
     {
-        // Sync Position and Rotation from Root (this.transform)
-        // We use the Root's rotation (Quaternion) which is inherently orthogonal, removing any shear.
         _surface.transform.rotation = transform.rotation;
         
-        // Calculate position offset in Root's local space, then transform to World
-        // Note: If Root is sheared, TransformPoint uses the sheared matrix. 
-        // This puts the point "where it would be if attached", but since we apply orthogonal rotation, 
-        // the visual center is correct.
         Vector3 offset = _originalLocalPos;
-        offset.z -= 0.001f; // Epsilon offset
+        offset.z -= 0.001f; // Epsilon offset to prevent Z-fighting with the wall
         _surface.transform.position = transform.TransformPoint(offset);
         
-        // Slightly larger scale to ensure it covers the hole edges perfectly
-        _surface.transform.localScale = _originalScale * 1.000f;
+        _surface.transform.localScale = _originalScale;
         
-        // Sync Frame
         if (_frame != null)
         {
-            // Apply root rotation * local rotation
             _frame.transform.rotation = transform.rotation * _originalFrameLocalRot;
-            
-             // Calculate correct world position for frame
             _frame.transform.position = transform.TransformPoint(_originalFrameLocalPos);
         }
     }
 
+    /// <summary>
+    /// Updates shared shader properties used by world objects for portal clipping.
+    /// Also manages the main camera's near clip plane to prevent flickering during crossing.
+    /// </summary>
     private static void UpdateGlobalShaderProperties()
     {
         if (Camera.main == null) return;
         
-        // Cache default near clip once
         if (_cachedMainNear < 0) _cachedMainNear = Camera.main.nearClipPlane;
 
         int count = _activePortals.Count;
         
-        // --- Gestione Near Clip Plane (Anti-Flickering quando attraversi) ---
+        // --- Near Clip Plane Management (Anti-Flickering) ---
         float minDistanceToCam = 100.0f;
         Vector3 camPos = Camera.main.transform.position;
 
@@ -455,14 +480,14 @@ public class PortalLogic : MonoBehaviour
             }
         }
 
-        // Se sei vicinissimo al portale, riduci il near clip per non vedere il muro tagliato dalla camera stessa
+        // Reduce near clip when very close to a portal to prevent the camera from cutting through walls
         if (minDistanceToCam < 1.0f)
             Camera.main.nearClipPlane = 0.005f; 
         else
             Camera.main.nearClipPlane = _cachedMainNear;
 
-        // --- Calcolo Posizioni e Dimensioni per lo Shader ---
-        int shaderCount = Mathf.Min(count, 2); // Supportiamo max 2 portali per il taglio simultaneo
+        // --- Shader Coordinate and Dimension Calculation ---
+        int shaderCount = Mathf.Min(count, 2); 
         Shader.SetGlobalInt(_ID_PortalCount, shaderCount);
         
         for (int i = 0; i < shaderCount; i++)
@@ -473,14 +498,14 @@ public class PortalLogic : MonoBehaviour
             Transform surfaceT = p._surface.transform;
             Transform portalRootT = p.transform;
             
-            // 1. POSIZIONE: Usa la radice del portale (che sta sul muro)
+            // 1. POSITION: Map to the portal root center on the wall
             _portalPositions[i] = portalRootT.position;
             
-            // 2. ORIENTAMENTO: Calcola i vettori Right/Up forzando l'ortogonalità per evitare distorsioni
+            // 2. ORIENTATION: Derive orthogonal basis vectors for the clipping plane
             Vector3 surfForward = surfaceT.forward;
             Vector3 surfRight = surfaceT.right;
             
-            // Fix per portali a pavimento (Normali verticali)
+            // Specialized handling for horizontal portals (floors/ceilings)
             if (Mathf.Abs(Vector3.Dot(surfForward, Vector3.up)) > 0.9f)
             {
                  surfRight.y = 0;
@@ -491,69 +516,53 @@ public class PortalLogic : MonoBehaviour
             }
             else
             {
-                // Muro standard
+                // Standard wall portal
                 Vector3 surfUp = Vector3.Cross(surfForward, surfRight); 
                 _portalRight[i] = surfRight;
                 _portalUp[i] = surfUp;
             }
             
-            // 3. DIMENSIONI (Il Fix Importante)
-            // Invece di costanti hardcoded, usiamo il trigger collider che definisce il "buco fisico"
+            // 3. DIMENSIONS: Use the physical trigger collider bounds to define the clipping aperture
             float radX = 0.5f;
             float radY = 1.0f;
 
             if (p._disableWallCollisionTrigger != null)
             {
-                // Prendi la dimensione del box collider (che è locale)
                 Vector3 triggerSize = p._disableWallCollisionTrigger.size;
-                
-                // Prendi la scala globale (lossyScale) per adattarsi a portali scalati
-                // Nota: Usiamo lossyScale del ROOT, assumendo che il collider scalato corrisponda al buco visivo
                 Vector3 rootScale = portalRootT.lossyScale;
 
-                // Calcola il raggio (metà grandezza)
-                // Applichiamo un fattore 0.99f per essere sicuri di non sbordare oltre la cornice
+                // Apply a small safety factor (0.99) to prevent ray leaks at the frame edges
                 float clipScale = 0.99f; 
                 radX = (triggerSize.x * rootScale.x * 0.5f) * clipScale;
                 radY = (triggerSize.y * rootScale.y * 0.5f) * clipScale;
             }
             else
             {
-                // Fallback se manca il collider (usa le costanti o una dimensione standard)
+                // Fallback dimensions if collider is missing
                 radX = 0.75f; 
                 radY = 1.35f; 
             }
             
-            // Passiamo Z=1.0 e W=0.0 come parametri extra se servissero
             _portalSizes[i] = new Vector4(radX, radY, 1.0f, 0.0f);
         }
         
-        // Invia tutto allo shader globale
         Shader.SetGlobalVectorArray(_ID_PortalPositions, _portalPositions);
         Shader.SetGlobalVectorArray(_ID_PortalRight, _portalRight);
         Shader.SetGlobalVectorArray(_ID_PortalUp, _portalUp);
         Shader.SetGlobalVectorArray(_ID_PortalSizes, _portalSizes);
     }
 
+    /// <summary>
+    /// Executes the recursive rendering process for the portal's view.
+    /// Captures the scene from the perspective of the linked portal and projects it onto this portal's surface.
+    /// </summary>
     public void Render()
     {
-        if (_otherPortal == null) 
-        {
-            // Debug.Log($"{name}: Render skipped - No linked portal");
-            return;
-        }
-        if (!_isActive) 
-        {
-            // Debug.Log($"{name}: Render skipped - Not active");
-            return;
-        }
-        if (_camera == null)
-        {
-             // Debug.Log($"{name}: Render skipped - No camera");
-             return;
-        }
+        if (_otherPortal == null) return;
+        if (!_isActive) return;
+        if (_camera == null) return;
 
-        // Ensure texture
+        // Ensure the render texture matches the current screen resolution
         if (renderTexture == null || renderTexture.width != Screen.width || renderTexture.height != Screen.height)
         {
             if (renderTexture != null) renderTexture.Release();
@@ -569,11 +578,10 @@ public class PortalLogic : MonoBehaviour
         if (!Camera.main) return;
         Transform mainCamTransform = Camera.main.transform;
         
-        // Base Setup
         Matrix4x4 baseProjection = Camera.main.projectionMatrix;
         _camera.projectionMatrix = baseProjection;
         
-        // Sync culling mask but ensure Player is visible
+        // Match the main camera's culling mask but ensure the Player is rendered in the portal view
         _camera.cullingMask = Camera.main.cullingMask;
         int playerLayer = LayerMask.NameToLayer("Player");
         if (playerLayer != -1)
@@ -581,6 +589,7 @@ public class PortalLogic : MonoBehaviour
             _camera.cullingMask |= (1 << playerLayer);
         }
 
+        // Specifically hide visual clones from the portal camera to avoid recursion artifacts
         int clonedPlayerLayer = LayerMask.NameToLayer("ClonedPlayer");
         if (clonedPlayerLayer != -1)
         {
@@ -593,38 +602,16 @@ public class PortalLogic : MonoBehaviour
 
         int startIndex = 0;
 
-        // Calculate Recursion Transforms
+        // Calculate view matrices for each recursion level
         for (int i = 0; i < recursionLimit; i++)
         {
-            // Calculate matrix: Player -> LinkedPortal (Other) -> This Portal
-            // Calculate matrix: Player -> LinkedPortal (Other) -> This Portal
-            // Original Update() logic: exit * flip * entry_inv * player
-            // Here 'transform' is exit (where we render from), '_otherPortal' is entry (where player is)
-            
-            // Matrix4x4 flipMatrix = Matrix4x4.Rotate(Quaternion.Euler(0, 180, 0));
-            // But doing it every frame/iter is wasteful. 
-            // Better to inline or precalc. 
-            
-            // localToWorldMatrix = transform.localToWorldMatrix * flipMatrix * _otherPortal.transform.worldToLocalMatrix * localToWorldMatrix;
-            
-            // Wait, standard matrix multiplication order for "Apply A then B" is B * A?
-            // Unity Matrix multiplication: A * B means apply B then A? 
-            // No, Unity vectors are column vectors. M * v.
-            // So Transformations are applied Right to Left.
-            // Pos_New = M_Final * Pos.
-            // Pos_New = (A * B) * Pos = A * (B * Pos).
-            // So "A * B" means "Apply B, then Apply A".
-            
-            // We want: Player -> WorldToLocal(B) -> Flip -> LocalToWorld(A).
-            // So: A * Flip * B_inv * Player.
-            
-            // FIX: Use Stabilized Matrices to ensure strict view matching with Clone positioning
-            // and avoid shear artifacts from parent texturing/scaling.
+            // Use stabilized matrices to ensure view consistency and avoid artifacts from parent scaling/shearing
             Matrix4x4 destMatrix = GetStabilizedMatrix();
             
             PortalLogic otherLogicMat = _otherPortal.GetComponent<PortalLogic>();
             Matrix4x4 srcInverseMatrix = (otherLogicMat != null) ? otherLogicMat.GetStabilizedInverseMatrix() : _otherPortal.transform.worldToLocalMatrix;
             
+            // Apply the transformation chain: Target -> Half-Turn Flip -> Source Inverse -> Player Current
             localToWorldMatrix = destMatrix * Matrix4x4.Rotate(Quaternion.Euler(0, 180, 0)) * srcInverseMatrix * localToWorldMatrix;
             
             int renderOrderIndex = recursionLimit - i - 1;
@@ -632,22 +619,14 @@ public class PortalLogic : MonoBehaviour
             renderRotations[renderOrderIndex] = localToWorldMatrix.rotation;
         }
 
-        // Hide screen so camera can see through
+        // Briefly hide the portal surface so the camera can "see through" it to the geometry behind
         var initialShadowMode = screenRenderer.shadowCastingMode;
         screenRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly;
         
-        // Hide the view on the connected portal (so we can see through it in the render)
-        // Wait, if we are rendering View 0 (deepest), we want B's screen to be ON (showing previous frame/nothing?).
-        // Reference: linkedPortal.screen.material.SetInt ("displayMask", 0); (BEFORE LOOP)
-        // Then inside loop: if (i == startIndex) displayMask = 1.
-        // So initially B is OFF (Hole).
-        // First pass (Deepest): Turn B ON. (Show "End of Infinity").
-        // A renders. A sees B (ON). A captures B's surface.
-        // Second pass: B is still ON. A sees B (showing result of First Pass).
-        
+        // Hide the screen on the connected portal to allow depth-peeling/transparency during recursion
         if (_otherPortalMaterial != null) _otherPortalMaterial.SetInt("displayMask", 0);
 
-        // Hide the OTHER portal's frame so we don't see the back of it blocking the view
+        // Hide the other portal's frame to prevent back-face geometry from blocking the view
         PortalLogic otherLogic = _otherPortal.GetComponent<PortalLogic>();
         if (otherLogic != null) otherLogic.SetFrameActive(false);
 
@@ -655,7 +634,6 @@ public class PortalLogic : MonoBehaviour
         {
             for (int i = startIndex; i < recursionLimit; i++)
             {
-                // Check for safe position
                 if (float.IsNaN(renderPositions[i].x) || float.IsInfinity(renderPositions[i].x))
                 {
                    continue;
@@ -677,68 +655,36 @@ public class PortalLogic : MonoBehaviour
             if (otherLogic != null) otherLogic.SetFrameActive(true);
         }
 
-        // Restore
         screenRenderer.shadowCastingMode = initialShadowMode;
     }
 
-    /*
-    private bool ShouldIgnoreWallCollision(Collider col)
-    {
-        if (col.gameObject.GetComponent<TeleportableObject>() == null)
-        {
-            return false;
-        }
-
-        Bounds triggerBounds = _disableWallCollisionTrigger.bounds;
-        Bounds objBounds = col.bounds;
-        
-        Vector3 intersectionMin  = Vector3.Max(triggerBounds.min, objBounds.min);
-        Vector3 intersectionMax  = Vector3.Min(triggerBounds.max, objBounds.max);
-        Vector3 intersectionSize = intersectionMax - intersectionMin;
-
-        if (intersectionSize.x >= 0 && intersectionSize.y >= 0 && intersectionSize.z >= 0)
-        {
-            float intersectionVolume = intersectionSize.x * intersectionSize.y * intersectionSize.z;
-            float objVolume = objBounds.size.x * objBounds.size.y * objBounds.size.z;
-            if (intersectionVolume >= (objVolume * 0.5f))
-            {
-                return true;
-            }
-        }
-
-        return false;
-    }
-    */
-
-
-
-    // Reference counting for collision ignore state
-    // Key: (objectCollider, wallCollider), Value: number of portals currently ignoring this pair
-    // Collision is only restored when count reaches 0
+    /// <summary>
+    /// Global registry for collision ignore state between object colliders and portal wall colliders.
+    /// Key: (objectCollider, wallCollider), Value: number of active portals requiring this collision to be ignored.
+    /// </summary>
     private static readonly Dictionary<(Collider, Collider), int> _collisionIgnoreCount = new();
 
-    // Allow external registration of clones (e.g. from PropTeleportStrategy)
-    // to ensure they are tracked even if they spawn inside the trigger
+    /// <summary>
+    /// Manually registers a clone collider to ensure its collisions are correctly ignored by the portal's wall.
+    /// </summary>
+    /// <param name="clone">The clone's collider.</param>
     public void RegisterClone(Collider clone)
     {
         OnTriggerEnter(clone);
     }
 
-    void OnTriggerEnter(Collider other)
+    private void OnTriggerEnter(Collider other)
     {
         if (!_isActive) return;
         if (other == null) return;
         
-        // Track TeleportableObjects entering trigger
         TeleportableObject to = other.GetComponent<TeleportableObject>();
         if (to != null)
         {
-            // Prevent double-processing if already tracked
             if (_objectsInTrigger.Contains(to)) return;
 
             _objectsInTrigger.Add(to);
             
-            // Only disable collision if there's a valid destination portal
             GameObject otherPortal = GetOtherPortal();
             if (IsValidGameObject(otherPortal))
             {
@@ -753,7 +699,7 @@ public class PortalLogic : MonoBehaviour
         }
     }
 
-    void OnTriggerStay(Collider other)
+    private void OnTriggerStay(Collider other)
     {
         if (!_isActive) return;
         if (other == null) return;
@@ -762,8 +708,7 @@ public class PortalLogic : MonoBehaviour
         {
             if (!other || !other.gameObject) return;
             
-            // Check if this is a TeleportableObject that needs collision disabled
-            // This handles the case where the destination portal was created AFTER the object entered
+            // Re-check collision state in case the destination portal was added while the object was already inside
             TeleportableObject to = other.GetComponent<TeleportableObject>();
             if (to != null)
             {
@@ -774,7 +719,6 @@ public class PortalLogic : MonoBehaviour
                     if (wallCollider != null)
                     {
                         var key = (other, wallCollider);
-                        // Only disable if not already disabled (count == 0 means not in dict)
                         if (!_collisionIgnoreCount.ContainsKey(key))
                         {
                             SetWallCollisionIgnored(other, true);
@@ -784,7 +728,6 @@ public class PortalLogic : MonoBehaviour
                 }
             }
             
-            // Handle BackPhantom sync for player
             if (other.gameObject.name.ToLower() == "player")
             {
                 GameObject otherPortal = GetOtherPortal();
@@ -796,12 +739,12 @@ public class PortalLogic : MonoBehaviour
         }
         catch (System.Exception)
         {
-            // Object was destroyed mid-trigger
+            // Handle mid-trigger destruction
         }
     }
     
     /// <summary>
-    /// Helper statico per verificare se un GameObject è valido e attivo.
+    /// Static helper to verify a GameObject is valid and currently active.
     /// </summary>
     private static bool IsValidGameObject(GameObject obj)
     {
@@ -817,12 +760,11 @@ public class PortalLogic : MonoBehaviour
         }
     }
 
-    void OnTriggerExit(Collider other)
+    private void OnTriggerExit(Collider other)
     {
         if (!_isActive) return;
         if (other == null) return;
         
-        // Remove from tracking
         TeleportableObject to = null;
         try
         {
@@ -838,18 +780,15 @@ public class PortalLogic : MonoBehaviour
         {
             if (!other || !other.gameObject) return;
             
-            // Restore collision for TeleportableObjects using reference counting
             if (to != null)
             {
-                // Check if the object is far enough from the wall before restoring collision
-                // This prevents the "sudden force" when collision is restored too early
+                // Only restore collision if the object has significantly cleared the wall area 
+                // to prevent "sudden force" physics pushes.
                 if (_surface != null)
                 {
                     Vector3 localPos = _surface.transform.InverseTransformPoint(other.transform.position);
                     float distanceFromWall = Mathf.Abs(localPos.z);
                     
-                    // Only restore collision if object is far enough from wall (> 0.15 units)
-                    // This prevents physics push when object is still overlapping
                     if (distanceFromWall > 0.15f)
                     {
                         SetWallCollisionIgnored(other, false);
@@ -858,13 +797,10 @@ public class PortalLogic : MonoBehaviour
                     else
                     {
                         Debug.Log($"[PORTAL_LOGIC] OnTriggerExit: Skipped restore for {other.name} - too close to wall (dist={distanceFromWall:F2})");
-                        // Note: Collision will be restored when the object fully clears the area
-                        // or on teleportation via ForceRestoreCollision
                     }
                 }
                 else
                 {
-                    // Fallback if no surface - just restore
                     SetWallCollisionIgnored(other, false);
                 }
             }
@@ -876,31 +812,21 @@ public class PortalLogic : MonoBehaviour
         }
         catch (System.Exception)
         {
-            // Object was destroyed mid-trigger
+            // Handle mid-trigger destruction
         }
     }
 
+    /// <summary>
+    /// Empty handler for player teleport events.
+    /// </summary>
     public void OnPlayerTeleported(GameObject player)
     {
-        Collider playerCollider = player.GetComponent<Collider>();
-        if (playerCollider != null)
-        {
-            // Use ForceRestoreCollision directly or SetWallCollisionIgnored(..., true) depending on what this method did.
-            // Wait, OnPlayerTeleported calls IgnoreWallCollision(player, true) which disabled collision.
-            // But usually teleporting disables collision on ENTER.
-            // Ah, this is called by PlayerTeleportStrategy?
-            // If the player JUST teleported, we probably want to disable collision with the NEW wall?
-            // Or is this for the OLD wall?
-            // Checking usage... assuming it's for the new portal on arrival or old portal on departure?
-            // The previous code did IgnoreWallCollision(player, true), so SetWallCollisionIgnored(player, true)
-            // SetWallCollisionIgnored(playerCollider, true);
-        }
+        // Reserved for future specialized camera or logic handling post-teleport
     }
     
     /// <summary>
-    /// Restores wall collision for a specific collider. Call this on the SOURCE portal
-    /// when an object teleports away, since teleportation bypasses OnTriggerExit.
-    /// Uses ForceRestoreCollision to bypass reference counting.
+    /// Explicitly restores wall collision for a collider, bypassing the distance check.
+    /// Should be called by Source portals when an object teleports away.
     /// </summary>
     public void RestoreCollisionForObject(Collider col)
     {
@@ -909,12 +835,11 @@ public class PortalLogic : MonoBehaviour
     }
     
     /// <summary>
-    /// SINGLE POINT OF TRUTH for portal wall collision management with reference counting.
-    /// Use this method instead of calling Physics.IgnoreCollision directly.
-    /// Reference counting ensures collisions are only restored when ALL portals have released the object.
+    /// Updates the reference-counted collision ignore state between an object and the portal's wall.
+    /// The actual collision is only re-enabled when the ignore count for the specific collider pair reaches zero.
     /// </summary>
-    /// <param name="objCollider">The collider of the object (player, prop, etc.)</param>
-    /// <param name="ignore">True to disable collision (increment count), false to enable collision (decrement count)</param>
+    /// <param name="objCollider">The collider passing through the portal.</param>
+    /// <param name="ignore">True to disable collision, false to attempt restoring it.</param>
     public void SetWallCollisionIgnored(Collider objCollider, bool ignore)
     {
         if (objCollider == null) return;
@@ -926,7 +851,6 @@ public class PortalLogic : MonoBehaviour
         
         if (ignore)
         {
-            // Increment count
             if (_collisionIgnoreCount.TryGetValue(key, out int currentCount))
             {
                 _collisionIgnoreCount[key] = currentCount + 1;
@@ -934,7 +858,6 @@ public class PortalLogic : MonoBehaviour
             }
             else
             {
-                // First time - actually disable collision
                 _collisionIgnoreCount[key] = 1;
                 Physics.IgnoreCollision(objCollider, wallCollider, true);
                 Debug.Log($"[PORTAL_LOGIC] SetWallCollisionIgnored: {objCollider.name} vs {wallCollider.name} DISABLED (count=1)");
@@ -942,12 +865,10 @@ public class PortalLogic : MonoBehaviour
         }
         else
         {
-            // Decrement count
             if (_collisionIgnoreCount.TryGetValue(key, out int currentCount))
             {
                 if (currentCount <= 1)
                 {
-                    // Last one - actually enable collision
                     _collisionIgnoreCount.Remove(key);
                     Physics.IgnoreCollision(objCollider, wallCollider, false);
                     Debug.Log($"[PORTAL_LOGIC] SetWallCollisionIgnored: {objCollider.name} vs {wallCollider.name} ENABLED (count=0)");
@@ -958,12 +879,12 @@ public class PortalLogic : MonoBehaviour
                     Debug.Log($"[PORTAL_LOGIC] SetWallCollisionIgnored: {objCollider.name} vs {wallCollider.name} count-- = {currentCount - 1}");
                 }
             }
-            // If not in dictionary, collision is already enabled - nothing to do
         }
     }
     
     /// <summary>
-    /// Force restore collision regardless of count. Use when object is destroyed or teleported.
+    /// Forcibly restores collision for a collider pair, ignoring any existing reference counts.
+    /// Used when objects are destroyed or teleported out of the portal's immediate vicinity.
     /// </summary>
     public void ForceRestoreCollision(Collider objCollider)
     {
@@ -982,7 +903,7 @@ public class PortalLogic : MonoBehaviour
     }
     
     /// <summary>
-    /// Gets the wall collider (parent surface) of this portal.
+    /// Retrieves the Collider component of the wall (parent) this portal is attached to.
     /// </summary>
     public Collider GetWallCollider()
     {
@@ -990,18 +911,22 @@ public class PortalLogic : MonoBehaviour
         return parentSurface != null ? parentSurface.GetComponent<Collider>() : null;
     }
 
-    // DEPRECATED: Use SetWallCollisionIgnored instead
+    /// <summary>
+    /// Legacy wrapper for collision management. Deprecated in favor of SetWallCollisionIgnored.
+    /// </summary>
     private void IgnoreWallCollision(Collider other, bool enable)
     {
         SetWallCollisionIgnored(other, enable);
     }
 
+    /// <summary>
+    /// Resets all collision ignore states specifically associated with this portal's wall.
+    /// </summary>
     private void ResetIgnoredCollisions()
     {
         Collider wallCollider = GetWallCollider();
         if (wallCollider == null) return;
 
-        // Find and remove all entries for this wall from the static dictionary
         var keysToRemove = new List<(Collider, Collider)>();
         foreach (var kvp in _collisionIgnoreCount)
         {
@@ -1028,50 +953,44 @@ public class PortalLogic : MonoBehaviour
         }
     }
     
-    void SetupObliqueClipPlane(Camera cam, Matrix4x4 baseProjection)
+    /// <summary>
+    /// Configures the portal camera's projection matrix to use an oblique clip plane.
+    /// This prevents geometry behind the portal from being rendered.
+    /// </summary>
+    private void SetupObliqueClipPlane(Camera cam, Matrix4x4 baseProjection)
     {
         cam.projectionMatrix = baseProjection;
 
         Vector3 portalPos = transform.position;
         Vector3 portalNormal = transform.forward;
         
-        // Calculate plane in camera space
         Vector4 cameraSpaceClipPlane = CameraSpacePlane(cam, portalPos, portalNormal, 1.0f);
-        
-        // Calculate distance for safety check
-        // Plane equation: Ax + By + Cz + D = 0.
-        // Distance from origin (0,0,0) to plane (nx, ny, nz, d) is D (if normal is normalized).
-        // Camera is at origin in Camera Space. 
-        // So distance is cameraSpaceClipPlane.w?
-        // Let's verify: CameraSpacePlane returns (nx, ny, nz, -dot(cpos, cnormal)).
-        // So w is -distance. 
         float camSpaceDst = -cameraSpaceClipPlane.w;
         
         if (Mathf.Abs(camSpaceDst) > nearClipLimit)
         {
-            // Use Unity's built-in calculation which handles the projection modification
             cam.projectionMatrix = cam.CalculateObliqueMatrix(cameraSpaceClipPlane);
         }
     }
 
-    static Vector4 CameraSpacePlane(Camera cam, Vector3 pos, Vector3 normal, float sideSign)
+    /// <summary>
+    /// Calculates a clip plane in the camera's local space.
+    /// Includes a small depth offset to prevent Z-fighting at the aperture edges.
+    /// </summary>
+    private static Vector4 CameraSpacePlane(Camera cam, Vector3 pos, Vector3 normal, float sideSign)
     {
-        // Offset the clip plane slightly INTO the portal to ensure the frame geometry is fully clipped
-        // This fixes artifacts when portals are parallel (frame extends past the zero-offset plane)
-        // Keep offset small (0.02) to avoid interacting with nearClipLimit and causing flashing
-        // Offset the clip plane slightly INTO the portal to ensure the frame geometry is fully clipped
-        // PREVIOUSLY: 0.02f (2cm) -> Caused a visible gap/seam with clones
-        // FIX: Reduced to 0.001f (1mm) to minimize the gap while still avoiding Z-fighting.
+        // Maintain a tiny offset (1mm) to prevent Z-fighting while avoiding visible gaps in clones
         Vector3 offsetPos = pos + normal * 0.001f;
         Matrix4x4 m = cam.worldToCameraMatrix;
         Vector3 cpos = m.MultiplyPoint(offsetPos);
-        // Vector3 point = m.inverse.MultiplyPoint(new Vector3(0.0f, 0.0f, 0.0f));
-        // cpos -= new Vector3(0.0f, point.y, 0.0f);
         Vector3 cnormal = m.MultiplyVector(normal).normalized * sideSign;
         return new Vector4(cnormal.x, cnormal.y, cnormal.z, -Vector3.Dot(cpos, cnormal));
     }
 
-    static void CalculateObliqueMatrix(ref Matrix4x4 projection, Vector4 clipPlane)
+    /// <summary>
+    /// Manually calculates an oblique projection matrix. (Legacy implementation reference)
+    /// </summary>
+    private static void CalculateObliqueMatrix(ref Matrix4x4 projection, Vector4 clipPlane)
     {
         Vector4 q = projection.inverse * new Vector4(
             Sgn(clipPlane.x),
@@ -1089,18 +1008,15 @@ public class PortalLogic : MonoBehaviour
 
     private static float Sgn(float a)
     {
-        if (a > 0.0f)
-        {
-            return 1.0f;
-        }
-        if (a < 0.0f)
-        {
-            return -1.0f;
-        }
-        
+        if (a > 0.0f) return 1.0f;
+        if (a < 0.0f) return -1.0f;
         return 0.0f;
     }
 
+    /// <summary>
+    /// Sets the functional status of the portal and notifies the linked portal to update its visuals.
+    /// </summary>
+    /// <param name="b">True to enable, false to disable.</param>
     public void EnablePortal(bool b)
     {
         _isActive = b;
@@ -1110,67 +1026,55 @@ public class PortalLogic : MonoBehaviour
         }
     }
 
-    public bool IsActive()
+    /// <summary>
+    /// Checks if the portal is currently functional.
+    /// </summary>
+    public bool IsPortalActive()
     {
         return _isActive;
     }
 
+    /// <summary>
+    /// Returns the dot product between the portal's forward vector and the world Up vector.
+    /// Used to determine surface orientation.
+    /// </summary>
     public float GetPortalTilt()
     {
         return Vector3.Dot(transform.forward, Vector3.up);
     }
 
     /// <summary>
-    /// Returns a matrix that represents the portal's transform using the Stabilized Rotation.
-    /// This effectively removes any shear or tilt caused by parent scaling, treating the portal
-    /// as a pure window with the enforced orientation.
+    /// Returns a coordinate matrix representing the portal's transform using a shear-stabilized rotation.
     /// </summary>
     public Matrix4x4 GetStabilizedMatrix()
     {
-        // Use Root Position, Stabilized Rotation, and One Scale
         return Matrix4x4.TRS(transform.position, GetStabilizedRotation(), Vector3.one);
     }
 
     /// <summary>
-    /// Returns the inverse of the Stabilized Matrix.
-    /// Used for transforming points into the portal's stabilized local space.
+    /// Returns the inverse of the shear-stabilized coordinate matrix.
     /// </summary>
     public Matrix4x4 GetStabilizedInverseMatrix()
     {
         return Matrix4x4.TRS(transform.position, GetStabilizedRotation(), Vector3.one).inverse;
     }
 
-
-    // === Stabilized Helper Methods for Floor Portals ===
-    
     /// <summary>
-    /// Gets the stabilized rotation of the portal surface.
-    /// For wall portals, this is just the transform rotation.
-    /// For floor/ceiling portals, this enforces a purely horizontal Right vector
-    /// to match the visual clipping and prevent trapezoidal distortion/shifts.
+    /// Calculates a "stabilized" rotation for the portal. 
+    /// For horizontal portals (floors/ceilings), it enforces a strictly horizontal Right basis vector 
+    /// to fix trapezoidal rendering artifacts and crossing shifts.
     /// </summary>
     public Quaternion GetStabilizedRotation()
     {
-        // FIX: Use the Root transform instead of Surface for orientation basis.
-        // Direct root transform is set immediately on instantiation/placement,
-        // while Surface.transform might be uninitialized (identity) until the first LateUpdate.
         Transform t = transform;
-        
         Vector3 surfForward = t.forward;
         Vector3 surfRight = t.right;
         
-        // Check for Floor/Ceiling alignment (Vertical Normal)
-        // If so, FLATTEN the basis to avoid trapezoidal intersection with the floor
-        // caused by micro-tilts in the X/Z rotation.
+        // Flatten the basis for vertical surfaces
         if (Mathf.Abs(Vector3.Dot(surfForward, Vector3.up)) > 0.9f)
         {
              surfRight.y = 0;
              surfRight.Normalize();
-             
-             // Re-derive Up from Forward and the now-horizontal Right.
-             // Unity is Left-Handed: Cross(Forward, Right) = Up? 
-             // Z x X = Y.
-             // So Up = Cross(Forward, Right).
              Vector3 surfUp = Vector3.Cross(surfForward, surfRight);
              
              return Quaternion.LookRotation(surfForward, surfUp);
@@ -1180,28 +1084,24 @@ public class PortalLogic : MonoBehaviour
     }
 
     /// <summary>
-    /// Transforms a point from world space to local space, using the STABILIZED rotation.
-    /// Use this for Teleportation logic to match the visual clipping.
+    /// Transforms a point from world space to the portal's stabilized local coordinate system.
     /// </summary>
     public static Vector3 InverseTransformPointStabilized(PortalLogic portal, Vector3 worldPos)
     {
-        // P_local = Rot_inv * (P_world - P_origin)
         Vector3 localPos = worldPos - portal.transform.position;
         return Quaternion.Inverse(portal.GetStabilizedRotation()) * localPos;
     }
 
     /// <summary>
-    /// Transforms a point from local space to world space, using the STABILIZED rotation.
-    /// Use this for Teleportation logic to match the visual clipping.
+    /// Transforms a point from the portal's stabilized local space to world space.
     /// </summary>
     public static Vector3 TransformPointStabilized(PortalLogic portal, Vector3 localPos)
     {
-        // P_world = P_origin + (Rot * P_local)
         return portal.transform.position + (portal.GetStabilizedRotation() * localPos);
     }
 
     /// <summary>
-    /// Transforms a direction from world space to local space, using the STABILIZED rotation.
+    /// Transforms a direction vector to the portal's stabilized local basis.
     /// </summary>
     public static Vector3 InverseTransformDirectionStabilized(PortalLogic portal, Vector3 worldDir)
     {
@@ -1209,34 +1109,41 @@ public class PortalLogic : MonoBehaviour
     }
 
     /// <summary>
-    /// Transforms a direction from local space to world space, using the STABILIZED rotation.
+    /// Transforms a direction vector from the portal's stabilized local basis to world space.
     /// </summary>
     public static Vector3 TransformDirectionStabilized(PortalLogic portal, Vector3 localDir)
     {
         return portal.GetStabilizedRotation() * localDir;
     }
 
-    // === Static Helpers for Unscaled (Shear-Free) Transformations ===
-    // These methods ignore the scale/shear of the hierarchy and strictly use Position and Rotation.
-    
+    /// <summary>
+    /// Transforms a point to local space ignoring any shear or hierarchy scaling.
+    /// </summary>
     public static Vector3 InverseTransformPointUnscaled(Transform t, Vector3 worldPos)
     {
-        // Vector form of Matrix4x4.TRS(t.position, t.rotation, Vector3.one).inverse.MultiplyPoint3x4(worldPos)
         Vector3 localPos = worldPos - t.position;
         return Quaternion.Inverse(t.rotation) * localPos;
     }
 
+    /// <summary>
+    /// Transforms a point to world space ignoring any shear or hierarchy scaling.
+    /// </summary>
     public static Vector3 TransformPointUnscaled(Transform t, Vector3 localPos)
     {
-        // Vector form of Matrix4x4.TRS(t.position, t.rotation, Vector3.one).MultiplyPoint3x4(localPos)
         return t.position + (t.rotation * localPos);
     }
 
+    /// <summary>
+    /// Transforms a direction to local space ignoring any shear or hierarchy scaling.
+    /// </summary>
     public static Vector3 InverseTransformDirectionUnscaled(Transform t, Vector3 worldDir)
     {
         return Quaternion.Inverse(t.rotation) * worldDir;
     }
 
+    /// <summary>
+    /// Transforms a direction to world space ignoring any shear or hierarchy scaling.
+    /// </summary>
     public static Vector3 TransformDirectionUnscaled(Transform t, Vector3 localDir)
     {
         return t.rotation * localDir;

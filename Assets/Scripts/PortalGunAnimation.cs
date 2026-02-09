@@ -1,85 +1,107 @@
 using UnityEngine;
 using System.Collections;
 
+/// <summary>
+/// Manages the visual feedback for the portal gun, including material color transitions and particle effects during firing.
+/// </summary>
 public class PortalGunAnimation : MonoBehaviour
 {
-    [Header("Riferimenti")]
-    [Tooltip("Trascina qui l'oggetto LastActionDetail")]
+    [Header("References")]
+    /// <summary> The renderer whose material will be animated (the "LastActionDetail" part of the gun). </summary>
+    [Tooltip("The Renderer for the detail strip on the gun.")]
     [SerializeField] private Renderer detailRenderer; 
-    [Tooltip("Punto di generazione delle particelle")]
+    /// <summary> The point in space where particles will be spawned. </summary>
+    [Tooltip("Ejection point for firing particles.")]
     [SerializeField] private Transform particlePoint;
-    [Tooltip("Prefab del sistema particellare da generare")]
+    /// <summary> The particle system prefab to spawn when firing. </summary>
+    [Tooltip("Prefab for muzzle flash particles.")]
     [SerializeField] private ParticleSystem particlePrefab;
     
-    [Header("Colori Portal")]
-    // Blu Portal (Atlas)
+    [Header("Portal Colors")]
+    /// <summary> Color for the blue (Atlas) portal effects. </summary>
     public Color32 colorA = new Color32(0, 180, 255, 255);  
-    // Arancione Portal (P-Body)
+    /// <summary> Color for the orange (P-Body) portal effects. </summary>
     public Color32 colorB = new Color32(255, 120, 0, 255); 
-    // Colore Neutrale (61A6B7)
+    /// <summary> The default neutral color when not firing. </summary>
     public Color32 idleColor = new Color32(97, 166, 183, 255);
 
-    [Header("Impostazioni Animazione")]
-    public float shotTransitionDuration = 0.2f; // Tempo per andare al colore di sparo
-    public float returnToIdleDuration = 0.4f;   // Tempo per tornare idle
+    [Header("Animation Settings")]
+    /// <summary> Duration of the transition from idle to the shot color. </summary>
+    public float shotTransitionDuration = 0.2f;
+    /// <summary> Duration of the transition back to the idle color. </summary>
+    public float returnToIdleDuration = 0.4f;
 
+    /// <summary> The instanced material belonging to the detail renderer. </summary>
     private Material _mat;
     
-    // Variabili per tracciare lo stato corrente dell'animazione
+    /// <summary> The starting color of the current animation segment. </summary>
     private Color _currentBaseColor;
+    /// <summary> The target color of the current animation segment. </summary>
     private Color _currentTargetColor;
-    private float _currentT; // Valore tra 0 e 1 che rappresenta il progresso VISIVO (Mathf.SmoothStep)
+    /// <summary> Normalized progress (0 to 1) of the visual transition. </summary>
+    private float _currentT;
     
+    /// <summary> Reference to the currently running animation coroutine. </summary>
     private Coroutine _animationCoroutine;
 
+    /// <summary>
+    /// Initializes the material and prepares the initial idle state.
+    /// </summary>
     void Start()
     {
         if (detailRenderer != null)
         {
-            // Crea un'istanza unica del materiale
             _mat = detailRenderer.material;
             
-            // Stato iniziale: tutto idle
             _currentBaseColor = idleColor;
             _currentTargetColor = idleColor;
-            _currentT = 1.0f; // Completamente sul target
+            _currentT = 1.0f;
 
-            // Inizializzazione Shader
             _mat.SetColor("_Color_Base", idleColor);
             _mat.SetColor("_Color_Target", idleColor);
             _mat.SetFloat("_Progress", 1.0f);
         }
         else
         {
-            Debug.LogError($"Renderer non trovato su {gameObject.name}. Trascina il LastActionDetail nell'Inspector.");
+            Debug.LogError($"Renderer not found on {gameObject.name}. Please assign detailRenderer in the Inspector.");
         }
     }
 
-    // Chiamato da fuori per il portale Blu
+    /// <summary>
+    /// Triggers the visual effects for a blue portal shot.
+    /// </summary>
     public void Launch_Blue()
     {
         SpawnParticle(colorA);
         HandleShot(colorA);
     }
 
-    // Chiamato da fuori per il portale Arancione
+    /// <summary>
+    /// Triggers the visual effects for an orange portal shot.
+    /// </summary>
     public void Launch_Red()
     {
         SpawnParticle(colorB);
         HandleShot(colorB);
     }
 
+    /// <summary>
+    /// Initiates the color transition sequence for a shot.
+    /// Interrupts any existing animation and starts from the current visual color.
+    /// </summary>
+    /// <param name="shotColor">The color representing the portal type fired.</param>
     private void HandleShot(Color shotColor)
     {
-        // Se c'è un'animazione in corso, calcoliamo il colore "attuale" visibile
-        // per usarlo come base della nuova transizione.
-        // Se non c'è animazione, il colore attuale è semplicemente l'idle (o l'ultimo target raggiunto).
         Color startColor = GetCurrentApparentColor();
 
         if (_animationCoroutine != null) StopCoroutine(_animationCoroutine);
         _animationCoroutine = StartCoroutine(ShotSequence(startColor, shotColor));
     }
 
+    /// <summary>
+    /// Spawns a firing particle effect with the specified color at the particle point.
+    /// </summary>
+    /// <param name="color">The color to apply to the particle system.</param>
     private void SpawnParticle(Color color)
     {
         if (particlePoint != null && particlePrefab != null)
@@ -90,35 +112,41 @@ public class PortalGunAnimation : MonoBehaviour
         }
     }
 
+    /// <summary>
+    /// Calculates the current apparent color based on the animation progress.
+    /// </summary>
+    /// <returns>The interpolated color currently visible on the gun.</returns>
     private Color GetCurrentApparentColor()
     {
-        // Stimiamo il colore attuale basandoci sul progresso dell'animazione interrotta.
-        // Nota: _currentT è già "curvato" (smoothstep), quindi possiamo usarlo per un Lerp lineare tra i colori.
         return Color.Lerp(_currentBaseColor, _currentTargetColor, _currentT);
     }
 
+    /// <summary>
+    /// Orchestrates the full shot sequence: transition to shot color, then return to idle.
+    /// </summary>
+    /// <param name="startColor">The color the gun starts from.</param>
+    /// <param name="shotColor">The specific color of the portal shot.</param>
     private IEnumerator ShotSequence(Color startColor, Color shotColor)
     {
-        // FASE 1: Transizione verso il colore dello sparo
         yield return StartCoroutine(AnimateToColor(startColor, shotColor, shotTransitionDuration));
-
-        // FASE 2: Ritorno al colore Idle
-        // Nota: Il "startColor" per il ritorno è esattamente il "shotColor" appena raggiunto.
         yield return StartCoroutine(AnimateToColor(shotColor, idleColor, returnToIdleDuration));
     }
 
+    /// <summary>
+    /// Performs a smooth color transition over a specified duration by updating shader properties.
+    /// </summary>
+    /// <param name="fromColor">Starting color.</param>
+    /// <param name="toColor">Target color.</param>
+    /// <param name="duration">How long the transition should take.</param>
     private IEnumerator AnimateToColor(Color fromColor, Color toColor, float duration)
     {
-        // Impostiamo lo stato interno per questo segmento
         _currentBaseColor = fromColor;
         _currentTargetColor = toColor;
         _currentT = 0f;
 
-        // Impostiamo shader
         _mat.SetColor("_Color_Base", fromColor);
         _mat.SetColor("_Color_Target", toColor);
-        // Resettiamo shader progress (assume che lo shader usi una logica tipo Lerp/Mix o Wipe)
-        // Se lo shader usa softness, partire da -softness assicura che il colore Base sia pieno all'inizio.
+
         float softness = _mat.HasProperty("_Softness") ? _mat.GetFloat("_Softness") : 0.2f;
         _mat.SetFloat("_Progress", -softness);
 
@@ -129,10 +157,8 @@ public class PortalGunAnimation : MonoBehaviour
             elapsed += Time.deltaTime;
             float rawT = Mathf.Clamp01(elapsed / duration);
             
-            // Usiamo SmoothStep per il "flusso" visivo
             _currentT = Mathf.SmoothStep(0, 1, rawT);
             
-            // Mappiamo il nostro t (0..1) al range dello shader (-softness..1)
             float shaderProgress = Mathf.Lerp(-softness, 1f, _currentT);
             
             _mat.SetFloat("_Progress", shaderProgress);
@@ -140,7 +166,6 @@ public class PortalGunAnimation : MonoBehaviour
             yield return null;
         }
 
-        // Assicuriamoci di finire puliti
         _currentT = 1.0f;
         _mat.SetFloat("_Progress", 1.0f);
     }

@@ -10,49 +10,97 @@ using UnityEngine;
 [RequireComponent(typeof(LineRenderer))]
 public class LaserEmitter : MonoBehaviour
 {
+    /// <summary>
+    /// The LineRenderer component used for the primary laser segment.
+    /// </summary>
     private LineRenderer _laser;
 
+    /// <summary>
+    /// A list of LineRenderer components used for laser replicas (reflections, portal passages).
+    /// </summary>
     private List<LineRenderer> _replicas;
+
+    /// <summary>
+    /// The current index in the replicas pool.
+    /// </summary>
     private int _replicaIdx;
 
+    /// <summary>
+    /// Whether the laser is currently active and emitting.
+    /// </summary>
     [Header("Laser Parameters")]
     [Tooltip("Whether the laser is currently active and emitting.")]
     [SerializeField] private bool       _isActive = true;
 
+    /// <summary>
+    /// If true, this emitter acts as a reflector (e.g., a redirection cube) rather than a source.
+    /// </summary>
     [Tooltip("If true, this emitter acts as a reflector (e.g., a redirection cube) rather than a source.")]
     [SerializeField] private bool       _canReflect = false;
 
+    /// <summary>
+    /// The origin point from which the laser is emitted.
+    /// </summary>
     [Tooltip("The origin point from which the laser is emitted.")]
     [SerializeField] private GameObject _origin;
 
+    /// <summary>
+    /// Layers that the laser can hit and interact with.
+    /// </summary>
     [Tooltip("Layers that the laser can hit and interact with.")]
     [SerializeField] private LayerMask  _hitMask = ~0;
 
+    /// <summary>
+    /// Maximum distance the laser travels if it doesn't hit anything.
+    /// </summary>
     [Tooltip("Maximum distance the laser travels if it doesn't hit anything.")]
     [SerializeField] private float      _laserFallbackDistance = 150f;
 
+    /// <summary>
+    /// Maximum number of laser segments (reflections/portal passages) allowed.
+    /// </summary>
     [Tooltip("Maximum number of laser segments (reflections/portal passages) allowed.")]
     [SerializeField] private int        _maxReplica = 10;
 
+    /// <summary>
+    /// Color of the laser beam.
+    /// </summary>
     [Header("Laser Style")]
     [Tooltip("Color of the laser beam.")]
     [SerializeField] private Color laserColor;
 
+    /// <summary>
+    /// Width of the laser beam.
+    /// </summary>
     [Tooltip("Width of the laser beam.")]
     [SerializeField] private float laserWidth;
 
+    /// <summary>
+    /// The last redirection cube that was activated by this laser.
+    /// </summary>
     private LaserEmitter _lastActivatedCube;
+
+    /// <summary>
+    /// The last laser catcher that was activated by this laser.
+    /// </summary>
     private LaserCatcher _lastActivatedCatcher;
 
+    /// <summary>
+    /// The redirection cube hit by the laser in the current frame.
+    /// </summary>
     private LaserEmitter _hitCubeThisFrame;
+
+    /// <summary>
+    /// The laser catcher hit by the laser in the current frame.
+    /// </summary>
     private LaserCatcher _hitCatcherThisFrame;
 
-
+    /// <summary>
+    /// Initializes the laser emitter, line renderer, and replica pool.
+    /// </summary>
     private void Start()
     {
         if (_origin == null) return;
-        GameObject player = Managers.Player.GetPlayer();
-
         _laser = GetComponent<LineRenderer>();
         LaserStyleInitialization(_laser);
 
@@ -62,6 +110,9 @@ public class LaserEmitter : MonoBehaviour
         _lastActivatedCatcher = null;
     }
 
+    /// <summary>
+    /// Updates the laser emission every frame in LateUpdate to ensure it accounts for object movements.
+    /// </summary>
     private void LateUpdate()
     {
         if (_isActive)
@@ -99,7 +150,6 @@ public class LaserEmitter : MonoBehaviour
 
         ProcessLaserRaycast(_laser, _origin.transform.position, _origin.transform.forward);
 
-        // Handle Catcher Activation/Deactivation
         if (_lastActivatedCatcher != _hitCatcherThisFrame)
         {
             if (_lastActivatedCatcher != null) _lastActivatedCatcher.SetActive(false);
@@ -111,7 +161,6 @@ public class LaserEmitter : MonoBehaviour
             _lastActivatedCatcher.SetActive(true);
         }
 
-        // Handle Cube Activation/Deactivation
         if (_lastActivatedCube != _hitCubeThisFrame)
         {
             if (_lastActivatedCube != null) _lastActivatedCube.SetActive(false);
@@ -156,6 +205,9 @@ public class LaserEmitter : MonoBehaviour
     /// <summary>
     /// Handles logic when the laser hits a portal surface, attempting to teleport the beam.
     /// </summary>
+    /// <param name="hitObject">The portal surface object.</param>
+    /// <param name="hit">The RaycastHit information.</param>
+    /// <param name="direction">The incoming laser direction.</param>
     private void HandlePortalHit(GameObject hitObject, RaycastHit hit, Vector3 direction)
     {
         PortalLogic hitPortalLogic = hitObject.GetComponentInParent<PortalLogic>();
@@ -195,11 +247,11 @@ public class LaserEmitter : MonoBehaviour
     /// <summary>
     /// Handles logic when the laser hits a redirection cube (another LaserEmitter).
     /// </summary>
+    /// <param name="emitter">The LaserEmitter on the redirection cube.</param>
     private void HandleLaserCubeHit(LaserEmitter emitter)
     {
         _hitCubeThisFrame = emitter;
         
-        // Generate the reflected laser starting from the cube's emission point
         if (emitter._origin != null && _replicaIdx < _maxReplica)
         {
             Vector3 emissionPoint = emitter._origin.transform.position;
@@ -218,15 +270,16 @@ public class LaserEmitter : MonoBehaviour
     /// <summary>
     /// Handles logic when the laser hits a LaserCatcher.
     /// </summary>
+    /// <param name="hitObject">The laser catcher object.</param>
+    /// <param name="catcher">The LaserCatcher component.</param>
+    /// <param name="hit">The RaycastHit information.</param>
     private void HandleCatcherHit(GameObject hitObject, LaserCatcher catcher, RaycastHit hit)
     {
-        // Simple bounding box check approximation or distance check
         Collider col = hitObject.GetComponent<BoxCollider>();
         if (col != null)
         {
             Vector3 catcherCenter = col.bounds.center;
             
-            // Logic to check if hit point is close enough to center/receiver area
             bool isWithinRadius = Mathf.Abs(hit.point.x - catcherCenter.x) <= catcher.CatchRadius 
                             && Mathf.Abs(hit.point.y - catcherCenter.y) <= catcher.CatchRadius;
             
@@ -237,7 +290,6 @@ public class LaserEmitter : MonoBehaviour
         }
         else
         {
-             // Fallback if no box collider, assign anyway or perform distance check
              _hitCatcherThisFrame = catcher;
         }
     }
@@ -245,6 +297,10 @@ public class LaserEmitter : MonoBehaviour
     /// <summary>
     /// Recursively shoots laser replicas through portals.
     /// </summary>
+    /// <param name="rayHit">The RaycastHit at the portal entrance.</param>
+    /// <param name="srcPortal">The entry portal.</param>
+    /// <param name="destPortal">The exit portal.</param>
+    /// <param name="incomingLaserDirection">The incoming laser direction.</param>
     private void ShootReplicasRecursively(RaycastHit rayHit, GameObject srcPortal, GameObject destPortal, Vector3 incomingLaserDirection)
     {
         if (_replicaIdx >= _maxReplica) return;
@@ -258,7 +314,6 @@ public class LaserEmitter : MonoBehaviour
         Vector3 exitDirection  = destPortal.transform.TransformDirection(localDirection);
         Vector3 finalDirection = Quaternion.AngleAxis(180, destPortal.transform.up) * exitDirection;
 
-        // "Nudge" the start point slightly out of the portal to avoid self-collision
         Vector3 safeExitPoint = exitPoint + finalDirection * 0.01f; 
 
         LineRenderer curr = GetNthReplicaAndIncrementCounter();
@@ -274,6 +329,7 @@ public class LaserEmitter : MonoBehaviour
     /// <summary>
     /// Applies visual style (color, width, material) to a LineRenderer.
     /// </summary>
+    /// <param name="laser">The LineRenderer to style.</param>
     private void LaserStyleInitialization(LineRenderer laser)
     {
         Shader shader = Shader.Find("Universal Render Pipeline/Unlit");
@@ -295,6 +351,7 @@ public class LaserEmitter : MonoBehaviour
     /// <summary>
     /// Pre-instantiates a pool of LineRenderer GameObjects to be used as laser segments.
     /// </summary>
+    /// <param name="lasers">The list of replicas to initialize.</param>
     private void InitializeLaserReplicas(List<LineRenderer> lasers)
     {
         _replicaIdx = 0;
@@ -312,7 +369,7 @@ public class LaserEmitter : MonoBehaviour
     }
 
     /// <summary>
-    /// Resets all laser replicas to be invisible/inactive.
+    /// Resets all laser replicas to be invisible and resets the pool index.
     /// </summary>
     private void ResetReplicas()
     {
@@ -327,8 +384,9 @@ public class LaserEmitter : MonoBehaviour
     }
     
     /// <summary>
-    /// Gets the next available LineRenderer from the pool.
+    /// Gets the next available LineRenderer from the pool and increments the counter.
     /// </summary>
+    /// <returns>The LineRenderer to use, or null if the pool is exhausted.</returns>
     private LineRenderer GetNthReplicaAndIncrementCounter()
     {
         if (_replicaIdx < _replicas.Count)
@@ -343,6 +401,7 @@ public class LaserEmitter : MonoBehaviour
     /// <summary>
     /// Checks if this emitter is configured to reflect lasers (like a redirection cube).
     /// </summary>
+    /// <returns>True if it can reflect, false otherwise.</returns>
     public bool CanReflect()
     {
         return _canReflect;

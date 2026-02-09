@@ -1,14 +1,21 @@
 using UnityEngine;
 
+/// <summary>
+/// Component that handles activation based on pressure or interaction.
+/// </summary>
 public class ActivatePress : MonoBehaviour
 {
-    // Start is called once before the first execution of Update after the MonoBehaviour is created
+    /// <summary>
+    /// Called once before the first execution of Update.
+    /// </summary>
     void Start()
     {
         
     }
 
-    // Update is called once per frame
+    /// <summary>
+    /// Called once per frame.
+    /// </summary>
     void Update()
     {
         

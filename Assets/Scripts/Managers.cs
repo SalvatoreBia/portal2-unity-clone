@@ -1,8 +1,11 @@
 using UnityEngine;
 using System.Collections;
 using System.Collections.Generic;
-using System.Runtime.Serialization;
 
+/// <summary>
+/// Central hub for accessing and initializing global game managers.
+/// Ensures all managers are started in the correct sequence.
+/// </summary>
 [RequireComponent(typeof(PortalManager))]
 [RequireComponent(typeof(PlayerManager))]
 [RequireComponent(typeof(ObjectManager))]
@@ -10,13 +13,23 @@ using System.Runtime.Serialization;
 [RequireComponent(typeof(GameMenuManager))]
 public class Managers : MonoBehaviour {
 
+    /// <summary> Singleton access to the PortalManager. </summary>
     public static PortalManager Portal {get; private set;}
+    /// <summary> Singleton access to the PlayerManager. </summary>
     public static PlayerManager Player {get; private set;}
+    /// <summary> Singleton access to the ObjectManager. </summary>
     public static ObjectManager Objects {get; private set;}
+    /// <summary> Singleton access to the SoundManager. </summary>
     public static SoundManager Sound {get; private set;}
+    /// <summary> Singleton access to the GameMenuManager. </summary>
     public static GameMenuManager GameMenu {get; set;}
+
+    /// <summary> The list of managers to be initialized in order. </summary>
     private List<IGameManager> _startSequence;
     
+    /// <summary>
+    /// Initializes singleton references and starts the manager initialization sequence.
+    /// </summary>
     void Awake() {
         Portal = GetComponent<PortalManager>();
         Player = GetComponent<PlayerManager>();
@@ -32,6 +45,11 @@ public class Managers : MonoBehaviour {
         _startSequence.Add(GameMenu);
         StartCoroutine(StartupManagers());
     }
+
+    /// <summary>
+    /// Coroutine that iterates through the start sequence, calling Startup on each manager
+    /// and waiting until all reports are in the Started status.
+    /// </summary>
     private IEnumerator StartupManagers() {
         foreach (IGameManager manager in _startSequence) {
             manager.Startup();

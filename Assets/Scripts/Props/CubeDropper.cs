@@ -7,19 +7,43 @@ using System.Collections;
 /// </summary>
 public class CubeDropper : MonoBehaviour
 {
+    /// <summary>
+    /// The Companion Cube prefab to instantiate.
+    /// </summary>
     [Header("Configuration")]
     [Tooltip("The Companion Cube prefab to instantiate.")]
     [SerializeField] private GameObject companionCubePrefab;
 
+    /// <summary>
+    /// The SoundSource component used to play sounds.
+    /// </summary>
     [Header("Audio")]
     [Tooltip("The SoundSource component used to play sounds.")]
     [SerializeField] private SoundSource soundSource;
 
+    /// <summary>
+    /// The currently active CompanionCube instance in the world.
+    /// </summary>
     private CompanionCube currentCube;
+
+    /// <summary>
+    /// The next CompanionCube instance being prepared inside the dropper.
+    /// </summary>
     private CompanionCube nextCube;
+
+    /// <summary>
+    /// The Animator component for the dropper mechanism.
+    /// </summary>
     private Animator animator;
+
+    /// <summary>
+    /// Flag indicating if the dropper is currently in the process of generating a cube.
+    /// </summary>
     private bool isGenerating = false;
 
+    /// <summary>
+    /// Initializes the component by getting the animator and preparing the first cube.
+    /// </summary>
     private void Start()
     {
         animator = GetComponent<Animator>();
@@ -36,7 +60,6 @@ public class CubeDropper : MonoBehaviour
         
         isGenerating = true;
         
-        // Destroy the previous cube if it still exists
         if (currentCube != null)
         {
             Destroy(currentCube.gameObject);
@@ -70,15 +93,16 @@ public class CubeDropper : MonoBehaviour
         GameObject instance = Instantiate(companionCubePrefab, transform);
         nextCube = instance.GetComponent<CompanionCube>();
         
-        // Position the cube inside the dropper
         nextCube.transform.localPosition = new Vector3(0, 0.75f, 0);
         nextCube.transform.localRotation = Quaternion.identity;
         
-        // Disable physics and interaction until dropped
         nextCube.GetComponent<Rigidbody>().isKinematic = true;
         nextCube.CanPickup = false;
     }
 
+    /// <summary>
+    /// Plays the sound effect for opening the dropper mechanism.
+    /// </summary>
     private void PlayOpenSound()
     {
         if (soundSource != null)
@@ -87,26 +111,26 @@ public class CubeDropper : MonoBehaviour
         }
     }
 
+    /// <summary>
+    /// Coroutine that handles the sequence of dropping the cube and closing the dropper.
+    /// </summary>
+    /// <returns>An IEnumerator for the coroutine.</returns>
     private IEnumerator DropAndCloseSequence()
     {
-        // Wait for the opening animation to complete
         yield return new WaitForSeconds(1f);
 
         currentCube = nextCube;
         nextCube = null;
 
-        // Release the cube
         currentCube.transform.SetParent(null, true);
         currentCube.GetComponent<Rigidbody>().isKinematic = false;
         currentCube.SetCubeGenerator(this);
         currentCube.CanPickup = true;
 
-        // Wait for the cube to clear the mechanism
         yield return new WaitForSeconds(0.5f);
 
         animator.SetBool("open", false);
 
-        // Wait for the closing animation to complete
         yield return new WaitForSeconds(1f);
 
         PrepareNextCube();

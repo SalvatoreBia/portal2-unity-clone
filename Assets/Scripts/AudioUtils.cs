@@ -1,12 +1,16 @@
 using UnityEngine;
 
+/// <summary>
+/// Utility class for handling audio-related operations in the game.
+/// </summary>
 public static class AudioUtils
 {
     /// <summary>
-    /// Plays a sound clip that persists across scene loads.
+    /// Plays a sound clip that persists across scene loads. 
+    /// It creates a temporary GameObject with an AudioSource, plays the clip, and then destroys the object.
     /// </summary>
-    /// <param name="clip">The audio clip to play.</param>
-    /// <param name="volume">The volume (0-1).</param>
+    /// <param name="clip">The AudioClip to be played.</param>
+    /// <param name="volume">The volume level for playback, ranging from 0.0 to 1.0.</param>
     public static void PlaySoundPersistent(AudioClip clip, float volume)
     {
         if (clip == null) return;
@@ -19,7 +23,6 @@ public static class AudioUtils
         source.volume = volume;
         source.Play();
 
-        // Destroy the object after the clip has finished playing
         Object.Destroy(audioObj, clip.length);
     }
 }

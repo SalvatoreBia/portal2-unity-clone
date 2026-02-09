@@ -4,54 +4,84 @@ using System.Collections.Generic;
 
 public class PlayerTeleportStrategy : ITeleportStrategy
 {
+    /// <summary>The teleportable object this strategy is attached to.</summary>
     private readonly TeleportableObject _context;
+    
+    /// <summary>Distance threshold to maintain the "inside-portal" state.</summary>
     private readonly float _teleportGraceDistance;
     
+    /// <summary>Position from the previous frame used for crossing detection.</summary>
     private Vector3 _lastPosition;
+    
+    /// <summary>Saved velocity before teleporting.</summary>
     private Vector3 _oldLinearVelocity;
+    
+    /// <summary>Saved angular velocity before teleporting.</summary>
     private Vector3 _oldAngularVelocity;
 
-    // Fix: Infinite loop detection
+    /// <summary>Timestamp of the last teleport for infinite loop detection.</summary>
     private float _lastTeleportTime = -100f;
+    
+    /// <summary>Counter for rapid consecutive teleports.</summary>
     private int _rapidTeleportCount = 0;
 
+    /// <summary>Visual clone of the player for cross-portal rendering.</summary>
     private GameObject _phantom;
     
-    // Portal tracking for LateUpdate sync
+    /// <summary>The portal being entered.</summary>
     private GameObject _currentFromPortal;
+    
+    /// <summary>The destination portal.</summary>
     private GameObject _currentToPortal;
-    private int _currentFromPortalId = -1;  // FIX: Track instance ID per verifiche più sicure
-    private int _currentToPortalId = -1;    // FIX: Track instance ID per verifiche più sicure
+    
+    /// <summary>Instance ID of the source portal for safe verification.</summary>
+    private int _currentFromPortalId = -1;
+    
+    /// <summary>Instance ID of the destination portal for safe verification.</summary>
+    private int _currentToPortalId = -1;
+    
+    /// <summary>True if the player is currently within a portal trigger zone.</summary>
     private bool _isInPortalZone;
     
-    // Fix: Cooldown to prevent teleport loops
+    /// <summary>Time at which the next teleport can occur.</summary>
     private float _teleportCooldownTime = 0f;
+    
+    /// <summary>Cooldown duration between teleports.</summary>
     private const float TELEPORT_COOLDOWN = 0.15f; 
 
+    /// <summary>Animator component on the phantom object.</summary>
     private Animator _phantomAnimator;
+    
+    /// <summary>Animator component on the player object.</summary>
     private Animator _playerAnimator;
 
+    /// <summary>Reference to the active camera pitch lerp coroutine.</summary>
     private Coroutine _cameraLerpRoutine;
+    
+    /// <summary>Dot product threshold to identify floor or ceiling portals.</summary>
     private const float FLOOR_PORTAL_DOT_THRESHOLD = 0.85f;
+    
+    /// <summary>Time taken to smooth the camera pitch when exiting a portal.</summary>
     private const float FLOOR_CAMERA_LERP_TIME = 0.35f;
+    
+    /// <summary>Minimum speed when exiting a floor portal to ensure clear exit.</summary>
     private const float MIN_FLOOR_EXIT_SPEED = 3.0f;
 
+    /// <summary>Sound source for teleportation effects.</summary>
     private readonly SoundSource _teleportSound;
     
     /// <summary>
-    /// Helper statico per verificare se un GameObject è valido (non null, non distrutto, attivo).
-    /// Cattura internamente qualsiasi MissingReferenceException.
+    /// Checks if a portal GameObject is valid (not null, not destroyed, and active).
     /// </summary>
+    /// <param name="portal">The portal GameObject to validate.</param>
+    /// <returns>True if the portal is valid and active.</returns>
     private static bool IsValidPortal(GameObject portal)
     {
         if (portal == null) return false;
         
         try
         {
-            // Unity implicit bool: false per oggetti distrutti
             if (!portal) return false;
-            
-            // Check se attivo in hierarchy
             return portal.activeInHierarchy;
         }
         catch (System.Exception)
@@ -61,7 +91,7 @@ public class PlayerTeleportStrategy : ITeleportStrategy
     }
     
     /// <summary>
-    /// Resetta completamente lo stato del portale in modo sicuro.
+    /// Completely resets the portal state, clearing portal references and destroying the phantom.
     /// </summary>
     private void ForceResetPortalState()
     {
@@ -84,6 +114,11 @@ public class PlayerTeleportStrategy : ITeleportStrategy
         }
     }
 
+    /// <summary>
+    /// Initializes a new instance of the PlayerTeleportStrategy.
+    /// </summary>
+    /// <param name="context">The teleportable context.</param>
+    /// <param name="graceDistance">The distance threshold for portal interaction.</param>
     public PlayerTeleportStrategy(TeleportableObject context, float graceDistance)
     {
         _context = context;
@@ -95,14 +130,15 @@ public class PlayerTeleportStrategy : ITeleportStrategy
         // Player physics is handled by CharacterController, no sync needed
     }
 
+    /// <summary>
+    /// Updates the portal phantom position and detects teleportation crossing.
+    /// </summary>
     public void LateUpdate()
     {
         ValidatePortalLinks();
 
-        // Sync Phantom visual position every frame if we are in the portal zone
         if (_isInPortalZone && _phantom != null)
         {
-            // FIX: Usa IsValidPortal per check sicuri
             if (!IsValidPortal(_currentFromPortal) || !IsValidPortal(_currentToPortal))
             {
                 Debug.LogWarning("[PLAYER_TELEPORT] Portal invalid in LateUpdate. Forcing reset.");
@@ -114,11 +150,9 @@ public class PlayerTeleportStrategy : ITeleportStrategy
             {
                 UpdatePhantom(_currentFromPortal, _currentToPortal);
                 
-                // Check if we are behind the portal before rendering to avoid seeing the wall
                 {
                      Vector3 localPos = PortalLogic.InverseTransformPointStabilized(_currentFromPortal.GetComponent<PortalLogic>(), _context.transform.position);
-                     // Threshold aumentata per gestire meglio cadute ad alta velocità
-                     if (localPos.z < -0.02f) // Ridotto threshold per teletrasporto più rapido
+                     if (localPos.z < -0.02f) 
                      {
                          Rigidbody rb = _context.GetComponent<Rigidbody>();
                          _oldLinearVelocity = rb.linearVelocity;
@@ -135,15 +169,18 @@ public class PlayerTeleportStrategy : ITeleportStrategy
             }
         }
         
-        // Updated at the end of the frame for accurate delta calculation
         _lastPosition = _context.transform.position;
     }
 
+    /// <summary>
+    /// Initializes portal transition when entering a portal's trigger volume.
+    /// </summary>
+    /// <param name="fromPortal">The portal being entered.</param>
+    /// <param name="toPortal">The target destination portal.</param>
     public void OnPortalEnter(GameObject fromPortal, GameObject toPortal)
     {
         Debug.Log($"[PLAYER_TELEPORT] OnPortalEnter called - FromPortal: {fromPortal?.name ?? "NULL"}, ToPortal: {toPortal?.name ?? "NULL"}");
         
-        // FIX: Usa IsValidPortal per check sicuri
         if (!IsValidPortal(fromPortal))
         {
             Debug.LogWarning("[PLAYER_TELEPORT] OnPortalEnter: fromPortal invalid. Aborting.");
@@ -182,9 +219,13 @@ public class PlayerTeleportStrategy : ITeleportStrategy
         Debug.Log("[PLAYER_TELEPORT] OnPortalExit complete. Player exited portal zone.");
     }
 
+    /// <summary>
+    /// Processes crossing detection while the player stays within the portal trigger.
+    /// </summary>
+    /// <param name="fromPortal">The current source portal.</param>
+    /// <param name="toPortal">The destination portal.</param>
     public void OnPortalStay(GameObject fromPortal, GameObject toPortal)
     {
-        // FIX: Usa IsValidPortal per check sicuri
         if (!IsValidPortal(fromPortal))
         {
             Debug.LogWarning("[PLAYER_TELEPORT] fromPortal invalid during OnPortalStay. Forcing exit.");
@@ -209,27 +250,23 @@ public class PlayerTeleportStrategy : ITeleportStrategy
             _currentToPortalId = toPortal.GetInstanceID();
             _isInPortalZone = true;
 
-            // Calculate crossing detection using Unscaled Math
             Vector3 localPosNow = PortalLogic.InverseTransformPointStabilized(fromPortal.GetComponent<PortalLogic>(), _context.transform.position);
             Vector3 localPosLast = PortalLogic.InverseTransformPointStabilized(fromPortal.GetComponent<PortalLogic>(), _lastPosition);
 
             float currentPlayerDot = localPosNow.z;
             float lastPlayerDot = localPosLast.z;
             
-            // Teleport when crossing the portal plane (Z=0) from positive to negative
             bool crossedPlane = (currentPlayerDot < 0.0f && lastPlayerDot >= 0.0f);
             
-            // Fix: Use POSITION DELTA for movement direction check
             Vector3 positionDelta = _context.transform.position - _lastPosition;
             Vector3 localDelta = PortalLogic.InverseTransformDirectionStabilized(fromPortal.GetComponent<PortalLogic>(), positionDelta);
             bool movingThroughPortal = localDelta.z < -0.001f;
             
-            // Threshold ridotta per facilitare il crossing durante cadute ad alta velocità
-            bool clearCrossing = (currentPlayerDot < -0.02f && lastPlayerDot >= 0.0f); // Ridotto da -0.05f a -0.02f
+            bool clearCrossing = (currentPlayerDot < -0.02f && lastPlayerDot >= 0.0f);
             
             if (crossedPlane && (movingThroughPortal || clearCrossing))
             {
-                Debug.Log($"[PLAYER_PORTAL_STAY_CROSSING] Crossing detected! currentDot: {currentPlayerDot:F3}, lastDot: {lastPlayerDot:F3}, crossedPlane: {crossedPlane}, moving: {movingThroughPortal}, clear: {clearCrossing}");
+                Debug.Log($"[PLAYER_PORTAL_STAY_CROSSING] Crossing detected! currentDot: {currentPlayerDot:F3}, lastDot: {lastPlayerDot:F3}");
                 Rigidbody rb = _context.GetComponent<Rigidbody>();
                 _oldLinearVelocity = rb.linearVelocity;
                 _oldAngularVelocity = rb.angularVelocity;
@@ -244,18 +281,20 @@ public class PlayerTeleportStrategy : ITeleportStrategy
         }
     }
 
+    /// <summary>
+    /// Checks if the player is currently within the active portal zone.
+    /// </summary>
+    /// <returns>True if the player is on a portal surface.</returns>
     public bool IsOnPortalSurface()
     {
         if (!_isInPortalZone) return false;
 
-        // If the portal link is gone, reset to avoid stuck "in-portal" state.
         if (!IsValidPortal(_currentFromPortal) || !IsValidPortal(_currentToPortal))
         {
             ForceResetPortalState();
             return false;
         }
 
-        // If we drifted away from the portal plane, force exit to avoid a stuck state.
         try
         {
             Vector3 localPos = PortalLogic.InverseTransformPointStabilized(_currentFromPortal.GetComponent<PortalLogic>(), _context.transform.position);
@@ -275,9 +314,10 @@ public class PlayerTeleportStrategy : ITeleportStrategy
     }
     
     /// <summary>
-    /// Verifica se il portale specificato è il portale di origine corrente per il teleport.
-    /// Usato da PortalLogic per forzare l'uscita quando il link viene perso.
+    /// Checks if the specified portal is the current source portal.
     /// </summary>
+    /// <param name="portal">The portal to check.</param>
+    /// <returns>True if the specified portal matches the current source portal.</returns>
     public bool IsCurrentFromPortal(GameObject portal)
     {
         if (!_isInPortalZone) return false;
@@ -286,7 +326,6 @@ public class PlayerTeleportStrategy : ITeleportStrategy
         
         try
         {
-            // FIX: Confronta usando l'instance ID salvato, più sicuro
             return portal.GetInstanceID() == _currentFromPortalId;
         }
         catch (System.Exception)
@@ -296,9 +335,10 @@ public class PlayerTeleportStrategy : ITeleportStrategy
     }
     
     /// <summary>
-    /// Verifica se il portale specificato è il portale di destinazione corrente per il teleport.
-    /// Usato da PortalLogic per forzare l'uscita quando il portale di destinazione viene distrutto.
+    /// Checks if the specified portal is the current target portal.
     /// </summary>
+    /// <param name="portal">The portal to check.</param>
+    /// <returns>True if the specified portal matches the current destination portal.</returns>
     public bool IsCurrentToPortal(GameObject portal)
     {
         if (!_isInPortalZone) return false;
@@ -307,7 +347,6 @@ public class PlayerTeleportStrategy : ITeleportStrategy
         
         try
         {
-            // FIX: Confronta usando l'instance ID salvato, più sicuro
             return portal.GetInstanceID() == _currentToPortalId;
         }
         catch (System.Exception)
@@ -316,11 +355,13 @@ public class PlayerTeleportStrategy : ITeleportStrategy
         }
     }
 
+    /// <summary>
+    /// Validates currently tracked portal links and resets state if they are lost.
+    /// </summary>
     private void ValidatePortalLinks()
     {
         if (!_isInPortalZone) return;
 
-        // FIX: Usa IsValidPortal per check sicuri
         bool fromValid = IsValidPortal(_currentFromPortal);
         bool toValid = IsValidPortal(_currentToPortal);
 
@@ -331,11 +372,15 @@ public class PlayerTeleportStrategy : ITeleportStrategy
         }
     }
     
+    /// <summary>
+    /// Initiates the teleportation process between two portals.
+    /// </summary>
+    /// <param name="fromPortal">The source portal.</param>
+    /// <param name="toPortal">The destination portal.</param>
     private void PerformTeleport(GameObject fromPortal, GameObject toPortal)
     {
         Debug.Log($"[PLAYER_TELEPORT_PERFORM] Starting PerformTeleport - From: {fromPortal?.name ?? "NULL"}, To: {toPortal?.name ?? "NULL"}");
         
-        // FIX: Usa IsValidPortal per check sicuri
         if (!IsValidPortal(toPortal))
         {
             Debug.LogWarning("[PLAYER_TELEPORT_PERFORM] Destination portal NOT VALID! Forcing reset.");
@@ -350,23 +395,26 @@ public class PlayerTeleportStrategy : ITeleportStrategy
             return;
         }
 
-        Debug.Log($"[PLAYER_TELEPORT_PERFORM] Portali validi, procedendo con Teleport...");
+        Debug.Log($"[PLAYER_TELEPORT_PERFORM] Portals valid, proceeding with Teleport...");
         Teleport(fromPortal, toPortal);
         
         Managers.Player.SoundCommunicator?.PlayWarpSound();
 
-        // Fix: Set cooldown and update state immediately
         _teleportCooldownTime = Time.time + TELEPORT_COOLDOWN;
         _lastPosition = _context.transform.position;
-        Debug.Log($"[PLAYER_TELEPORT_PERFORM] Teleport completato. Calling OnPortalEnter con portali invertiti: {toPortal.name} -> {fromPortal.name}");
+        Debug.Log($"[PLAYER_TELEPORT_PERFORM] Teleport complete. Calling OnPortalEnter with swapped portals: {toPortal.name} -> {fromPortal.name}");
         OnPortalEnter(toPortal, fromPortal);
     }
 
+    /// <summary>
+    /// Inner core of the teleport logic: handles position, rotation, camera pitch, and velocity transformation.
+    /// </summary>
+    /// <param name="fromPortal">The source portal.</param>
+    /// <param name="toPortal">The destination portal.</param>
     private void Teleport(GameObject fromPortal, GameObject toPortal)
     {
         Debug.Log($"[PLAYER_TELEPORT_INNERMOST] Teleport() started - From: {fromPortal?.name}, To: {toPortal?.name}");
         
-        // FIX: Usa IsValidPortal per check sicuri
         if (!IsValidPortal(fromPortal) || !IsValidPortal(toPortal))
         {
             Debug.LogWarning("[PlayerTeleportStrategy.Teleport] One or both portals are not valid!");
@@ -374,7 +422,6 @@ public class PlayerTeleportStrategy : ITeleportStrategy
             return;
         }
 
-        Debug.Log($"[PLAYER_TELEPORT_INNERMOST] Destroying old phantom if exists: {_phantom?.name ?? "NONE"}");
         if (_phantom != null)
         {
             try
@@ -414,24 +461,20 @@ public class PlayerTeleportStrategy : ITeleportStrategy
             cameraMouseLook = playerCamera.GetComponent<MouseLook>();
         }
 
-        // === FORMULA UNIVERSALE: portalDelta = dst * 180° * inv(src) ===
         PortalLogic srcLogic = fromPortal.GetComponent<PortalLogic>();
         PortalLogic dstLogic = toPortal.GetComponent<PortalLogic>();
         Quaternion srcRot = srcLogic.GetStabilizedRotation();
         Quaternion dstRot = dstLogic.GetStabilizedRotation();
         Quaternion portalDelta = dstRot * Quaternion.Euler(0, 180, 0) * Quaternion.Inverse(srcRot);
 
-        // Rileva caduta infinita (per exit offset maggiore, non per rotazione)
         bool isInfiniteFall = (IsFloorPortal(fromPortal.transform) && IsCeilingPortal(toPortal.transform)) ||
                                (IsCeilingPortal(fromPortal.transform) && IsFloorPortal(toPortal.transform));
 
-        // === POSIZIONE ===
         Vector3 localPos = PortalLogic.InverseTransformPointStabilized(srcLogic, _context.transform.position);
 
         const float defaultExitOffset = 0.30f;
         float exitOffset = defaultExitOffset;
 
-        // Infinite loop detection
         float timeDelta = Time.time - _lastTeleportTime;
         if (timeDelta < 0.05f)
             _rapidTeleportCount++;
@@ -448,7 +491,6 @@ public class PlayerTeleportStrategy : ITeleportStrategy
         targetPosition = PortalLogic.TransformPointStabilized(dstLogic, targetPosition);
         _context.transform.position = targetPosition;
 
-        // Restore collision with the source portal's wall
         PortalLogic sourcePortalLogic = srcLogic;
         if (sourcePortalLogic != null)
         {
@@ -459,13 +501,10 @@ public class PlayerTeleportStrategy : ITeleportStrategy
             }
         }
 
-        // === ROTAZIONE: Formula universale + decomposizione in Body Yaw + Camera Pitch ===
         if (cameraTransform != null)
         {
-            // 1) Rotazione desiderata della camera nel mondo
             Quaternion desiredCameraWorldRot = portalDelta * cameraWorldRotation;
 
-            // 2) Estrai body yaw dalla direzione forward proiettata sull'orizzontale
             Vector3 desiredForward = desiredCameraWorldRot * Vector3.forward;
             Vector3 flatForward = Vector3.ProjectOnPlane(desiredForward, Vector3.up);
 
@@ -477,7 +516,6 @@ public class PlayerTeleportStrategy : ITeleportStrategy
             }
             else
             {
-                // Camera guarda perfettamente in alto/basso: usa il forward del body trasformato
                 Vector3 bodyFwdThruPortal = portalDelta * _context.transform.forward;
                 Vector3 flatBodyFwd = Vector3.ProjectOnPlane(bodyFwdThruPortal, Vector3.up);
                 if (flatBodyFwd.sqrMagnitude > 1e-4f)
@@ -491,35 +529,28 @@ public class PlayerTeleportStrategy : ITeleportStrategy
                 }
             }
 
-            // 3) Applica body rotation (solo asse Y, come richiesto dall'FPS controller)
             Quaternion bodyRot = Quaternion.Euler(0, bodyYaw, 0);
             _context.transform.rotation = bodyRot;
             Physics.SyncTransforms();
 
-            // 4) Calcola pitch camera (rotazione locale X relativa al body)
             Quaternion desiredCameraLocalRot = Quaternion.Inverse(bodyRot) * desiredCameraWorldRot;
             float pitch = NormalizeAngle(desiredCameraLocalRot.eulerAngles.x);
             pitch = Mathf.Clamp(pitch, -90f, 90f);
 
-            // 5) Controlla se la camera finirebbe "sottosopra" (roll significativo rimosso)
-            //    In quel caso usiamo un lerp di comfort per raddrizzare dolcemente
             Vector3 desiredUp = desiredCameraWorldRot * Vector3.up;
             bool isUpsideDown = Vector3.Dot(desiredUp, Vector3.up) < 0f;
 
             if (isUpsideDown && !isInfiniteFall)
             {
-                // Sottosopra (es. pavimento->pavimento): lerp di raddrizzamento
                 StartCameraPitchLerp(cameraTransform, cameraMouseLook, pitch, FLOOR_CAMERA_LERP_TIME);
             }
             else
             {
-                // Caso normale o caduta infinita: applica istantaneamente
                 ApplyCameraPitch(cameraTransform, cameraMouseLook, pitch);
             }
         }
         else
         {
-            // Nessuna camera: solo body rotation via formula universale
             Quaternion desiredBodyRot = portalDelta * _context.transform.rotation;
             float yaw = NormalizeAngle(desiredBodyRot.eulerAngles.y);
             _context.transform.rotation = Quaternion.Euler(0, yaw, 0);
@@ -533,8 +564,7 @@ public class PlayerTeleportStrategy : ITeleportStrategy
 
         float entrySpeed = _oldLinearVelocity.magnitude;
         float targetSpeed = entrySpeed;
-        // Apply minimum exit speed ONLY for floor portals (not ceiling)
-        // This prevents the "gliding" effect when falling from ceiling portals
+
         if (IsFloorPortal(toPortal.transform))
         {
             targetSpeed = Mathf.Max(entrySpeed, MIN_FLOOR_EXIT_SPEED);
@@ -557,8 +587,6 @@ public class PlayerTeleportStrategy : ITeleportStrategy
 
         if (input != null)
         {
-            // Apply fall speed cap only for portal loops (both floor OR both ceiling)
-            // Don't cap when transitioning ceiling->floor (natural fall)
             bool bothFloor = IsFloorPortal(toPortal.transform) && IsFloorPortal(fromPortal.transform);
             bool bothCeiling = IsCeilingPortal(toPortal.transform) && IsCeilingPortal(fromPortal.transform);
             
@@ -572,21 +600,15 @@ public class PlayerTeleportStrategy : ITeleportStrategy
             }
         }
 
-        // === VALVE-STYLE: Gestione oggetto tenuto in mano durante teleport del player ===
         if (input != null)
         {
-            // Controlla se stiamo tenendo un oggetto
             GameObject heldObject = input.GetHeldObject();
             
             if (heldObject != null)
             {
-                // Il player sta attraversando il portale con un oggetto in mano
-                // Usa la logica Valve-style: toggle lo stato "opposite side"
-                // toPortal = portale di USCITA del player
                 input.OnPlayerTeleportedWithHeldObject(toPortal);
             }
             
-            // Cleanup del vecchio sistema BackPhantom (compatibilità)
             if (BackPhantom.HasHeldObject())
             {
                 input.EndPortalHold();
@@ -595,9 +617,13 @@ public class PlayerTeleportStrategy : ITeleportStrategy
         }
     }
 
+    /// <summary>
+    /// Updates the visual phantom used for cross-portal rendering.
+    /// </summary>
+    /// <param name="fromPortal">The portal being entered.</param>
+    /// <param name="toPortal">The target portal.</param>
     private void UpdatePhantom(GameObject fromPortal, GameObject toPortal)
     {
-        // FIX: Usa IsValidPortal per controlli sicuri
         if (!IsValidPortal(fromPortal) || !IsValidPortal(toPortal))
         {
             Debug.LogWarning("[PLAYER_TELEPORT] UpdatePhantom aborted: portal reference invalid.");
@@ -611,7 +637,7 @@ public class PlayerTeleportStrategy : ITeleportStrategy
                 CreatePhantom(fromPortal, toPortal);
             }
 
-            if (_phantom == null) return; // CreatePhantom could fail if portals invalid
+            if (_phantom == null) return; 
 
             CalculatePhantomTransform(fromPortal, toPortal, _context.transform, out Vector3 targetPos, out Quaternion newRotation);
 
@@ -625,6 +651,9 @@ public class PlayerTeleportStrategy : ITeleportStrategy
         }
     }
 
+    /// <summary>
+    /// Synchronizes the player's animations to the phantom object.
+    /// </summary>
     private void SyncPhantomAnimations()
     {
          if (_playerAnimator == null) _playerAnimator = _context.GetComponentInChildren<Animator>();
@@ -647,6 +676,14 @@ public class PlayerTeleportStrategy : ITeleportStrategy
          }
     }
 
+    /// <summary>
+    /// Calculates the correct world position and rotation for the phantom object relative to the destination portal.
+    /// </summary>
+    /// <param name="fromPortal">The source portal.</param>
+    /// <param name="toPortal">The target portal.</param>
+    /// <param name="original">The original player transform.</param>
+    /// <param name="position">Output world position.</param>
+    /// <param name="rotation">Output world rotation.</param>
     private void CalculatePhantomTransform(GameObject fromPortal, GameObject toPortal, Transform original, out Vector3 position, out Quaternion rotation)
     {
         position = Vector3.zero;
@@ -659,27 +696,15 @@ public class PlayerTeleportStrategy : ITeleportStrategy
 
         try
         {
-            // Calculate position relative to source portal
             Vector3 localPos = PortalLogic.InverseTransformPointStabilized(fromPortal.GetComponent<PortalLogic>(), original.position);
             
-            // Mirror X and Z for the destination
             Vector3 targetLocalPos = new Vector3(-localPos.x, localPos.y, -localPos.z);
             position = PortalLogic.TransformPointStabilized(toPortal.GetComponent<PortalLogic>(), targetLocalPos);
 
-            // Calculate rotation
-            // Calculate rotation
-            // Use Stabilized rotation calculation
             Quaternion src = fromPortal.GetComponent<PortalLogic>().GetStabilizedRotation();
-            
-            // For look rotation logic, we might need to adjust "up" based on stabilized basis
-            // But GetStabilizedRotation already returns the correct quaternion basis.
-            // However, the original code used LookRotation(-fwd, up).
-            // Let's rely on the direct quaternion delta between stabilized rotations.
-            
             Quaternion dst = toPortal.GetComponent<PortalLogic>().GetStabilizedRotation();
-            Quaternion halfTurn = Quaternion.Euler(0, 180, 0); // Standard portal flip
+            Quaternion halfTurn = Quaternion.Euler(0, 180, 0); 
             
-            // Delta = Dst * Flip * Inv(Src)
             Quaternion delta = dst * halfTurn * Quaternion.Inverse(src);
             
             rotation = delta * original.rotation;
@@ -687,6 +712,11 @@ public class PlayerTeleportStrategy : ITeleportStrategy
         catch (System.Exception) { }
     }
 
+    /// <summary>
+    /// Creates the phantom GameObject as a stripped-down copy of the player.
+    /// </summary>
+    /// <param name="fromPortal">The source portal.</param>
+    /// <param name="toPortal">The target portal.</param>
     private void CreatePhantom(GameObject fromPortal, GameObject toPortal)
     {
         if (!IsValidPortal(fromPortal) || !IsValidPortal(toPortal))
@@ -716,15 +746,12 @@ public class PlayerTeleportStrategy : ITeleportStrategy
             }
         }
 
-        // Strip components
-        // We destroy all MonoBehaviours to stop logic.
         MonoBehaviour[] scripts = _phantom.GetComponentsInChildren<MonoBehaviour>();
         foreach (var script in scripts)
         {
             Object.Destroy(script);
         }
 
-        // Destroy Physics
         Rigidbody[] rbs = _phantom.GetComponentsInChildren<Rigidbody>();
         foreach (var rb in rbs) Object.Destroy(rb);
 
@@ -734,7 +761,6 @@ public class PlayerTeleportStrategy : ITeleportStrategy
         CharacterController[] ccs = _phantom.GetComponentsInChildren<CharacterController>();
         foreach (var cc in ccs) Object.Destroy(cc);
 
-        // Destroy Audio & Camera
         AudioListener[] als = _phantom.GetComponentsInChildren<AudioListener>();
         foreach (var al in als) Object.Destroy(al);
         
@@ -743,10 +769,15 @@ public class PlayerTeleportStrategy : ITeleportStrategy
 
         Camera[] cams = _phantom.GetComponentsInChildren<Camera>();
         foreach (var cam in cams) Object.Destroy(cam);
-        
-        // Keep Renderers and stack logic if needed, but for now we just keep the visual mesh.
     }
 
+    /// <summary>
+    /// Transforms a direction vector from one portal's basis to another.
+    /// </summary>
+    /// <param name="fromPortal">The source portal.</param>
+    /// <param name="toPortal">The target portal.</param>
+    /// <param name="direction">The world-space direction vector.</param>
+    /// <returns>The transformed world-space direction vector.</returns>
     private static Vector3 TransformDirectionAcrossPortals(PortalLogic fromPortal, PortalLogic toPortal, Vector3 direction)
     {
         Vector3 localDir = PortalLogic.InverseTransformDirectionStabilized(fromPortal, direction);
@@ -754,20 +785,35 @@ public class PlayerTeleportStrategy : ITeleportStrategy
         return PortalLogic.TransformDirectionStabilized(toPortal, localDir);
     }
 
+    /// <summary>
+    /// Checks if the given portal transform is oriented as a floor portal.
+    /// </summary>
+    /// <param name="portalTransform">The transform of the portal.</param>
+    /// <returns>True if the portal is facing upward.</returns>
     private static bool IsFloorPortal(Transform portalTransform)
     {
-        // Floor portal points upward (positive dot)
         float upDot = Vector3.Dot(portalTransform.forward, Vector3.up);
         return upDot > FLOOR_PORTAL_DOT_THRESHOLD;
     }
     
+    /// <summary>
+    /// Checks if the given portal transform is oriented as a ceiling portal.
+    /// </summary>
+    /// <param name="portalTransform">The transform of the portal.</param>
+    /// <returns>True if the portal is facing downward.</returns>
     private static bool IsCeilingPortal(Transform portalTransform)
     {
-        // Ceiling portal points downward (negative dot)
         float upDot = Vector3.Dot(portalTransform.forward, Vector3.up);
         return upDot < -FLOOR_PORTAL_DOT_THRESHOLD;
     }
 
+    /// <summary>
+    /// Starts a smooth animation of the camera pitch.
+    /// </summary>
+    /// <param name="cameraTransform">The transform of the camera.</param>
+    /// <param name="cameraMouseLook">The MouseLook component controlling the camera.</param>
+    /// <param name="targetPitch">The desired final pitch.</param>
+    /// <param name="duration">Duration of the animation.</param>
     private void StartCameraPitchLerp(Transform cameraTransform, MouseLook cameraMouseLook, float targetPitch, float duration)
     {
         if (_cameraLerpRoutine != null)
@@ -776,11 +822,12 @@ public class PlayerTeleportStrategy : ITeleportStrategy
             _cameraLerpRoutine = null;
         }
 
-        float startPitch = NormalizeAngle(cameraTransform.localEulerAngles.x);
-
         _cameraLerpRoutine = _context.StartCoroutine(LerpCameraPitch(cameraTransform, cameraMouseLook, targetPitch, duration));
     }
 
+    /// <summary>
+    /// Coroutine that interpolates the camera pitch over time.
+    /// </summary>
     private IEnumerator LerpCameraPitch(Transform cameraTransform, MouseLook cameraMouseLook, float targetPitch, float duration)
     {
         float startPitch = NormalizeAngle(cameraTransform.localEulerAngles.x);
@@ -799,6 +846,9 @@ public class PlayerTeleportStrategy : ITeleportStrategy
         _cameraLerpRoutine = null;
     }
 
+    /// <summary>
+    /// Applies the specified pitch to the camera and its controller.
+    /// </summary>
     private void ApplyCameraPitch(Transform cameraTransform, MouseLook cameraMouseLook, float pitch)
     {
         if (cameraMouseLook != null)
@@ -815,6 +865,9 @@ public class PlayerTeleportStrategy : ITeleportStrategy
         }
     }
 
+    /// <summary>
+    /// Normalizes an angle to the [-180, 180] range.
+    /// </summary>
     private static float NormalizeAngle(float angle)
     {
         while (angle > 180f) angle -= 360f;
@@ -822,6 +875,9 @@ public class PlayerTeleportStrategy : ITeleportStrategy
         return angle;
     }
 
+    /// <summary>
+    /// Sets the layer of a GameObject and all its children.
+    /// </summary>
     private static void SetLayerRecursively(GameObject obj, int newLayer)
     {
         if (obj == null) return;
