@@ -44,6 +44,11 @@ public class PortalLogic : MonoBehaviour
     private BoxCollider _disableWallCollisionTrigger;
     private readonly HashSet<Collider> _ignoredColliders = new();
     private readonly HashSet<TeleportableObject> _objectsInTrigger = new();
+    /// <summary>
+    /// Tracks which colliders had their wall collision disabled by THIS portal's main trigger (PortalLogic).
+    /// Used to ensure OnTriggerExit only restores collision for colliders that were actually disabled here.
+    /// </summary>
+    private readonly HashSet<Collider> _wallCollisionDisabledByThis = new();
 
     public void ResetSurfaceMaterial()
     {
@@ -731,6 +736,38 @@ public class PortalLogic : MonoBehaviour
     // Collision is only restored when count reaches 0
     private static readonly Dictionary<(Collider, Collider), int> _collisionIgnoreCount = new();
 
+    /// <summary>
+    /// Checks if a world position is within the elliptical portal opening.
+    /// Used to prevent wall collision from being disabled at the edges/corners
+    /// of the rectangular trigger where the portal surface doesn't actually exist.
+    /// This fixes the glitch where approaching the portal edge from outside causes
+    /// the player to briefly fall through the wall.
+    /// </summary>
+    public bool IsInsidePortalOpening(Vector3 worldPos)
+    {
+        Vector3 localPos = InverseTransformPointStabilized(this, worldPos);
+
+        float radX, radY;
+
+        if (_disableWallCollisionTrigger != null)
+        {
+            Vector3 triggerSize = _disableWallCollisionTrigger.size;
+            Vector3 rootScale = transform.lossyScale;
+            radX = triggerSize.x * Mathf.Abs(rootScale.x) * 0.5f;
+            radY = triggerSize.y * Mathf.Abs(rootScale.y) * 0.5f;
+        }
+        else
+        {
+            radX = DEFAULT_PORTAL_RAD_X;
+            radY = DEFAULT_PORTAL_RAD_Y;
+        }
+
+        // Ellipse equation: (x/rx)^2 + (y/ry)^2 <= 1
+        float nx = localPos.x / radX;
+        float ny = localPos.y / radY;
+        return (nx * nx + ny * ny) <= 1.0f;
+    }
+
     // Allow external registration of clones (e.g. from PropTeleportStrategy)
     // to ensure they are tracked even if they spawn inside the trigger
     public void RegisterClone(Collider clone)
@@ -753,11 +790,20 @@ public class PortalLogic : MonoBehaviour
             _objectsInTrigger.Add(to);
             
             // Only disable collision if there's a valid destination portal
+            // AND the object is inside the elliptical portal opening (not at the box corners)
             GameObject otherPortal = GetOtherPortal();
             if (IsValidGameObject(otherPortal))
             {
-                SetWallCollisionIgnored(other, true);
-                Debug.Log($"[PORTAL_LOGIC] OnTriggerEnter: Disabled collision for {other.name} on {name}");
+                if (IsInsidePortalOpening(other.transform.position))
+                {
+                    SetWallCollisionIgnored(other, true);
+                    _wallCollisionDisabledByThis.Add(other);
+                    Debug.Log($"[PORTAL_LOGIC] OnTriggerEnter: Disabled collision for {other.name} on {name}");
+                }
+                else
+                {
+                    Debug.Log($"[PORTAL_LOGIC] OnTriggerEnter: Skipped collision disable for {other.name} - outside portal opening on {name}");
+                }
             }
         }
         
@@ -777,22 +823,36 @@ public class PortalLogic : MonoBehaviour
             if (!other || !other.gameObject) return;
             
             // Check if this is a TeleportableObject that needs collision disabled
-            // This handles the case where the destination portal was created AFTER the object entered
+            // This handles the case where the destination portal was created AFTER the object entered,
+            // or where the object moved from the edge into the portal opening.
             TeleportableObject to = other.GetComponent<TeleportableObject>();
             if (to != null)
             {
                 GameObject otherPortal = GetOtherPortal();
                 if (IsValidGameObject(otherPortal))
                 {
+                    bool insideEllipse = IsInsidePortalOpening(other.transform.position);
                     Collider wallCollider = GetWallCollider();
                     if (wallCollider != null)
                     {
                         var key = (other, wallCollider);
-                        // Only disable if not already disabled (count == 0 means not in dict)
-                        if (!_collisionIgnoreCount.ContainsKey(key))
+                        if (insideEllipse)
                         {
-                            SetWallCollisionIgnored(other, true);
-                            Debug.Log($"[PORTAL_LOGIC] OnTriggerStay: Late collision disable for {other.name} on {name}");
+                            // Only disable if not already disabled (count == 0 means not in dict)
+                            if (!_collisionIgnoreCount.ContainsKey(key))
+                            {
+                                SetWallCollisionIgnored(other, true);
+                                _wallCollisionDisabledByThis.Add(other);
+                                Debug.Log($"[PORTAL_LOGIC] OnTriggerStay: Late collision disable for {other.name} on {name}");
+                            }
+                        }
+                        else if (_wallCollisionDisabledByThis.Contains(other))
+                        {
+                            // Object moved outside the portal ellipse while still in box trigger
+                            // Re-enable collision to prevent falling through wall at edges
+                            SetWallCollisionIgnored(other, false);
+                            _wallCollisionDisabledByThis.Remove(other);
+                            Debug.Log($"[PORTAL_LOGIC] OnTriggerStay: Re-enabled collision for {other.name} - moved outside portal opening on {name}");
                         }
                     }
                 }
@@ -853,7 +913,8 @@ public class PortalLogic : MonoBehaviour
             if (!other || !other.gameObject) return;
             
             // Restore collision for TeleportableObjects using reference counting
-            if (to != null)
+            // Only restore if THIS trigger actually disabled it (tracked by _wallCollisionDisabledByThis)
+            if (to != null && _wallCollisionDisabledByThis.Remove(other))
             {
                 // Check if the object is far enough from the wall before restoring collision
                 // This prevents the "sudden force" when collision is restored too early
@@ -983,6 +1044,9 @@ public class PortalLogic : MonoBehaviour
     {
         if (objCollider == null) return;
         
+        // Clean up ellipse tracking
+        _wallCollisionDisabledByThis.Remove(objCollider);
+        
         Collider wallCollider = GetWallCollider();
         if (wallCollider == null) return;
         
@@ -1012,6 +1076,9 @@ public class PortalLogic : MonoBehaviour
 
     private void ResetIgnoredCollisions()
     {
+        // Clear ellipse tracking
+        _wallCollisionDisabledByThis.Clear();
+        
         Collider wallCollider = GetWallCollider();
         if (wallCollider == null) return;
 

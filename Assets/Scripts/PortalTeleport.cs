@@ -1,4 +1,5 @@
 using UnityEngine;
+using System.Collections.Generic;
 
 /// <summary>
 /// This component is responsible for detecting objects entering the portal's aperture trigger.
@@ -12,6 +13,12 @@ public class PortalTeleport : MonoBehaviour
     private BoxCollider _boxCollider;
     /// <summary> Cache of the last tilt value to avoid redundant collider adjustments. </summary>
     private float _lastTilt;
+
+    /// <summary>
+    /// Tracks which colliders had their wall collision disabled by THIS PortalTeleport trigger.
+    /// Ensures OnTriggerExit only restores collision for colliders that were actually disabled here.
+    /// </summary>
+    private readonly HashSet<Collider> _wallCollisionDisabledByThis = new();
 
     /// <summary> Factor used to adjust the trigger width based on the portal's vertical tilt. </summary>
     private const float TRIGGER_SCALE_FACTOR_X = 0.1f;
@@ -116,7 +123,14 @@ public class PortalTeleport : MonoBehaviour
         GameObject otherPortal = _portalLogic.GetOtherPortal();
         if (!IsValidGameObject(otherPortal)) return;
 
-        _portalLogic.SetWallCollisionIgnored(other, true);
+        // Only disable wall collision if the object is inside the elliptical portal opening.
+        // This prevents the glitch where approaching the portal edge from outside
+        // causes the player to briefly fall through the wall.
+        if (_portalLogic.IsInsidePortalOpening(other.transform.position))
+        {
+            _portalLogic.SetWallCollisionIgnored(other, true);
+            _wallCollisionDisabledByThis.Add(other);
+        }
         to.OnPortalEnter(_portalLogic.gameObject, otherPortal);
     }
 
@@ -156,7 +170,11 @@ public class PortalTeleport : MonoBehaviour
         TeleportableObject to = other.GetComponent<TeleportableObject>();
         if (to == null) return;
 
-        _portalLogic.SetWallCollisionIgnored(other, false);
+        // Only restore collision if THIS trigger actually disabled it
+        if (_wallCollisionDisabledByThis.Remove(other))
+        {
+            _portalLogic.SetWallCollisionIgnored(other, false);
+        }
         to.OnPortalExit();
     }
 }
