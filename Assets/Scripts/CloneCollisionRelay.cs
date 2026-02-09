@@ -6,6 +6,8 @@ using UnityEngine;
 /// </summary>
 public class CloneCollisionRelay : MonoBehaviour
 {
+    private const float MINIMUM_PUSH_VELOCITY = 0.1f;
+
     /// <summary>
     /// True if the clone was pushed/collided with this physics frame.
     /// Reset at the start of each FixedUpdate.
@@ -39,7 +41,7 @@ public class CloneCollisionRelay : MonoBehaviour
 
         // Detect if pushed by another moving rigidbody
         Rigidbody otherRb = collision.rigidbody;
-        if (otherRb != null && !otherRb.isKinematic && otherRb.linearVelocity.magnitude > 0.1f)
+        if (otherRb != null && !otherRb.isKinematic && otherRb.linearVelocity.magnitude > MINIMUM_PUSH_VELOCITY)
         {
             // Check collision normal to see if it's actually pushing us
             foreach (ContactPoint contact in collision.contacts)

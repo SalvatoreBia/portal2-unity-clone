@@ -35,6 +35,14 @@ public class PlayerTeleportStrategy : ITeleportStrategy
     private const float FLOOR_PORTAL_DOT_THRESHOLD = 0.85f;
     private const float FLOOR_CAMERA_LERP_TIME = 0.35f;
     private const float MIN_FLOOR_EXIT_SPEED = 3.0f;
+    private const float PLANE_CROSSING_THRESHOLD = 0.0f;
+    private const float MOVEMENT_THROUGH_PORTAL_THRESHOLD = -0.001f;
+    private const float CLEAR_CROSSING_THRESHOLD = -0.02f;
+    private const float RAPID_TELEPORT_TIME_THRESHOLD = 0.05f;
+    private const float DEFAULT_EXIT_OFFSET = 0.30f;
+    private const float INFINITE_FALL_EXIT_OFFSET = 0.40f;
+    private const float RAPID_TELEPORT_EXIT_OFFSET = 0.35f;
+    private const int RAPID_TELEPORT_COUNT_THRESHOLD = 2;
 
     private readonly SoundSource _teleportSound;
     
@@ -118,7 +126,7 @@ public class PlayerTeleportStrategy : ITeleportStrategy
                 {
                      Vector3 localPos = PortalLogic.InverseTransformPointStabilized(_currentFromPortal.GetComponent<PortalLogic>(), _context.transform.position);
                      // Threshold aumentata per gestire meglio cadute ad alta velocità
-                     if (localPos.z < -0.02f) // Ridotto threshold per teletrasporto più rapido
+                     if (localPos.z < CLEAR_CROSSING_THRESHOLD)
                      {
                          Rigidbody rb = _context.GetComponent<Rigidbody>();
                          _oldLinearVelocity = rb.linearVelocity;
@@ -217,15 +225,15 @@ public class PlayerTeleportStrategy : ITeleportStrategy
             float lastPlayerDot = localPosLast.z;
             
             // Teleport when crossing the portal plane (Z=0) from positive to negative
-            bool crossedPlane = (currentPlayerDot < 0.0f && lastPlayerDot >= 0.0f);
+            bool crossedPlane = (currentPlayerDot < PLANE_CROSSING_THRESHOLD && lastPlayerDot >= PLANE_CROSSING_THRESHOLD);
             
             // Fix: Use POSITION DELTA for movement direction check
             Vector3 positionDelta = _context.transform.position - _lastPosition;
             Vector3 localDelta = PortalLogic.InverseTransformDirectionStabilized(fromPortal.GetComponent<PortalLogic>(), positionDelta);
-            bool movingThroughPortal = localDelta.z < -0.001f;
+            bool movingThroughPortal = localDelta.z < MOVEMENT_THROUGH_PORTAL_THRESHOLD;
             
             // Threshold ridotta per facilitare il crossing durante cadute ad alta velocità
-            bool clearCrossing = (currentPlayerDot < -0.02f && lastPlayerDot >= 0.0f); // Ridotto da -0.05f a -0.02f
+            bool clearCrossing = (currentPlayerDot < CLEAR_CROSSING_THRESHOLD && lastPlayerDot >= PLANE_CROSSING_THRESHOLD);
             
             if (crossedPlane && (movingThroughPortal || clearCrossing))
             {
@@ -428,20 +436,19 @@ public class PlayerTeleportStrategy : ITeleportStrategy
         // === POSIZIONE ===
         Vector3 localPos = PortalLogic.InverseTransformPointStabilized(srcLogic, _context.transform.position);
 
-        const float defaultExitOffset = 0.30f;
-        float exitOffset = defaultExitOffset;
+        float exitOffset = DEFAULT_EXIT_OFFSET;
 
         // Infinite loop detection
         float timeDelta = Time.time - _lastTeleportTime;
-        if (timeDelta < 0.05f)
+        if (timeDelta < RAPID_TELEPORT_TIME_THRESHOLD)
             _rapidTeleportCount++;
         else
             _rapidTeleportCount = 0;
 
         if (isInfiniteFall)
-            exitOffset = 0.40f;
-        else if (_rapidTeleportCount > 2)
-            exitOffset = 0.35f;
+            exitOffset = INFINITE_FALL_EXIT_OFFSET;
+        else if (_rapidTeleportCount > RAPID_TELEPORT_COUNT_THRESHOLD)
+            exitOffset = RAPID_TELEPORT_EXIT_OFFSET;
         _lastTeleportTime = Time.time;
 
         Vector3 targetPosition = new Vector3(-localPos.x, localPos.y, exitOffset);

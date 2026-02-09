@@ -3,6 +3,22 @@ using UnityEngine;
 [RequireComponent(typeof(Rigidbody))]
 public class FPSInput : MonoBehaviour
 {
+    private const float DROPPED_OBJECT_IGNORE_TIME = 2.0f;
+    private const float VELOCITY_NEAR_ZERO_THRESHOLD = 0.5f;
+    private const float INPUT_DEADZONE = 0.01f;
+    private const float INPUT_DEADZONE_STEP = 0.1f;
+    private const float HOLD_POSITION_THRESHOLD = 0.05f;
+    private const float WALL_NORMAL_THRESHOLD = 0.5f;
+    private const float FEET_RAYCAST_OFFSET = 0.1f;
+    private const float FEET_RAYCAST_DISTANCE = 0.6f;
+    private const float STEP_RAYCAST_DISTANCE = 0.8f;
+    private const float HOLD_ROTATION_LERP_SPEED = 10f;
+    private const float AIR_CONTROL_LERP_SPEED = 10f;
+    private const float CAMERA_DEAD_Y = -0.6f;
+    private const float CAMERA_ALIVE_Y = 0.6f;
+    private const float PUSH_FORCE_MULTIPLIER = 3f;
+    private const float FAITHPLATE_LANDING_VELOCITY_THRESHOLD = 0.1f;
+
     [Header("Pickup Settings")]
     [SerializeField] Transform holdArea;
     [SerializeField] Camera playerCamera;
@@ -138,17 +154,7 @@ public class FPSInput : MonoBehaviour
         {
             if (Input.GetKeyDown(KeyCode.E))
             {
-                // FIX: Controllo di sicurezza prima di chiamare il Singleton
-                if (CheckpointSystem.Instance != null)
-                {
-                    CheckpointSystem.Instance.ResetToLastCheckpoint();
-                    Resume();
-                }
-                else
-                {
-                    Debug.LogError("ERRORE CRITICO: Manca l'oggetto 'CheckpointSystem' nella scena! Aggiungilo alla Hierarchy.");
-                    Resume(); 
-                }
+                Resume();
             }
             return;
         }
@@ -482,10 +488,10 @@ public class FPSInput : MonoBehaviour
             // Skip currently held object
             if (heldObj != null && hit.collider.gameObject == heldObj) continue;
 
-            // Skip recently dropped object (within last 2 seconds)
+            // Skip recently dropped object
             if (_lastHeldObj != null && hit.collider.gameObject == _lastHeldObj)
             {
-               if (Time.time - _lastDropTime < 2.0f) continue; 
+               if (Time.time - _lastDropTime < DROPPED_OBJECT_IGNORE_TIME) continue; 
             }
 
             // A valid ground was found
@@ -499,14 +505,14 @@ public class FPSInput : MonoBehaviour
             // This prevents the fallMultiplier (2.5x) from accelerating the player
             // during portal oscillations, preserving energy like cubes do.
             bool enoughTimePassed = Time.time - _portalFallSpeedCapSetTime > PORTAL_CAP_MIN_DURATION;
-            bool velocityNearZero = Mathf.Abs(_rb.linearVelocity.y) < 0.5f;
+            bool velocityNearZero = Mathf.Abs(_rb.linearVelocity.y) < VELOCITY_NEAR_ZERO_THRESHOLD;
             if (enoughTimePassed && velocityNearZero)
             {
                 ClearPortalFallSpeedCap();
             }
             // Reset FaithPlate launch solo quando effettivamente atterrato (velocità Y <= 0)
             // Evita reset prematuro mentre il player sta ancora salendo
-            if (_launchedByFaithPlate && _rb.linearVelocity.y <= 0.1f)
+            if (_launchedByFaithPlate && _rb.linearVelocity.y <= FAITHPLATE_LANDING_VELOCITY_THRESHOLD)
             {
                 _launchedByFaithPlate = false;
             }
@@ -565,7 +571,7 @@ public class FPSInput : MonoBehaviour
             }
 
             Vector3 newHorizontalVel;
-            if (input.sqrMagnitude > 0.01f)
+            if (input.sqrMagnitude > INPUT_DEADZONE)
             {
                 // C'è input: accelera verso la velocità target
                 newHorizontalVel = Vector3.MoveTowards(currentHorizontalVel, targetMove, groundAcceleration * Time.fixedDeltaTime);
@@ -592,9 +598,9 @@ public class FPSInput : MonoBehaviour
             
             Vector3 currentHorizontalVel = new Vector3(_rb.linearVelocity.x, 0f, _rb.linearVelocity.z);
             
-            if (input.sqrMagnitude > 0.01f)
+            if (input.sqrMagnitude > INPUT_DEADZONE)
             {
-                Vector3 targetVel = Vector3.Lerp(currentHorizontalVel, worldMove, Time.fixedDeltaTime * 10f);
+                Vector3 targetVel = Vector3.Lerp(currentHorizontalVel, worldMove, Time.fixedDeltaTime * AIR_CONTROL_LERP_SPEED);
                 _rb.linearVelocity = new Vector3(targetVel.x, _rb.linearVelocity.y, targetVel.z);
             }
         }
@@ -649,7 +655,7 @@ public class FPSInput : MonoBehaviour
     void HandleStepClimb()
     {
         Vector3 input = new Vector3(_inputX, 0f, _inputZ);
-        if (input.sqrMagnitude < 0.1f) return;
+        if (input.sqrMagnitude < INPUT_DEADZONE_STEP) return;
 
         Vector3 moveDir = transform.TransformDirection(input).normalized;
 
@@ -658,13 +664,11 @@ public class FPSInput : MonoBehaviour
         float feetY = _playerCollider.bounds.min.y;
         Vector3 feetPos = new Vector3(transform.position.x, feetY, transform.position.z);
 
-        // Check feet level (low obstacle check) - slightly above ground (0.1f)
-        // Distance 0.6f assumes player radius approx 0.5f
-        if (Physics.Raycast(feetPos + Vector3.up * 0.1f, moveDir, out RaycastHit hitLower, 0.6f))
+        // Check feet level (low obstacle check) - slightly above ground
+        if (Physics.Raycast(feetPos + Vector3.up * FEET_RAYCAST_OFFSET, moveDir, out RaycastHit hitLower, FEET_RAYCAST_DISTANCE))
         {
             // Check head level (step height check)
-            // Scan slightly further (0.8f) to ensure we can actually clear it
-            if (!Physics.Raycast(feetPos + Vector3.up * (stepOffset + 0.1f), moveDir, 0.8f))
+            if (!Physics.Raycast(feetPos + Vector3.up * (stepOffset + FEET_RAYCAST_OFFSET), moveDir, STEP_RAYCAST_DISTANCE))
             {
                 // Clear above, climb
                 // We add to position directly for a "snap" step effect
@@ -858,13 +862,13 @@ public class FPSInput : MonoBehaviour
                     Quaternion targetRot = rotDelta * holdArea.rotation;
                     
                     // Applica forza verso il target (attraverso il portale)
-                    if (Vector3.Distance(heldObj.transform.position, targetPos) > 0.05f)
+                    if (Vector3.Distance(heldObj.transform.position, targetPos) > HOLD_POSITION_THRESHOLD)
                     {
                         Vector3 toTarget = (targetPos - heldObj.transform.position);
                         heldObjRb.AddForce(toTarget * pickupForce, ForceMode.Acceleration);
                     }
                     
-                    heldObjRb.MoveRotation(Quaternion.Lerp(heldObj.transform.rotation, targetRot, Time.fixedDeltaTime * 10f));
+                    heldObjRb.MoveRotation(Quaternion.Lerp(heldObj.transform.rotation, targetRot, Time.fixedDeltaTime * HOLD_ROTATION_LERP_SPEED));
                     return;
                 }
             }
@@ -894,7 +898,7 @@ public class FPSInput : MonoBehaviour
         }
         // -------------------------------------------------------------
 
-        if (Vector3.Distance(heldObj.transform.position, _activeHoldArea.position) > 0.05f)
+        if (Vector3.Distance(heldObj.transform.position, _activeHoldArea.position) > HOLD_POSITION_THRESHOLD)
         {
             Vector3 toTarget = (_activeHoldArea.position - heldObj.transform.position);
             heldObjRb.AddForce(toTarget * pickupForce, ForceMode.Acceleration);
@@ -902,7 +906,7 @@ public class FPSInput : MonoBehaviour
 
         Transform rotSource = (_activeRotationSource != null) ? _activeRotationSource : transform;
         Quaternion finalTargetRot = rotSource.rotation;
-        heldObjRb.MoveRotation(Quaternion.Lerp(heldObj.transform.rotation, finalTargetRot, Time.fixedDeltaTime * 10f));
+        heldObjRb.MoveRotation(Quaternion.Lerp(heldObj.transform.rotation, finalTargetRot, Time.fixedDeltaTime * HOLD_ROTATION_LERP_SPEED));
     }
 
     public void BeginPortalHold(GameObject newHeldObj, Transform portalHoldArea, Transform portalRotationSource)
@@ -1167,7 +1171,7 @@ public class FPSInput : MonoBehaviour
 
         Vector3 newLocalCamPos = new Vector3(
             playerCamera.transform.localPosition.x,
-            -0.6f,
+            CAMERA_DEAD_Y,
             playerCamera.transform.localPosition.z
         );
 
@@ -1181,7 +1185,7 @@ public class FPSInput : MonoBehaviour
     {
         Vector3 newLocalCamPos = new Vector3(
             playerCamera.transform.localPosition.x,
-            0.6f,
+            CAMERA_ALIVE_Y,
             playerCamera.transform.localPosition.z
         );
 
@@ -1215,7 +1219,7 @@ public class FPSInput : MonoBehaviour
             foreach (ContactPoint contact in collision.contacts)
             {
                 // Se la normale è quasi orizzontale, è un muro
-                if (Mathf.Abs(contact.normal.y) < 0.5f)
+                if (Mathf.Abs(contact.normal.y) < WALL_NORMAL_THRESHOLD)
                 {
                     _launchedByFaithPlate = false;
                     return;
@@ -1233,7 +1237,7 @@ public class FPSInput : MonoBehaviour
             foreach (ContactPoint contact in collision.contacts)
             {
                 // Se la normale è quasi orizzontale, è un muro
-                if (Mathf.Abs(contact.normal.y) < 0.5f)
+                if (Mathf.Abs(contact.normal.y) < WALL_NORMAL_THRESHOLD)
                 {
                     _launchedByFaithPlate = false;
                     break;
@@ -1257,7 +1261,7 @@ public class FPSInput : MonoBehaviour
                     pushDir.Normalize();
 
                     // Applica forza all'oggetto proporzionale alla velocità del player
-                    float pushForce = speed * 3f;
+                    float pushForce = speed * PUSH_FORCE_MULTIPLIER;
                     objRb.AddForce(pushDir * pushForce, ForceMode.Force);
                 }
             }

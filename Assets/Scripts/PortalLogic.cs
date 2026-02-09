@@ -6,6 +6,22 @@ using System.Collections.Generic;
 
 public class PortalLogic : MonoBehaviour
 {
+    private const float PORTAL_CAMERA_NEAR_CLIP = 0.002f;
+    private const float SURFACE_EPSILON_OFFSET = 0.001f;
+    private const float NEAR_PORTAL_DISTANCE_THRESHOLD = 1.0f;
+    private const float NEAR_PORTAL_CLIP_PLANE = 0.005f;
+    private const float VERTICAL_PORTAL_DOT_THRESHOLD = 0.9f;
+    private const float CLIP_PLANE_OFFSET = 0.001f;
+    private const float PORTAL_SIZE_CLIP_SCALE = 0.99f;
+    private const float DEFAULT_PORTAL_RAD_X = 0.5f;
+    private const float DEFAULT_PORTAL_RAD_Y = 1.0f;
+    private const float FALLBACK_PORTAL_RAD_X = 0.75f;
+    private const float FALLBACK_PORTAL_RAD_Y = 1.35f;
+    private const float WALL_DISTANCE_RESTORE_THRESHOLD = 0.15f;
+    private const float INTERSECTION_VOLUME_THRESHOLD = 0.5f;
+    private const float INITIAL_MIN_DISTANCE = 100.0f;
+    private const float CACHED_NEAR_UNSET = -1.0f;
+
     private Camera _camera;
     [SerializeField] private GameObject _frame;
     [SerializeField] private GameObject _surface;
@@ -16,7 +32,6 @@ public class PortalLogic : MonoBehaviour
 
     // Expose Surface for coordinate calculations (unsheared)
     public Transform Surface => _surface != null ? _surface.transform : transform;
-
 
     private Matrix4x4 _originalProjection;
     private Material _otherPortalMaterial;
@@ -222,7 +237,7 @@ public class PortalLogic : MonoBehaviour
     }
 
     // --- Portal Clipping Globals ---
-    private static float _cachedMainNear = -1.0f;
+    private static float _cachedMainNear = CACHED_NEAR_UNSET;
     private static List<PortalLogic> _activePortals = new();
     private static Vector4[] _portalPositions = new Vector4[2];
     private static Vector4[] _portalRight = new Vector4[2];
@@ -335,7 +350,7 @@ public class PortalLogic : MonoBehaviour
 
     void Start()
     {
-        nearClipLimit = 0.002f; // Force small clip for portal camera
+        nearClipLimit = PORTAL_CAMERA_NEAR_CLIP;
         _camera = GetComponentInChildren<Camera>();
         screenRenderer = _surface.GetComponent<Renderer>();
         //_otherPortal = null;
@@ -367,7 +382,7 @@ public class PortalLogic : MonoBehaviour
             var frameRenderer = _frame.GetComponent<Renderer>();
             if (frameRenderer != null)
             {
-                frameRenderer.material.SetFloat("_IgnorePortalClipping", 1.0f);
+                frameRenderer.material.SetFloat("_IgnorePortalClipping", 1f);
             }
             
             // Capture Frame offsets before detach
@@ -416,7 +431,7 @@ public class PortalLogic : MonoBehaviour
         // This puts the point "where it would be if attached", but since we apply orthogonal rotation, 
         // the visual center is correct.
         Vector3 offset = _originalLocalPos;
-        offset.z -= 0.001f; // Epsilon offset
+        offset.z -= SURFACE_EPSILON_OFFSET;
         _surface.transform.position = transform.TransformPoint(offset);
         
         // Slightly larger scale to ensure it covers the hole edges perfectly
@@ -443,7 +458,7 @@ public class PortalLogic : MonoBehaviour
         int count = _activePortals.Count;
         
         // --- Gestione Near Clip Plane (Anti-Flickering quando attraversi) ---
-        float minDistanceToCam = 100.0f;
+        float minDistanceToCam = INITIAL_MIN_DISTANCE;
         Vector3 camPos = Camera.main.transform.position;
 
         for (int i = 0; i < count; i++)
@@ -456,8 +471,8 @@ public class PortalLogic : MonoBehaviour
         }
 
         // Se sei vicinissimo al portale, riduci il near clip per non vedere il muro tagliato dalla camera stessa
-        if (minDistanceToCam < 1.0f)
-            Camera.main.nearClipPlane = 0.005f; 
+        if (minDistanceToCam < NEAR_PORTAL_DISTANCE_THRESHOLD)
+            Camera.main.nearClipPlane = NEAR_PORTAL_CLIP_PLANE; 
         else
             Camera.main.nearClipPlane = _cachedMainNear;
 
@@ -481,7 +496,7 @@ public class PortalLogic : MonoBehaviour
             Vector3 surfRight = surfaceT.right;
             
             // Fix per portali a pavimento (Normali verticali)
-            if (Mathf.Abs(Vector3.Dot(surfForward, Vector3.up)) > 0.9f)
+            if (Mathf.Abs(Vector3.Dot(surfForward, Vector3.up)) > VERTICAL_PORTAL_DOT_THRESHOLD)
             {
                  surfRight.y = 0;
                  surfRight.Normalize();
@@ -499,8 +514,8 @@ public class PortalLogic : MonoBehaviour
             
             // 3. DIMENSIONI (Il Fix Importante)
             // Invece di costanti hardcoded, usiamo il trigger collider che definisce il "buco fisico"
-            float radX = 0.5f;
-            float radY = 1.0f;
+            float radX = DEFAULT_PORTAL_RAD_X;
+            float radY = DEFAULT_PORTAL_RAD_Y;
 
             if (p._disableWallCollisionTrigger != null)
             {
@@ -512,16 +527,15 @@ public class PortalLogic : MonoBehaviour
                 Vector3 rootScale = portalRootT.lossyScale;
 
                 // Calcola il raggio (metà grandezza)
-                // Applichiamo un fattore 0.99f per essere sicuri di non sbordare oltre la cornice
-                float clipScale = 0.99f; 
-                radX = (triggerSize.x * rootScale.x * 0.5f) * clipScale;
-                radY = (triggerSize.y * rootScale.y * 0.5f) * clipScale;
+                // Applichiamo un fattore per essere sicuri di non sbordare oltre la cornice
+                radX = (triggerSize.x * rootScale.x * 0.5f) * PORTAL_SIZE_CLIP_SCALE;
+                radY = (triggerSize.y * rootScale.y * 0.5f) * PORTAL_SIZE_CLIP_SCALE;
             }
             else
             {
-                // Fallback se manca il collider (usa le costanti o una dimensione standard)
-                radX = 0.75f; 
-                radY = 1.35f; 
+                // Fallback se manca il collider
+                radX = FALLBACK_PORTAL_RAD_X; 
+                radY = FALLBACK_PORTAL_RAD_Y; 
             }
             
             // Passiamo Z=1.0 e W=0.0 come parametri extra se servissero
@@ -848,9 +862,9 @@ public class PortalLogic : MonoBehaviour
                     Vector3 localPos = _surface.transform.InverseTransformPoint(other.transform.position);
                     float distanceFromWall = Mathf.Abs(localPos.z);
                     
-                    // Only restore collision if object is far enough from wall (> 0.15 units)
+                    // Only restore collision if object is far enough from wall
                     // This prevents physics push when object is still overlapping
-                    if (distanceFromWall > 0.15f)
+                    if (distanceFromWall > WALL_DISTANCE_RESTORE_THRESHOLD)
                     {
                         SetWallCollisionIgnored(other, false);
                         Debug.Log($"[PORTAL_LOGIC] OnTriggerExit: Restored collision for {other.name} on {name} (dist={distanceFromWall:F2})");
@@ -1057,12 +1071,9 @@ public class PortalLogic : MonoBehaviour
     static Vector4 CameraSpacePlane(Camera cam, Vector3 pos, Vector3 normal, float sideSign)
     {
         // Offset the clip plane slightly INTO the portal to ensure the frame geometry is fully clipped
-        // This fixes artifacts when portals are parallel (frame extends past the zero-offset plane)
-        // Keep offset small (0.02) to avoid interacting with nearClipLimit and causing flashing
-        // Offset the clip plane slightly INTO the portal to ensure the frame geometry is fully clipped
         // PREVIOUSLY: 0.02f (2cm) -> Caused a visible gap/seam with clones
-        // FIX: Reduced to 0.001f (1mm) to minimize the gap while still avoiding Z-fighting.
-        Vector3 offsetPos = pos + normal * 0.001f;
+        // FIX: Reduced to minimize the gap while still avoiding Z-fighting.
+        Vector3 offsetPos = pos + normal * CLIP_PLANE_OFFSET;
         Matrix4x4 m = cam.worldToCameraMatrix;
         Vector3 cpos = m.MultiplyPoint(offsetPos);
         // Vector3 point = m.inverse.MultiplyPoint(new Vector3(0.0f, 0.0f, 0.0f));
@@ -1162,7 +1173,7 @@ public class PortalLogic : MonoBehaviour
         // Check for Floor/Ceiling alignment (Vertical Normal)
         // If so, FLATTEN the basis to avoid trapezoidal intersection with the floor
         // caused by micro-tilts in the X/Z rotation.
-        if (Mathf.Abs(Vector3.Dot(surfForward, Vector3.up)) > 0.9f)
+        if (Mathf.Abs(Vector3.Dot(surfForward, Vector3.up)) > VERTICAL_PORTAL_DOT_THRESHOLD)
         {
              surfRight.y = 0;
              surfRight.Normalize();

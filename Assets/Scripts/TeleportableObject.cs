@@ -3,6 +3,9 @@ using System.Collections;
 
 public class TeleportableObject : MonoBehaviour
 {
+    private const float PLAYER_TELEPORT_GRACE_DISTANCE = 0.5f;
+    private const float DEFAULT_TELEPORT_GRACE_DISTANCE = 0.2f;
+
     [Header("Player Settings")]
     public bool isPlayer = false;
 
@@ -39,7 +42,11 @@ public class TeleportableObject : MonoBehaviour
 
         if (isPlayer)
         {
-            if (_teleportGraceDistance == 0.3f) _teleportGraceDistance = 0.5f;
+            // Player ha bisogno di una grace distance maggiore
+            if (_teleportGraceDistance <= DEFAULT_TELEPORT_GRACE_DISTANCE)
+            {
+                _teleportGraceDistance = PLAYER_TELEPORT_GRACE_DISTANCE;
+            }
             _strategy = new PlayerTeleportStrategy(this, _teleportGraceDistance);
         }
         else

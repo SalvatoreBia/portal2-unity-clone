@@ -4,6 +4,11 @@ using System.Collections.Generic;
 
 public class PlayerManager : MonoBehaviour, IGameManager {
     
+    private const float JUMP_ANIMATION_PULSE_DURATION = 0.1f;
+    private const float FALLING_RAYCAST_DISTANCE = 2.0f;
+    private const float MOVEMENT_DEADZONE = 0.01f;
+    private const float WALK_FORWARD_DOT_TOLERANCE = -0.01f;
+
     [SerializeField] private GameObject _player;
     
     private FPSInput fpsInput;
@@ -84,7 +89,7 @@ public class PlayerManager : MonoBehaviour, IGameManager {
             if (isJumping && !_wasJumping)
             {
                 // Start pulse
-                _jumpAnimTimer = 0.1f;
+                _jumpAnimTimer = JUMP_ANIMATION_PULSE_DURATION;
             }
             _wasJumping = isJumping;
         }
@@ -115,9 +120,9 @@ public class PlayerManager : MonoBehaviour, IGameManager {
         get
         {
             if (_player == null) return false;
-            // Raycast verso il basso di 2 metri
+            // Raycast verso il basso
             // Se NON colpiamo nulla, siamo in "falling" (aria sotto)
-            return !Physics.Raycast(_player.transform.position, Vector3.down, 2.0f);
+            return !Physics.Raycast(_player.transform.position, Vector3.down, FALLING_RAYCAST_DISTANCE);
         }
     }
 
@@ -131,15 +136,15 @@ public class PlayerManager : MonoBehaviour, IGameManager {
             Vector3 vel = fpsInput.GetComponent<Rigidbody>().linearVelocity;
             Vector3 horizontalVel = new Vector3(vel.x, 0, vel.z);
 
-            // Se siamo fermi, non stiamo camminando "avanti" (o comunque default idle)
-            if (horizontalVel.sqrMagnitude < 0.01f) return false;
+            // Se siamo fermi, non stiamo camminando "avanti"
+            if (horizontalVel.sqrMagnitude < MOVEMENT_DEADZONE) return false;
 
             // Dot product tra direzione movimento e forward del player
             // Dot > 0 significa che l'angolo è < 90 gradi (quindi nei 180 frontali)
             // Aggiungiamo una piccola tolleranza (-0.1f) se necessario, o usiamo 0 puro.
             // Richiesta: "nei 180 gradi davanti a lui" -> Dot >= 0
             float dot = Vector3.Dot(horizontalVel.normalized, _player.transform.forward);
-            return dot >= -0.01f; // Lievissima tolleranza per imprecisioni
+            return dot >= WALK_FORWARD_DOT_TOLERANCE;
         }
     }
 

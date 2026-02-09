@@ -6,6 +6,9 @@ using UnityEngine;
 /// </summary>
 public class PortalProjectile : MonoBehaviour
 {
+    private const float MAX_DISTANCE = 300f;
+    private const float ROTATION_SPEED = 200f;
+
     public float Speed = 100f;
     public Material PortalMaterial;
     public string PortalColor;
@@ -14,7 +17,6 @@ public class PortalProjectile : MonoBehaviour
 
     private Vector3 _lastPosition;
     private float _distanceTraveled = 0f;
-    private const float MAX_DISTANCE = 300f;
 
     private Vector3 _moveDirection;
 
@@ -26,7 +28,7 @@ public class PortalProjectile : MonoBehaviour
 
     void Update()
     {
-        transform.Rotate(new Vector3(200f, 200f, 200f) * Time.deltaTime);
+        transform.Rotate(new Vector3(ROTATION_SPEED, ROTATION_SPEED, ROTATION_SPEED) * Time.deltaTime);
 
         float moveDistance = Speed * Time.deltaTime;
         Vector3 nextPosition = transform.position + _moveDirection * moveDistance;

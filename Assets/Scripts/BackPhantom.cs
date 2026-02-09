@@ -21,6 +21,9 @@ using UnityEngine;
 /// </summary>
 public class BackPhantom : MonoBehaviour
 {
+    private const float PHANTOM_CAPSULE_HEIGHT = 2f;
+    private const float PHANTOM_CAPSULE_RADIUS = 0.5f;
+
     private static GameObject _phantom;
     private static CapsuleCollider _cc;
     private static Rigidbody _rb;
@@ -51,8 +54,8 @@ public class BackPhantom : MonoBehaviour
         _phantom = new("Back_Phantom");
         
         _cc = _phantom.AddComponent<CapsuleCollider>();
-        _cc.height = 2f;
-        _cc.radius = 0.5f;
+        _cc.height = PHANTOM_CAPSULE_HEIGHT;
+        _cc.radius = PHANTOM_CAPSULE_RADIUS;
 
         _rb = _phantom.AddComponent<Rigidbody>();
         _rb.useGravity = false;

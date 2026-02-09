@@ -2,6 +2,13 @@ using UnityEngine;
 
 public class PortalGunSway : MonoBehaviour
 {
+    private const float HORIZONTAL_SPEED_THRESHOLD = 0.1f;
+    private const float BOB_SPEED_MULTIPLIER = 0.5f;
+    private const float BOB_LERP_SPEED = 10f;
+    private const float IDLE_LERP_SPEED = 5f;
+    private const float LANDING_VELOCITY_THRESHOLD = -3.0f;
+    private const float LANDING_STOP_THRESHOLD = -0.1f;
+
     [Header("Riferimenti")]
     [SerializeField] private Rigidbody playerRigidbody;
 
@@ -79,10 +86,10 @@ public class PortalGunSway : MonoBehaviour
 
         Vector3 finalOffset = Vector3.Lerp(holsteredOffset, Vector3.zero, _holdFactor);
 
-        if (enableBobbing && horizontalSpeed > 0.1f)
+        if (enableBobbing && horizontalSpeed > HORIZONTAL_SPEED_THRESHOLD)
         {
             // Il ritmo dell'oscillazione dipende da quanto corre il player
-            _bobTimer += Time.deltaTime * (horizontalSpeed * walkBobSpeed * 0.5f);
+            _bobTimer += Time.deltaTime * (horizontalSpeed * walkBobSpeed * BOB_SPEED_MULTIPLIER);
             
             float offsetX = Mathf.Cos(_bobTimer) * walkBobAmount;
             float offsetY = Mathf.Sin(_bobTimer * 2f) * walkBobAmount; // Movimento a "8"
@@ -92,14 +99,14 @@ public class PortalGunSway : MonoBehaviour
             // Quando l'arma è abbassa (holstered), riduciamo bobbing e sway per pulizia visiva?
             // Per ora lasciamo il bobbing attivo anche se bassa, ma interpoliamo la pos base.
             
-            transform.localPosition = Vector3.Lerp(transform.localPosition, targetPos, Time.deltaTime * 10f);
+            transform.localPosition = Vector3.Lerp(transform.localPosition, targetPos, Time.deltaTime * BOB_LERP_SPEED);
         }
         else
         {
             _bobTimer = 0;
             // Ritorno fluido alla posizione di riposo mantenendo l'eventuale offset di atterraggio
             Vector3 targetPos = _initialPos + finalOffset + new Vector3(0, _impactOffset, _currentRecoilZ);
-            transform.localPosition = Vector3.Lerp(transform.localPosition, targetPos, Time.deltaTime * 5f);
+            transform.localPosition = Vector3.Lerp(transform.localPosition, targetPos, Time.deltaTime * IDLE_LERP_SPEED);
         }
     }
 
@@ -108,7 +115,7 @@ public class PortalGunSway : MonoBehaviour
         float currentVerticalVel = playerRigidbody.linearVelocity.y;
 
         // Rileva l'impatto: se cadeva velocemente e ora si è fermato
-        if (enableBobbing && _lastVerticalVelocity < -3.0f && currentVerticalVel >= -0.1f)
+        if (enableBobbing && _lastVerticalVelocity < LANDING_VELOCITY_THRESHOLD && currentVerticalVel >= LANDING_STOP_THRESHOLD)
         {
             _impactOffset = -landImpactIntensity;
         }

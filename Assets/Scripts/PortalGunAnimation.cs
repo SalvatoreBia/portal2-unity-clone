@@ -3,6 +3,10 @@ using System.Collections;
 
 public class PortalGunAnimation : MonoBehaviour
 {
+    private const float ANIMATION_COMPLETE = 1.0f;
+    private const float ANIMATION_START = 0f;
+    private const float DEFAULT_SOFTNESS = 0.2f;
+
     [Header("Riferimenti")]
     [Tooltip("Trascina qui l'oggetto LastActionDetail")]
     [SerializeField] private Renderer detailRenderer; 
@@ -42,12 +46,12 @@ public class PortalGunAnimation : MonoBehaviour
             // Stato iniziale: tutto idle
             _currentBaseColor = idleColor;
             _currentTargetColor = idleColor;
-            _currentT = 1.0f; // Completamente sul target
+            _currentT = ANIMATION_COMPLETE;
 
             // Inizializzazione Shader
             _mat.SetColor("_Color_Base", idleColor);
             _mat.SetColor("_Color_Target", idleColor);
-            _mat.SetFloat("_Progress", 1.0f);
+            _mat.SetFloat("_Progress", ANIMATION_COMPLETE);
         }
         else
         {
@@ -119,7 +123,7 @@ public class PortalGunAnimation : MonoBehaviour
         _mat.SetColor("_Color_Target", toColor);
         // Resettiamo shader progress (assume che lo shader usi una logica tipo Lerp/Mix o Wipe)
         // Se lo shader usa softness, partire da -softness assicura che il colore Base sia pieno all'inizio.
-        float softness = _mat.HasProperty("_Softness") ? _mat.GetFloat("_Softness") : 0.2f;
+        float softness = _mat.HasProperty("_Softness") ? _mat.GetFloat("_Softness") : DEFAULT_SOFTNESS;
         _mat.SetFloat("_Progress", -softness);
 
         float elapsed = 0f;
@@ -141,7 +145,7 @@ public class PortalGunAnimation : MonoBehaviour
         }
 
         // Assicuriamoci di finire puliti
-        _currentT = 1.0f;
-        _mat.SetFloat("_Progress", 1.0f);
+        _currentT = ANIMATION_COMPLETE;
+        _mat.SetFloat("_Progress", ANIMATION_COMPLETE);
     }
 }

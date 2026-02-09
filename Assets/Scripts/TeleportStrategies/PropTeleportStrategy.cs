@@ -37,6 +37,15 @@ public class PropTeleportStrategy : ITeleportStrategy
     private const float VELOCITY_SYNC_STRENGTH = 0.8f;
     private const float FLOOR_PORTAL_DOT_THRESHOLD = 0.85f;
     private const float MIN_FLOOR_EXIT_SPEED = 3.0f;
+    private const float PLANE_CROSSING_THRESHOLD = 0.0f;
+    private const float MOVEMENT_THROUGH_PORTAL_THRESHOLD = -0.0001f;
+    private const float CLEAR_CROSSING_THRESHOLD = -0.02f;
+    private const float VELOCITY_DIVERGENCE_THRESHOLD = 0.5f;
+    private const float VELOCITY_MAGNITUDE_DELTA = 0.1f;
+    private const float RESTING_ERROR_THRESHOLD = 0.02f;
+    private const float RESTING_ROTATION_THRESHOLD = 1.0f;
+    private const float RESTING_VELOCITY_THRESHOLD = 0.1f;
+    private const float RESTING_ANGULAR_VELOCITY_THRESHOLD = 0.1f;
 
     private static Quaternion CalculateRotationThroughPortal(PortalLogic fromPortal, PortalLogic toPortal, Quaternion originalRotation)
     {
@@ -326,16 +335,16 @@ public class PropTeleportStrategy : ITeleportStrategy
         float lastDot = localPosLast.z;
 
         // Crossing detection logic (matching PlayerTeleportStrategy for consistency)
-        bool crossedPlane = (currentDot < 0.0f && lastDot >= 0.0f);
+        bool crossedPlane = (currentDot < PLANE_CROSSING_THRESHOLD && lastDot >= PLANE_CROSSING_THRESHOLD);
         
         // Use POSITION DELTA to ensure we are actually moving THROUGH the portal
         Vector3 positionDelta = _context.transform.position - _lastPosition;
         Vector3 localDelta = PortalLogic.InverseTransformDirectionStabilized(fromPortal.GetComponent<PortalLogic>(), positionDelta);
-        bool movingThroughPortal = localDelta.z < -0.0001f;
+        bool movingThroughPortal = localDelta.z < MOVEMENT_THROUGH_PORTAL_THRESHOLD;
         
         // Clear crossing: Allows teleport if we've significantly crossed the plane, 
         // even if delta is tiny (helps with resting objects when portal is placed)
-        bool clearCrossing = (currentDot < -0.02f && lastDot >= 0.0f);
+        bool clearCrossing = (currentDot < CLEAR_CROSSING_THRESHOLD && lastDot >= PLANE_CROSSING_THRESHOLD);
 
         // Teleport when crossing the portal plane 
         if (crossedPlane && (movingThroughPortal || clearCrossing))
@@ -428,11 +437,6 @@ public class PropTeleportStrategy : ITeleportStrategy
 
         // If error is tiny AND both objects are relatively slow, do nothing.
         // This prevents micro-jitter when resting on the floor.
-        const float RESTING_ERROR_THRESHOLD = 0.02f;
-        const float RESTING_ROTATION_THRESHOLD = 1.0f;
-        const float RESTING_VELOCITY_THRESHOLD = 0.1f;
-        const float RESTING_ANGULAR_VELOCITY_THRESHOLD = 0.1f;
-
         if (positionError < RESTING_ERROR_THRESHOLD &&
             rotationError < RESTING_ROTATION_THRESHOLD &&
             origRb.linearVelocity.magnitude < RESTING_VELOCITY_THRESHOLD &&
@@ -457,7 +461,7 @@ public class PropTeleportStrategy : ITeleportStrategy
                 origRb.linearVelocity);
             float velocityError = (cloneRb.linearVelocity - expectedCloneVel).magnitude;
             // Clone is master if its velocity diverges significantly from expected
-            cloneIsMaster = velocityError > 0.5f && cloneRb.linearVelocity.magnitude > origRb.linearVelocity.magnitude + 0.1f;
+            cloneIsMaster = velocityError > VELOCITY_DIVERGENCE_THRESHOLD && cloneRb.linearVelocity.magnitude > origRb.linearVelocity.magnitude + VELOCITY_MAGNITUDE_DELTA;
         }
 
         if (cloneIsMaster)
