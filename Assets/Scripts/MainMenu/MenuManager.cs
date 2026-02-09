@@ -144,7 +144,12 @@ public class MenuManager : MonoBehaviour
     }
 
     /// <summary>
-    /// Sets up the music/effects sliders and toggles based on saved PlayerPrefs.
+    /// Slider overseeing the mouse sensitivity.
+    /// </summary>
+    public Slider sensitivitySlider;
+
+    /// <summary>
+    /// Sets up the music/effects/sensitivity sliders and toggles based on saved PlayerPrefs.
     /// Also attaches listeners to update these values in real-time.
     /// </summary>
     private void InitializeAudioSettings()
@@ -185,6 +190,20 @@ public class MenuManager : MonoBehaviour
             
             weaponEffectsToggle.onValueChanged.AddListener(isOn => {
                 PlayerPrefs.SetInt("WeaponEffects", isOn ? 1 : 0);
+                PlayerPrefs.Save();
+            });
+        }
+
+        if (sensitivitySlider != null)
+        {
+            sensitivitySlider.minValue = 0.1f;
+            sensitivitySlider.maxValue = 5.0f;
+
+            float savedSensitivity = PlayerPrefs.GetFloat("MouseSensitivity", 9.0f);
+            sensitivitySlider.value = savedSensitivity;
+
+            sensitivitySlider.onValueChanged.AddListener(value => {
+                PlayerPrefs.SetFloat("MouseSensitivity", value);
                 PlayerPrefs.Save();
             });
         }

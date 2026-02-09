@@ -37,6 +37,7 @@ public class MouseLook : MonoBehaviour
 
     /// <summary>
     /// Configures the Rigidbody to prevent physics-based rotation interference.
+    /// Loads sensitivity from PlayerPrefs.
     /// </summary>
     void Start()
     {
@@ -44,7 +45,21 @@ public class MouseLook : MonoBehaviour
         if (body != null)
             body.freezeRotation = true;
 
+        float sensitivity = PlayerPrefs.GetFloat("MouseSensitivity", 9.0f);
+        sensHor = sensitivity;
+        sensVer = sensitivity;
+
         _dead = false;
+    }
+
+    /// <summary>
+    /// Updates the sensitivity at runtime.
+    /// </summary>
+    /// <param name="sensitivity">The new sensitivity value.</param>
+    public void UpdateSensitivity(float sensitivity)
+    {
+        sensHor = sensitivity;
+        sensVer = sensitivity;
     }
 
     /// <summary>
