@@ -8,7 +8,6 @@ using System.Collections.Generic;
 /// </summary>
 [RequireComponent(typeof(PortalManager))]
 [RequireComponent(typeof(PlayerManager))]
-[RequireComponent(typeof(ObjectManager))]
 [RequireComponent(typeof(SoundManager))]
 [RequireComponent(typeof(GameMenuManager))]
 public class Managers : MonoBehaviour {
@@ -17,8 +16,6 @@ public class Managers : MonoBehaviour {
     public static PortalManager Portal {get; private set;}
     /// <summary> Singleton access to the PlayerManager. </summary>
     public static PlayerManager Player {get; private set;}
-    /// <summary> Singleton access to the ObjectManager. </summary>
-    public static ObjectManager Objects {get; private set;}
     /// <summary> Singleton access to the SoundManager. </summary>
     public static SoundManager Sound {get; private set;}
     /// <summary> Singleton access to the GameMenuManager. </summary>
@@ -33,14 +30,12 @@ public class Managers : MonoBehaviour {
     void Awake() {
         Portal = GetComponent<PortalManager>();
         Player = GetComponent<PlayerManager>();
-        Objects = GetComponent<ObjectManager>();
         Sound = GetComponent<SoundManager>();
         GameMenu = GetComponent<GameMenuManager>();
 
         _startSequence = new List<IGameManager>();
         _startSequence.Add(Portal);
         _startSequence.Add(Player);
-        _startSequence.Add(Objects);
         _startSequence.Add(Sound);
         _startSequence.Add(GameMenu);
         StartCoroutine(StartupManagers());
