@@ -233,17 +233,10 @@ public class FPSInput : MonoBehaviour
     {
         string sceneName = UnityEngine.SceneManagement.SceneManager.GetActiveScene().name;
         
-        // Estrae il numero del livello dal nome della scena (es: "Livello_1" -> 1)
+        // La corsa è abilitata in tutti i livelli
         if (sceneName.StartsWith("Livello_"))
         {
-            if (int.TryParse(sceneName.Substring(8), out int levelNumber))
-            {
-                foreach (int enabledLevel in sprintEnabledLevels)
-                {
-                    if (enabledLevel == levelNumber) return true;
-                }
-            }
-            return false;
+            return true;
         }
         
         // Per scene di test o altre scene, la corsa è sempre disabilitata
