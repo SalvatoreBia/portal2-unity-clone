@@ -2011,7 +2011,7 @@ LineRenderer:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 2791063177794006913}
-  m_Enabled: 1
+  m_Enabled: 0
   m_CastShadows: 1
   m_ReceiveShadows: 1
   m_DynamicOccludee: 1
@@ -2151,7 +2151,6 @@ MonoBehaviour:
   isHeld: 0
   _teleportCooldown: 0.1
   _teleportGraceDistance: 0.2
-  _teleportSoundSource: {fileID: 0}
 --- !u!1 &3034590449391704213
 GameObject:
   m_ObjectHideFlags: 0

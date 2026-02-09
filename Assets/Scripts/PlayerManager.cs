@@ -1,35 +1,30 @@
 using UnityEngine;
+using System.Collections;
+using System.Collections.Generic;
 
-/// <summary>
-/// Implements IGameManager to manage player-specific systems, state, and animation proxies.
-/// Acts as a central point for accessing the player GameObject and its components.
-/// </summary>
 public class PlayerManager : MonoBehaviour, IGameManager {
     
-    /// <summary> Reference to the root player GameObject. </summary>
+    private const float JUMP_ANIMATION_PULSE_DURATION = 0.1f;
+    private const float FALLING_RAYCAST_DISTANCE = 2.0f;
+    private const float MOVEMENT_DEADZONE = 0.01f;
+    private const float WALK_FORWARD_DOT_TOLERANCE = -0.01f;
+
     [SerializeField] private GameObject _player;
     
-    /// <summary> Reference to the player's input component. </summary>
     private FPSInput fpsInput;
-    /// <summary> Reference to the weapon sway and bobbing component. </summary>
     private PortalGunSway portalGunSway;
-    /// <summary> Reference to the player's sound effect manager. </summary>
     private PlayerSoundCommunicator soundCommunicator;
 
-    /// <summary> Gets the player's sound communicator. </summary>
+    // Public property to access the sound communicator
     public PlayerSoundCommunicator SoundCommunicator => soundCommunicator;
 
-    /// <summary> Gets the current initialization status of the manager. </summary>
     public ManagerStatus status {get; private set;}
     
-    /// <summary>
-    /// Detects and initializes references to player components.
-    /// Configures weapon effects based on player preferences.
-    /// </summary>
     public void Startup()
     {
         status = ManagerStatus.Started;
         
+        // Auto-detect se non assegnati
         if (_player == null) _player = GameObject.FindWithTag("Player");
         if (_player != null)
         {
@@ -39,6 +34,7 @@ public class PlayerManager : MonoBehaviour, IGameManager {
 
             if (portalGunSway != null)
             {
+                // 1 = Active, 0 = Inactive
                 bool effectsActive = PlayerPrefs.GetInt("WeaponEffects", 1) == 1;
                 portalGunSway.enableSway = effectsActive;
                 portalGunSway.enableBobbing = effectsActive;
@@ -47,10 +43,6 @@ public class PlayerManager : MonoBehaviour, IGameManager {
         }
     }
 
-    /// <summary>
-    /// Safely retrieves the player GameObject, searching for it if missing.
-    /// </summary>
-    /// <returns>The player GameObject.</returns>
     public GameObject GetPlayer(){
         if(_player != null)
         {
@@ -65,78 +57,76 @@ public class PlayerManager : MonoBehaviour, IGameManager {
         }
     }
 
-    /// <summary>
-    /// Adjusts the weapon's hold state based on whether the player is carrying an object.
-    /// </summary>
-    /// <param name="isHolding">True if currently holding a physics object.</param>
+    // ================= STATE MANAGEMENT =================
+
+    // Chiamato da FPSInput quando raccoglie/lascia un oggetto
     public void SetHoldingObject(bool isHolding)
     {
+        // Se stiamo tenendo un oggetto, l'arma va abbassata (Hold = false)
+        // Se NON stiamo tenendo nulla, l'arma va alzata (Hold = true)
         if (portalGunSway != null)
         {
             portalGunSway.Hold(!isHolding);
         }
     }
 
-    /// <summary>
-    /// Checks if the player is currently holding an object.
-    /// </summary>
-    /// <returns>True if holding an object, false otherwise.</returns>
     public bool IsHoldingObject()
     {
         return fpsInput != null && fpsInput.GetHeldObject() != null;
     }
 
-    /// <summary> Timer for tracking the jump animation duration. </summary>
+    // ================= ANIMATION STATE PROXY =================
+    // ================= ANIMATION STATE LOGIC =================
     private float _jumpAnimTimer;
-    /// <summary> Tracks the jumping state from the previous frame. </summary>
     private bool _wasJumping;
 
-    /// <summary>
-    /// Detects the start of a jump to trigger visual feedback.
-    /// </summary>
     void Update()
     {
         if (fpsInput != null)
         {
+            // Detect Rising Edge of Jump (False -> True)
             bool isJumping = fpsInput.IsJumping;
             if (isJumping && !_wasJumping)
             {
-                _jumpAnimTimer = 0.1f;
+                // Start pulse
+                _jumpAnimTimer = JUMP_ANIMATION_PULSE_DURATION;
             }
             _wasJumping = isJumping;
         }
 
+        // Countdown led by time
         if (_jumpAnimTimer > 0)
         {
             _jumpAnimTimer -= Time.deltaTime;
         }
     }
 
-    /// <summary> Gets the current horizontal movement speed of the player's Rigidbody. </summary>
     public float AnimationSpeed
     {
         get
         {
             if (fpsInput == null) return 0f;
+            // Use rigidbody velocity directly for horizontal speed
             Vector3 vel = fpsInput.GetComponent<Rigidbody>().linearVelocity;
             return new Vector3(vel.x, 0, vel.z).magnitude;
         }
     }
 
-    /// <summary> True if the player has recently started a jump. </summary>
     public bool AnimationIsJumping => _jumpAnimTimer > 0;
     
-    /// <summary> True if there is a significant gap below the player's feet. </summary>
+    // "Falling" per l'animator: true se sotto i piedi c'è aria per 2 metri
     public bool AnimationIsFalling
     {
         get
         {
             if (_player == null) return false;
-            return !Physics.Raycast(_player.transform.position, Vector3.down, 2.0f);
+            // Raycast verso il basso
+            // Se NON colpiamo nulla, siamo in "falling" (aria sotto)
+            return !Physics.Raycast(_player.transform.position, Vector3.down, FALLING_RAYCAST_DISTANCE);
         }
     }
 
-    /// <summary> True if the player is moving in their forward hemispherical direction. </summary>
+    // "WalkForward": true se ci muoviamo nei 180 gradi frontali
     public bool AnimationWalkForward
     {
         get
@@ -146,16 +136,19 @@ public class PlayerManager : MonoBehaviour, IGameManager {
             Vector3 vel = fpsInput.GetComponent<Rigidbody>().linearVelocity;
             Vector3 horizontalVel = new Vector3(vel.x, 0, vel.z);
 
-            if (horizontalVel.sqrMagnitude < 0.01f) return false;
+            // Se siamo fermi, non stiamo camminando "avanti"
+            if (horizontalVel.sqrMagnitude < MOVEMENT_DEADZONE) return false;
 
+            // Dot product tra direzione movimento e forward del player
+            // Dot > 0 significa che l'angolo è < 90 gradi (quindi nei 180 frontali)
+            // Aggiungiamo una piccola tolleranza (-0.1f) se necessario, o usiamo 0 puro.
+            // Richiesta: "nei 180 gradi davanti a lui" -> Dot >= 0
             float dot = Vector3.Dot(horizontalVel.normalized, _player.transform.forward);
-            return dot >= -0.01f;
+            return dot >= WALK_FORWARD_DOT_TOLERANCE;
         }
     }
 
-    /// <summary>
-    /// Triggers the player's death sequence.
-    /// </summary>
+    // ================= KILL LOGIC =================
     public void Kill()
     {
         if (Managers.GameMenu != null)
