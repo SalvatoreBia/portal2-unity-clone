@@ -138185,7 +138185,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 7439693419967949467, guid: d20ec3fb306d68d7a9593d8f06bbc4cc, type: 3}
       propertyPath: catchRadius
-      value: 0.3
+      value: 0.5
       objectReference: {fileID: 0}
     - target: {fileID: 7439693419967949467, guid: d20ec3fb306d68d7a9593d8f06bbc4cc, type: 3}
       propertyPath: OnActivated.m_PersistentCalls.m_Calls.Array.size
