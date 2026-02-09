@@ -82,6 +82,7 @@ public class PortalShooting : MonoBehaviour
     private const float PERPENDICULAR_DOT_THRESHOLD = 0.1f;
     private const float EDGE_CHECK_DISTANCE = 0.3f;
     private const float MIN_PORTAL_SPACING = 0.3f;
+    private const float TIGHT_FIT_THRESHOLD = 0.05f;
 
     /// <summary>
     /// Checks if the player is currently allowed to shoot portals (not inside a portal or emancipation grill).
@@ -762,6 +763,17 @@ public class PortalShooting : MonoBehaviour
             return checkNeg.CorrectionOffset;
         }
         
+        // Caso 4: Ostacoli da ENTRAMBI i lati.
+        // Se le correzioni sono piccole (tight fit: la superficie è appena sufficiente),
+        // restituiamo l'offset di centraggio invece di fallire.
+        float totalCorrection = Mathf.Abs(checkPos.CorrectionOffset) + Mathf.Abs(checkNeg.CorrectionOffset);
+        if (totalCorrection <= TIGHT_FIT_THRESHOLD)
+        {
+            // Centro il portale tra i due vincoli
+            return (checkPos.CorrectionOffset + checkNeg.CorrectionOffset) * 0.5f;
+        }
+
+        // Superficie troppo piccola → piazzamento impossibile
         return float.NaN;
     }
 
@@ -792,7 +804,12 @@ public class PortalShooting : MonoBehaviour
             bool isX_Squeezed = float.IsNaN(offsetX);
             Vector3 offsetThisIteration = Vector3.zero;
 
-            if (!isY_Squeezed && !isX_Squeezed && offsetX == 0f && offsetY == 0f)
+            // 3. Analisi dei casi
+
+            // CASO 1: 
+            // Posizione stabile trovata (spazio libero o già corretto in iterazioni prec.)
+            // Usiamo una tolleranza per accettare offset residui minimi (tight fit)
+            if (!isY_Squeezed && !isX_Squeezed && Mathf.Abs(offsetX) <= TOLERANCE && Mathf.Abs(offsetY) <= TOLERANCE)
             {
                 foundStablePosition = true;
                 break;
