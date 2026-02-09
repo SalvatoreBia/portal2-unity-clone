@@ -132,14 +132,14 @@ public class MenuManager : MonoBehaviour
     }
 
     /// <summary>
-    /// Plays the click sound effect using a persistent audio utility.
+    /// Plays the click sound effect using the local audio source.
     /// </summary>
     private void PlayClickSound()
     {
-        if (clickSound != null)
+        if (clickSound != null && _uiAudioSource != null)
         {
             float vol = PlayerPrefs.GetFloat("EffectsVolume", 1.0f);
-            AudioUtils.PlaySoundPersistent(clickSound, vol);
+            _uiAudioSource.PlayOneShot(clickSound, vol);
         }
     }
 
