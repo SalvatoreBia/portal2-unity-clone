@@ -9,10 +9,10 @@ EditorBuildSettings:
     path: Assets/Scenes/MainMenu.unity
     guid: ac417c5b3f25a9441b6064872c3ec9cc
   - enabled: 1
-    path: Assets/Scenes/Livello_1.unity
+    path: Assets/Scenes/Livello_2.unity
     guid: 420cf957fa272e119bd51c0715ebc66a
   - enabled: 1
-    path: Assets/Scenes/Livello_2.unity
+    path: Assets/Scenes/Livello_4.unity
     guid: d363c819b7af65f82b1f44b9100f5ef8
   - enabled: 1
     path: Assets/Scenes/Livello_3.unity
