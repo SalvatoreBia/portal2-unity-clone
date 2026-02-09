@@ -96,7 +96,7 @@ public class PortalTeleport : MonoBehaviour
     /// </summary>
     private bool IsPortalValid()
     {
-        return _portalLogic != null && _portalLogic && _portalLogic.gameObject.activeInHierarchy && _portalLogic.IsPortalActive();
+        return _portalLogic != null && _portalLogic && _portalLogic.gameObject.activeInHierarchy && _portalLogic.IsActive();
     }
 
     /// <summary>
