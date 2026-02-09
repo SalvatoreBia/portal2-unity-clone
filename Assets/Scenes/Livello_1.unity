@@ -75988,7 +75988,7 @@ GameObject:
   - component: {fileID: 807624246}
   - component: {fileID: 807624245}
   m_Layer: 0
-  m_Name: Quad
+  m_Name: tutorial_1
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -155446,7 +155446,7 @@ GameObject:
   - component: {fileID: 2105514508}
   - component: {fileID: 2105514507}
   m_Layer: 0
-  m_Name: Quad (1)
+  m_Name: tutorial_2
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -155499,7 +155499,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: 4b906cc94437aa7a0b1db8bf22490362, type: 2}
+  - {fileID: 2100000, guid: 1279468010993235ea715621dc317563, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
