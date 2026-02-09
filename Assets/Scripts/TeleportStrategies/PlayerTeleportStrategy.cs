@@ -533,16 +533,30 @@ public class PlayerTeleportStrategy : ITeleportStrategy
             _context.transform.rotation = bodyRot;
             Physics.SyncTransforms();
 
-            Quaternion desiredCameraLocalRot = Quaternion.Inverse(bodyRot) * desiredCameraWorldRot;
-            float pitch = NormalizeAngle(desiredCameraLocalRot.eulerAngles.x);
+            // 4) Calcola pitch camera direttamente dal vettore forward desiderato
+            //    Robusto: funziona correttamente anche con camera "sottosopra"
+            //    perché il pitch FPS dipende solo dalla direzione di sguardo, non dal roll.
+            float pitch = Mathf.Asin(Mathf.Clamp(-desiredForward.y, -1f, 1f)) * Mathf.Rad2Deg;
             pitch = Mathf.Clamp(pitch, -90f, 90f);
 
+            // 5) Controlla se la camera finirebbe "sottosopra" (up della camera punta verso il basso)
             Vector3 desiredUp = desiredCameraWorldRot * Vector3.up;
             bool isUpsideDown = Vector3.Dot(desiredUp, Vector3.up) < 0f;
 
+            Debug.Log($"[TELEPORT_ROT] desiredForward={desiredForward}, desiredUp={desiredUp}, pitch={pitch:F1}, isUpsideDown={isUpsideDown}, isInfiniteFall={isInfiniteFall}");
+
             if (isUpsideDown && !isInfiniteFall)
             {
-                StartCameraPitchLerp(cameraTransform, cameraMouseLook, pitch, FLOOR_CAMERA_LERP_TIME);
+                // Camera sottosopra (es. muro->soffitto, pavimento->pavimento):
+                // 1) Applica il pitch RAW immediatamente → il player vede la direzione di uscita corretta
+                ApplyCameraPitch(cameraTransform, cameraMouseLook, pitch);
+
+                // 2) Lerp di "raddrizzamento": da pitch a -pitch
+                //    Questo simula la rotazione visiva da -Up a Up
+                //    (la camera passa da guardare in basso a guardare in alto, o viceversa)
+                float correctedPitch = Mathf.Clamp(-pitch, -90f, 90f);
+                Debug.Log($"[TELEPORT_ROT] Upside-down lerp: rawPitch={pitch:F1} → correctedPitch={correctedPitch:F1}");
+                StartCameraPitchLerp(cameraTransform, cameraMouseLook, correctedPitch, FLOOR_CAMERA_LERP_TIME);
             }
             else
             {
@@ -807,13 +821,19 @@ public class PlayerTeleportStrategy : ITeleportStrategy
         return upDot < -FLOOR_PORTAL_DOT_THRESHOLD;
     }
 
-    /// <summary>
-    /// Starts a smooth animation of the camera pitch.
-    /// </summary>
-    /// <param name="cameraTransform">The transform of the camera.</param>
-    /// <param name="cameraMouseLook">The MouseLook component controlling the camera.</param>
-    /// <param name="targetPitch">The desired final pitch.</param>
-    /// <param name="duration">Duration of the animation.</param>
+    private static bool IsWallPortal(Transform portalTransform)
+    {
+        float upDot = Mathf.Abs(Vector3.Dot(portalTransform.forward, Vector3.up));
+        return upDot <= FLOOR_PORTAL_DOT_THRESHOLD;
+    }
+
+    private bool ShouldLerpToFloor(Transform srcPortal, Transform destPortal)
+    {
+        float dot = Vector3.Dot(destPortal.forward, Vector3.up);
+        bool result = dot > FLOOR_PORTAL_DOT_THRESHOLD;
+        return result;
+    }
+
     private void StartCameraPitchLerp(Transform cameraTransform, MouseLook cameraMouseLook, float targetPitch, float duration)
     {
         if (_cameraLerpRoutine != null)
@@ -864,27 +884,24 @@ public class PlayerTeleportStrategy : ITeleportStrategy
             cameraTransform.localRotation = Quaternion.Euler(pitch, 0f, 0f);
         }
     }
-
     /// <summary>
     /// Normalizes an angle to the [-180, 180] range.
     /// </summary>
     private static float NormalizeAngle(float angle)
     {
-        while (angle > 180f) angle -= 360f;
-        while (angle < -180f) angle += 360f;
-        return angle;
+        return Mathf.DeltaAngle(0f, angle);
     }
 
     /// <summary>
     /// Sets the layer of a GameObject and all its children.
     /// </summary>
-    private static void SetLayerRecursively(GameObject obj, int newLayer)
+    private void SetLayerRecursively(GameObject obj, int newLayer)
     {
-        if (obj == null) return;
         obj.layer = newLayer;
         foreach (Transform child in obj.transform)
         {
-            if (child != null) SetLayerRecursively(child.gameObject, newLayer);
+            SetLayerRecursively(child.gameObject, newLayer);
         }
     }
+
 }
