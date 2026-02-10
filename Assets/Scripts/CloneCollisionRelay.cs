@@ -1,9 +1,6 @@
 using UnityEngine;
 
-/// <summary>
-/// Attached to object clones to detect when they are being pushed or interacted with.
-/// This enables collision-based authority detection for physics synchronization between an object and its clone.
-/// </summary>
+// Rileva collisioni sui cloni per sincronizzare la fisica con l'oggetto originale.
 public class CloneCollisionRelay : MonoBehaviour
 {
     private const float MINIMUM_PUSH_VELOCITY = 0.1f;

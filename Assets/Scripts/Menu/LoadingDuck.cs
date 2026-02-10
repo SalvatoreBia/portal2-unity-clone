@@ -1,10 +1,7 @@
 using UnityEngine;
 using UnityEngine.UI;
 
-/// <summary>
-/// Controls the loading bar animation featuring a walking duck sprite.
-/// Handles progress calculation with easing and frame-independent animation.
-/// </summary>
+// Anatra animata sulla barra di caricamento.
 [RequireComponent(typeof(Slider))]
 public class LoadingDuck : MonoBehaviour
 {

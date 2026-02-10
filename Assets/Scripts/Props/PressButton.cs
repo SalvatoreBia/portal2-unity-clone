@@ -2,10 +2,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Events;
 
-/// <summary>
-/// Manages a pressure button that reacts to the presence of physical objects like cubes or the player.
-/// Requires an Animator to handle press and release animations.
-/// </summary>
+// Bottone a pressione attivato dal peso di oggetti o del player.
 [RequireComponent(typeof(Animator))]
 public class PressureButton : MonoBehaviour
 {

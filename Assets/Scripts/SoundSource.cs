@@ -1,9 +1,6 @@
 using UnityEngine;
 
-/// <summary>
-/// A wrapper for the Unity AudioSource component that integrates with the global SoundManager.
-/// Automatically registers itself on start and handles volume scaling and playback state.
-/// </summary>
+// Wrapper di AudioSource integrato col SoundManager per il volume globale.
 public class SoundSource : MonoBehaviour
 {
     [SerializeField] private SoundType _type = SoundType.Effect;

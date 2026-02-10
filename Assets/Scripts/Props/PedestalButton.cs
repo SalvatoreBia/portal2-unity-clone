@@ -1,10 +1,6 @@
 using UnityEngine;
 using UnityEngine.Events;
 
-/// <summary>
-/// Manages a pedestal button that can be pressed by the player.
-/// Handles the press animation, cooldown, and triggers an event upon activation.
-/// </summary>
 [RequireComponent(typeof(Animator))]
 public class PedestalButton : MonoBehaviour
 {

@@ -1,21 +1,12 @@
 using UnityEngine;
 
-/// <summary>
-/// Handles camera and object rotation based on mouse input. 
-/// Supports independent or combined horizontal and vertical rotation.
-/// </summary>
+// Rotazione camera/oggetto tramite mouse.
 public class MouseLook : MonoBehaviour
 {
-    /// <summary>
-    /// Specifies which axes the mouse input should affect.
-    /// </summary>
     public enum RotAxis
     {
-        /// <summary> Rotate on both X (horizontal) and Y (vertical) axes. </summary>
         MouseXandY = 0,
-        /// <summary> Rotate only on the X (horizontal) axis. </summary>
         MouseX = 1,
-        /// <summary> Rotate only on the Y (vertical) axis. </summary>
         MouseY = 2
     }
 

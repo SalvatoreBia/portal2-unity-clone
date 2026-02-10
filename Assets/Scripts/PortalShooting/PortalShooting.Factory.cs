@@ -1,9 +1,7 @@
 using System;
 using UnityEngine;
 
-/// <summary>
-/// Portal instantiation and dimension calculation from prefab.
-/// </summary>
+// Creazione portale e calcolo dimensioni dal prefab.
 public partial class PortalShooting
 {
     private void InstantiatePortal(Vector3 position, Quaternion rotation, string portalColor, Material portalMaterial, Transform parent)

@@ -1,10 +1,7 @@
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
-/// <summary>
-/// Implements the IGameManager interface to manage the game menu's lifecycle and interactions.
-/// Acts as a bridge between the core Managers system and the GameMenuController.
-/// </summary>
+// Bridge tra il sistema Managers e il GameMenuController.
 public class GameMenuManager : MonoBehaviour, IGameManager
 {
     /// <summary> Reference to the controller that handles the actual UI logic and panels. </summary>

@@ -3,10 +3,7 @@ using UnityEngine.UI;
 using UnityEngine.EventSystems;
 using TMPro;
 
-/// <summary>
-/// Custom UI Button controller that mimics the visual style of Portal menu buttons.
-/// Handles hover, click, and disabled states with scale and color transitions.
-/// </summary>
+// Bottone UI stile Portal con effetti hover, click e disabled.
 public class PortalButtonController : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler, IPointerDownHandler, IPointerUpHandler
 {
     private TMP_Text _buttonText;

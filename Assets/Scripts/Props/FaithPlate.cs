@@ -1,10 +1,7 @@
 using UnityEngine;
 using System.Collections;
 
-/// <summary>
-/// Manages the Aerial Faith Plate which launches the player and objects into the air.
-/// Handles the launch physics, animation, and sound effects.
-/// </summary>
+// Catapulta il player e gli oggetti in aria.
 [RequireComponent(typeof(Animator))]
 [RequireComponent(typeof(SoundSource))]
 public class FaithPlate : MonoBehaviour
@@ -141,17 +138,10 @@ public class FaithPlate : MonoBehaviour
     }
 }
 
-/// <summary>
-/// Helper component that relays OnTriggerEnter events back to the parent FaithPlate.
-/// </summary>
 public class FaithPlateTrigger : MonoBehaviour
 {
     private FaithPlate _parentPlate;
 
-    /// <summary>
-    /// Initializes the trigger with a reference to the parent faith plate.
-    /// </summary>
-    /// <param name="plate">The parent faith plate.</param>
     public void Initialize(FaithPlate plate)
     {
         _parentPlate = plate;

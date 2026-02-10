@@ -1,22 +1,13 @@
 using UnityEngine;
 
-/// <summary>
-/// Implements IGameManager to track the active orange and blue portals in the scene.
-/// Acts as a central registry for accessing portal instances by color.
-/// </summary>
+// Traccia i portali arancione e blu attivi nella scena.
 public class PortalManager : MonoBehaviour, IGameManager
 {
-    /// <summary> Gets the current initialization status of the manager. </summary>
     public ManagerStatus status { get; private set; }
 
-    /// <summary> Reference to the active orange portal GameObject. </summary>
     private GameObject _orangePortal;
-    /// <summary> Reference to the active blue portal GameObject. </summary>
     private GameObject _bluePortal;
 
-    /// <summary>
-    /// Initializes the PortalManager and resets portal references.
-    /// </summary>
     public void Startup()
     {
         status = ManagerStatus.Started;

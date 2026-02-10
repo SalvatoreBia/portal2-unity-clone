@@ -1,9 +1,7 @@
 using System;
 using UnityEngine;
 
-/// <summary>
-/// Portal placement algorithm with iterative fitting.
-/// </summary>
+// Piazzamento portale con fitting iterativo.
 public partial class PortalShooting
 {
     /// <summary>

@@ -1,9 +1,5 @@
 using UnityEngine;
 
-/// <summary>
-/// Represents a Companion Cube or Weighted Storage Cube in the game.
-/// Handles tracking its origin dropper and whether it's currently pickable.
-/// </summary>
 public class CompanionCube : MonoBehaviour
 {
     /// <summary> The CubeDropper that spawned this cube. </summary>

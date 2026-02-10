@@ -2,10 +2,7 @@ using UnityEngine;
 using UnityEngine.UI;
 using UnityEngine.EventSystems;
 
-/// <summary>
-/// Enhances the Unity Slider component with Portal-themed hover and click effects.
-/// Specifically modifies the handle image color based on interaction states.
-/// </summary>
+// Slider stile Portal: cambia colore dell'handle su hover/click.
 [RequireComponent(typeof(Slider))]
 public class PortalSliderController : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler, IPointerDownHandler, IPointerUpHandler
 {

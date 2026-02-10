@@ -1,9 +1,6 @@
 using UnityEngine;
 
-/// <summary>
-/// Partial class for FPSInput: handles object pickup, drop, dragging,
-/// and portal-aware raycasting for pickup.
-/// </summary>
+// Raccolta e rilascio oggetti, raycast attraverso i portali.
 public partial class FPSInput
 {
     void HandlePickupInput()

@@ -1,9 +1,7 @@
 using System;
 using UnityEngine;
 
-/// <summary>
-/// Portal overlap detection and resolution using 9-point cross-check.
-/// </summary>
+// Rilevamento e risoluzione overlap tra portali (cross-check a 9 punti).
 public partial class PortalShooting
 {
     /// <summary>

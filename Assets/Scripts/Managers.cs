@@ -2,10 +2,7 @@ using UnityEngine;
 using System.Collections;
 using System.Collections.Generic;
 
-/// <summary>
-/// Central hub for accessing and initializing global game managers.
-/// Ensures all managers are started in the correct sequence.
-/// </summary>
+// Service locator: inizializza e espone i manager globali.
 [RequireComponent(typeof(PortalManager))]
 [RequireComponent(typeof(PlayerManager))]
 [RequireComponent(typeof(SoundManager))]
@@ -13,16 +10,11 @@ using System.Collections.Generic;
 public class Managers : MonoBehaviour
 {
 
-    /// <summary> Singleton access to the PortalManager. </summary>
     public static PortalManager Portal { get; private set; }
-    /// <summary> Singleton access to the PlayerManager. </summary>
     public static PlayerManager Player { get; private set; }
-    /// <summary> Singleton access to the SoundManager. </summary>
     public static SoundManager Sound { get; private set; }
-    /// <summary> Singleton access to the GameMenuManager. </summary>
     public static GameMenuManager GameMenu { get; set; }
 
-    /// <summary> The list of managers to be initialized in order. </summary>
     private List<IGameManager> _startSequence;
 
     /// <summary>

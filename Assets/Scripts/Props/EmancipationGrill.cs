@@ -1,8 +1,6 @@
 using UnityEngine;
 
-/// <summary>
-/// Handles the Emancipation Grill which destroys portals and unauthorized objects passing through it.
-/// </summary>
+// Distrugge portali e oggetti non autorizzati al passaggio.
 [RequireComponent(typeof(Collider))]
 public class EmancipationGrill : MonoBehaviour
 {

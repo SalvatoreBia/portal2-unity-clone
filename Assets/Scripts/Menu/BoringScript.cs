@@ -1,9 +1,6 @@
 using UnityEngine;
 
-/// <summary>
-/// Handles hidden interactions in the main menu, such as resetting progress or unlocking all levels
-/// through specific sequences of clicks on designated objects.
-/// </summary>
+// Easter egg: reset progressi e sblocco livelli con click multipli su oggetti nascosti.
 public class BoringScript : MonoBehaviour
 {
     [Header("Target Objects")]

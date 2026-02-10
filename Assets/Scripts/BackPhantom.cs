@@ -1,14 +1,9 @@
 using UnityEngine;
 
-/// <summary>
-/// This class is responsible for managing a "phantom" player object.
-/// This phantom replicates the player's movement, rotation, and hold point when the player 
-/// is near a portal. It is positioned behind the destination portal to allow seamless 
-/// teleportation of objects held by the player.
-/// For example, if a player enters a portal while holding a cube, the cube might teleport 
-/// before the player does. To maintain the "held" state, the cube is transferred to the 
-/// phantom's hold point until the player completes the teleportation.
-/// </summary>
+// Player "fantasma" posizionato dietro il portale di destinazione.
+// Serve a mantenere gli oggetti tenuti in mano durante il teletrasporto:
+// se il cubo attraversa il portale prima del player, viene agganciato
+// all'hold point del phantom finché il player non completa il passaggio.
 public class BackPhantom : MonoBehaviour
 {
     private const float PHANTOM_CAPSULE_HEIGHT = 2f;

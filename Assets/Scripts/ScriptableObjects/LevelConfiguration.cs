@@ -2,9 +2,6 @@ using UnityEngine;
 using UnityEngine.UI;
 using System.Collections.Generic;
 
-/// <summary>
-/// ScriptableObject that stores the configuration for game levels and their sequence.
-/// </summary>
 [CreateAssetMenu(fileName = "LevelConfiguration", menuName = "Portal/LevelConfig", order = 1)]
 public class LevelConfiguration : ScriptableObject
 {

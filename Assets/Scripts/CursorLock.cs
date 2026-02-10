@@ -1,8 +1,5 @@
 using UnityEngine;
 
-/// <summary>
-/// Simple utility script to lock the cursor to the center of the screen and hide it during gameplay.
-/// </summary>
 [RequireComponent(typeof(Camera))]
 public class CursorLock : MonoBehaviour
 {

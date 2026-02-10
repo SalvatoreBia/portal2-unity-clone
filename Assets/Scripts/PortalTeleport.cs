@@ -1,28 +1,17 @@
 using UnityEngine;
 using System.Collections.Generic;
 
-/// <summary>
-/// This component is responsible for detecting objects entering the portal's aperture trigger.
-/// It coordinates with the PortalLogic and the TeleportableObject to manage collision ignoring and the teleportation lifecycle.
-/// </summary>
+// Trigger dell'apertura del portale: gestisce collisioni, cloning e teletrasporto.
 public class PortalTeleport : MonoBehaviour
 {
-    /// <summary> Reference to the main PortalLogic on the parent object. </summary>
     private PortalLogic _portalLogic;
-    /// <summary> The trigger collider used to detect crossing objects. </summary>
     private BoxCollider _boxCollider;
-    /// <summary> Cache of the last tilt value to avoid redundant collider adjustments. </summary>
     private float _lastTilt;
 
-    /// <summary>
-    /// Tracks which colliders had their wall collision disabled by THIS PortalTeleport trigger.
-    /// Ensures OnTriggerExit only restores collision for colliders that were actually disabled here.
-    /// </summary>
+    // Collider a cui questo trigger ha disabilitato la collisione col muro.
     private readonly HashSet<Collider> _wallCollisionDisabledByThis = new();
 
-    /// <summary> Factor used to adjust the trigger width based on the portal's vertical tilt. </summary>
     private const float TRIGGER_SCALE_FACTOR_X = 0.1f;
-    /// <summary> Factor used to adjust the trigger height based on the portal's vertical tilt. </summary>
     private const float TRIGGER_SCALE_FACTOR_Y = 0.1f;
 
     /// <summary>

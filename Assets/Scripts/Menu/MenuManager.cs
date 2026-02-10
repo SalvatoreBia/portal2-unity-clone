@@ -4,10 +4,7 @@ using UnityEngine.UI;
 using TMPro; 
 using System.Collections.Generic;
 
-/// <summary>
-/// Central manager for the main menu system. 
-/// Handles UI navigation between panels, level unlocking logic, persistent settings, and UI audio feedback.
-/// </summary>
+// Gestione del menu principale: pannelli, livelli, impostazioni audio.
 public class MenuManager : MonoBehaviour
 {
     [Header("UI Panels")]

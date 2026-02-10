@@ -1,9 +1,5 @@
 using UnityEngine;
 
-/// <summary>
-/// Manages a sliding door mechanism with left and right door panels.
-/// Supports opening, closing, and toggling states with optional audio feedback.
-/// </summary>
 public class Door : MonoBehaviour
 {
     public Transform leftDoor;

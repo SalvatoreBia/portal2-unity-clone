@@ -1,9 +1,6 @@
 using UnityEngine;
 
-/// <summary>
-/// Partial class for FPSInput: handles jump input, ground check, coyote time,
-/// jump buffer, better-jump feel, and portal fall-speed cap.
-/// </summary>
+// Salto, ground check, coyote time, jump buffer e fall-speed cap.
 public partial class FPSInput
 {
     void HandleJumpInput()

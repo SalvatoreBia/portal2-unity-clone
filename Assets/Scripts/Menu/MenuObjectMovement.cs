@@ -1,9 +1,6 @@
 using UnityEngine;
 
-/// <summary>
-/// Controls the movement and rotation of menu objects, creating a floating and swaying effect.
-/// Useful for main menu background elements or UI decorations.
-/// </summary>
+// Movimento flottante e oscillazione per gli oggetti decorativi del menu.
 public class MenuObjectMovement : MonoBehaviour
 {
     [Header("Movement Settings")]

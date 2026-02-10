@@ -2,10 +2,7 @@ using UnityEngine;
 using UnityEngine.SceneManagement;
 using System.Collections.Generic;
 
-/// <summary>
-/// Manages the credits sequence in the End scene.
-/// Handles scrolling of UI elements, background music playback, and scene transitions.
-/// </summary>
+// Sequenza crediti nella scena End.
 public class CreditsController : MonoBehaviour
 {
     [Header("Scrolling Settings")]

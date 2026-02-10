@@ -1,15 +1,8 @@
 using System;
 using UnityEngine;
 
-/// <summary>
-/// Portal shooting system coordinator: fields, input, and main loop.
-///
-/// Logic is split into partial files by responsibility:
-///   PortalShooting.Utility.cs    → Raycasts, vector tests, tag checks
-///   PortalShooting.Placement.cs  → Surface placement (iterative fitting)
-///   PortalShooting.Overlap.cs    → Portal overlap resolution
-///   PortalShooting.Factory.cs    → Instantiation, projectile, prefab dimensions
-/// </summary>
+// Sistema di sparo portali — campi, input e loop principale.
+// La logica è nei file partial sotto Assets/Scripts/PortalShooting/.
 public partial class PortalShooting : MonoBehaviour
 {
     private readonly struct PlacementResult

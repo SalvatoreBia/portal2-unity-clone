@@ -1,8 +1,5 @@
 using UnityEngine;
 
-/// <summary>
-/// A trigger volume that kills the player upon contact.
-/// </summary>
 public class DeathTrigger : MonoBehaviour
 {
     /// <summary>

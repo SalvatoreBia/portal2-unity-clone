@@ -1,10 +1,7 @@
 using UnityEngine;
 using System.Collections.Generic;
 
-/// <summary>
-/// Implements IGameManager to manage global audio settings and source registration.
-/// Handles volume scaling for music and sound effects across all registered SoundSource components.
-/// </summary>
+// Gestione volumi globali (musica/effetti) e registro delle SoundSource.
 public class SoundManager : MonoBehaviour, IGameManager
 {
     public ManagerStatus status { get; private set; }

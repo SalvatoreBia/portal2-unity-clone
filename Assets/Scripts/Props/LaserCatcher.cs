@@ -1,10 +1,7 @@
 using UnityEngine;
 using UnityEngine.Events;
 
-/// <summary>
-/// Receives laser signals and triggers activation/deactivation events.
-/// Works in conjunction with the LaserEmitter to detect valid laser hits.
-/// </summary>
+// Riceve il laser e lancia eventi di attivazione/disattivazione.
 public class LaserCatcher : MonoBehaviour
 {
     [Header("Settings")]

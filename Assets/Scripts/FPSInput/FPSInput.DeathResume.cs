@@ -1,9 +1,6 @@
 using UnityEngine;
 
-/// <summary>
-/// Partial class for FPSInput: handles player death/stop and resume logic,
-/// camera position adjustments, and MouseLook toggling.
-/// </summary>
+// Morte, stop e respawn del player.
 public partial class FPSInput
 {
     public void Stop()

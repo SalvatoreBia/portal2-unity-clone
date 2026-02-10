@@ -1,10 +1,6 @@
 using UnityEngine;
 using System.Collections;
 
-/// <summary>
-/// Manages the spawning and dropping of Companion Cubes.
-/// Handles the animation and sound effects for the dropper mechanism.
-/// </summary>
 public class CubeDropper : MonoBehaviour
 {
     [Header("Configuration")]

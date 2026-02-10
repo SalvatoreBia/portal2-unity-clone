@@ -1,9 +1,7 @@
 using System;
 using UnityEngine;
 
-/// <summary>
-/// Utility methods for portal placement system.
-/// </summary>
+// Utility per il sistema di piazzamento.
 public partial class PortalShooting
 {
     private bool CanShootPortals()

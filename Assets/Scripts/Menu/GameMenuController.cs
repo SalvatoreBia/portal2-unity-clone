@@ -2,10 +2,7 @@ using UnityEngine;
 using UnityEngine.UI;
 using UnityEngine.SceneManagement;
 
-/// <summary>
-/// Controller for the in-game menus, including pause, death, level completion, and loading screens.
-/// Manages UI state, transitions, and associated audio effects.
-/// </summary>
+// Menu in-game: pausa, morte, completamento livello e loading.
 public class GameMenuController : MonoBehaviour
 {
     [Header("UI Sounds")]

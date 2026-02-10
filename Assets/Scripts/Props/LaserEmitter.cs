@@ -2,11 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
 
-/// <summary>
-/// Controls the emission and behavior of a laser beam.
-/// Handles laser rendering, collision detection with portals, reflection cubes, and laser catchers.
-/// Use this script in conjunction with a LineRenderer component.
-/// </summary>
+// Emissione laser con supporto a portali, cubi di riflessione e catcher.
 [RequireComponent(typeof(LineRenderer))]
 public class LaserEmitter : MonoBehaviour
 {

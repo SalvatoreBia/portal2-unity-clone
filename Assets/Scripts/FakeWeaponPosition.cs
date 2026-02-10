@@ -1,14 +1,9 @@
 using UnityEngine;
 
-/// <summary>
-/// Adjusts the position and rotation of a "fake" weapon (or view model) to align with specific target points.
-/// This is used to ensure the weapon appears correctly in the player's view relative to world anchors.
-/// </summary>
+// Allinea il view model dell'arma tra due punti di riferimento nel mondo.
 public class FakeWeaponPosition : MonoBehaviour
 {
-    /// <summary> The starting world point for weapon alignment. </summary>
     [SerializeField] private Transform startPoint;
-    /// <summary> The ending world point for weapon alignment, defining the weapon's direction. </summary>
     [SerializeField] private Transform endPoint;
 
     /// <summary> The specific point on the weapon model that should align with 'startPoint'. </summary>

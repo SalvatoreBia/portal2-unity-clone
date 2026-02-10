@@ -1,9 +1,6 @@
 using UnityEngine;
 
-/// <summary>
-/// Handles the movement and collision of the portal projectile.
-/// Triggers portal placement on valid surfaces or spawns a destruction effect on failure.
-/// </summary>
+// Proiettile del portale: si muove, piazza il portale o si distrugge.
 public class PortalProjectile : MonoBehaviour
 {
     private const float MAX_DISTANCE = 300f;

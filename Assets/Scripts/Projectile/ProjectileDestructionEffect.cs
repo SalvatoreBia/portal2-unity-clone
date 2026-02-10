@@ -1,10 +1,7 @@
 using UnityEngine;
 using System.Collections;
 
-/// <summary>
-/// Manages the visual destruction effect for the portal projectile.
-/// procedurally generates a particle system to simulate shattering debris.
-/// </summary>
+// Effetto particellare di distruzione del proiettile portale.
 public class ProjectileDestructionEffect : MonoBehaviour
 {
     private const float PARTICLE_DURATION = 1.0f;

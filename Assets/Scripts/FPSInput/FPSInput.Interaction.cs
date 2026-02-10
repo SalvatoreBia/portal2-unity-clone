@@ -1,9 +1,6 @@
 using UnityEngine;
 
-/// <summary>
-/// Partial class for FPSInput: handles button/radio interaction, raycasting,
-/// and tooltip display for interactable objects.
-/// </summary>
+// Interazione con bottoni/radio e tooltip.
 public partial class FPSInput
 {
     void HandleButtonInteraction()

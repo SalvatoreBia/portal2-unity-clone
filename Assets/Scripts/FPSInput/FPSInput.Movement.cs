@@ -1,8 +1,6 @@
 using UnityEngine;
 
-/// <summary>
-/// Partial class for FPSInput: handles horizontal movement, sprint, step climbing.
-/// </summary>
+// Movimento orizzontale, sprint e step climbing.
 public partial class FPSInput
 {
     void HandleMovementInput()

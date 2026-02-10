@@ -1,9 +1,6 @@
 using UnityEngine;
 
-/// <summary>
-/// Partial class for FPSInput: handles portal-hold logic (Valve-style),
-/// remote hold anchoring, and hold state transfer through portals.
-/// </summary>
+// Portal hold stile Valve: trasferimento dell'oggetto tenuto attraverso i portali.
 public partial class FPSInput
 {
     public void BeginPortalHold(GameObject newHeldObj, Transform portalHoldArea, Transform portalRotationSource)

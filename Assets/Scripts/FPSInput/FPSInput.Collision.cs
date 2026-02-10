@@ -1,9 +1,6 @@
 using UnityEngine;
 
-/// <summary>
-/// Partial class for FPSInput: handles collision events (FaithPlate wall unlock,
-/// draggable object pushing), emancipation grill detection, and capsule helpers.
-/// </summary>
+// Collisioni, emancipation grill e capsule helper.
 public partial class FPSInput
 {
     void OnCollisionEnter(Collision collision)

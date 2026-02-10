@@ -3,10 +3,7 @@ using UnityEngine.UI;
 using UnityEngine.EventSystems;
 using TMPro;
 
-/// <summary>
-/// Custom Toggle controller that applies Portal-themed visual styles.
-/// Manages color transitions for background and text, as well as scale effects.
-/// </summary>
+// Toggle stile Portal con transizioni colore e scala.
 public class PortalToggleController : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler, IPointerDownHandler, IPointerUpHandler, IPointerClickHandler
 {
     private TMP_Text _toggleText;

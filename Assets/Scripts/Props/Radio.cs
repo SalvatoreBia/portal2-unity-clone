@@ -2,9 +2,6 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Events;
 
-/// <summary>
-/// Manages a radio
-/// </summary>
 public class Radio : MonoBehaviour
 {
 
