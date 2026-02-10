@@ -13,7 +13,7 @@ public class FakeWeaponPosition : MonoBehaviour
 
     /// <summary> The specific point on the weapon model that should align with 'startPoint'. </summary>
     [SerializeField] private Transform holdPoint;
-    
+
     /// <summary>
     /// Updates the weapon's rotation to face from startPoint to endPoint, and then 
     /// adjusts its position so that holdPoint coincides exactly with startPoint.
@@ -23,9 +23,9 @@ public class FakeWeaponPosition : MonoBehaviour
         if (startPoint == null || endPoint == null || holdPoint == null) return;
 
         Vector3 direction = (endPoint.position - startPoint.position).normalized;
-        
+
         Quaternion targetRotation = Quaternion.LookRotation(direction) * Quaternion.Euler(0, 90, 0);
-        
+
         transform.rotation = targetRotation;
 
         Vector3 displacementParams = startPoint.position - holdPoint.position;

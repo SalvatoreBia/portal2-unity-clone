@@ -74,7 +74,7 @@ public partial class FPSInput : MonoBehaviour
 
     [Header("Better Jump")]
     [SerializeField] private float fallMultiplier = 2.5f;
-    
+
     [Header("Movement Feel")]
     [Tooltip("Velocità di decelerazione a terra (più alto = stop più veloce)")]
     [SerializeField] private float groundDeceleration = 30f;
@@ -97,8 +97,8 @@ public partial class FPSInput : MonoBehaviour
     [Header("Button Interaction")]
     [SerializeField] private float buttonMaxDistance = 2.5f;
     [SerializeField] private LayerMask buttonMask; // opzionale: layer dei soli "Button"
-    // Rimosso: _currentButton, _buttonHeld (gestione demandata al bottone stesso)
-    
+                                                   // Rimosso: _currentButton, _buttonHeld (gestione demandata al bottone stesso)
+
     private bool _eDownBuffered;
     private bool _eHeldBuffered;
     private bool _eUpBuffered;
@@ -114,7 +114,7 @@ public partial class FPSInput : MonoBehaviour
     private bool _jumpHeld;
     private bool _isGrounded;
     private bool _dead;
-    
+
     // Track previous object state for Jump/GroundCheck logic
     private GameObject _lastHeldObj;
     private float _lastDropTime;
@@ -132,7 +132,7 @@ public partial class FPSInput : MonoBehaviour
     private float _lastGroundedTime;
 
     private bool _hasJumped; // Tracks if a jump was initiated by input
-    
+
     // ---------- Coyote Time & Jump Buffer ----------
     private float _lastGroundedMoment;
     private float _lastJumpPressTime;
@@ -198,13 +198,13 @@ public partial class FPSInput : MonoBehaviour
         // Check if heldObj is not real null, but Unity null (destroyed)
         if (!System.Object.ReferenceEquals(heldObj, null) && heldObj == null)
         {
-             ForceClearHoldState();
+            ForceClearHoldState();
         }
 
         if (Time.timeScale == 0 || _dead) return;
-    
+
         // NOTE: Interaction logic is handled in LateUpdate to sync with camera
-        
+
         // Reset events handled in LateUpdate
         // _eDownBuffered = false; // Moved to LateUpdate
         // _eUpBuffered = false;   // Moved to LateUpdate
@@ -233,8 +233,8 @@ public partial class FPSInput : MonoBehaviour
     {
         if (Managers.Player != null && Managers.Player.SoundCommunicator != null)
         {
-             Managers.Player.SoundCommunicator.StopMovementSounds();
-             Managers.Player.SoundCommunicator.StopHoldSound();
+            Managers.Player.SoundCommunicator.StopMovementSounds();
+            Managers.Player.SoundCommunicator.StopHoldSound();
         }
     }
 
@@ -251,7 +251,7 @@ public partial class FPSInput : MonoBehaviour
 
         // Walk Sound Logic
         float hSpeed = new Vector3(_rb.linearVelocity.x, 0, _rb.linearVelocity.z).magnitude;
-        
+
         bool isWalking = _isGrounded && hSpeed > 0.5f;
         // Logic changed: pass absolute speed. 
         // 5.0f is normal speed, 10.0f is sprint.

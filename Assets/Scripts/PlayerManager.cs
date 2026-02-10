@@ -2,15 +2,16 @@ using UnityEngine;
 using System.Collections;
 using System.Collections.Generic;
 
-public class PlayerManager : MonoBehaviour, IGameManager {
-    
+public class PlayerManager : MonoBehaviour, IGameManager
+{
+
     private const float JUMP_ANIMATION_PULSE_DURATION = 0.1f;
     private const float FALLING_RAYCAST_DISTANCE = 2.0f;
     private const float MOVEMENT_DEADZONE = 0.01f;
     private const float WALK_FORWARD_DOT_TOLERANCE = -0.01f;
 
     [SerializeField] private GameObject _player;
-    
+
     private FPSInput fpsInput;
     private PortalGunSway portalGunSway;
     private PlayerSoundCommunicator soundCommunicator;
@@ -18,12 +19,12 @@ public class PlayerManager : MonoBehaviour, IGameManager {
     // Public property to access the sound communicator
     public PlayerSoundCommunicator SoundCommunicator => soundCommunicator;
 
-    public ManagerStatus status {get; private set;}
-    
+    public ManagerStatus status { get; private set; }
+
     public void Startup()
     {
         status = ManagerStatus.Started;
-        
+
         // Auto-detect se non assegnati
         if (_player == null) _player = GameObject.FindWithTag("Player");
         if (_player != null)
@@ -43,14 +44,17 @@ public class PlayerManager : MonoBehaviour, IGameManager {
         }
     }
 
-    public GameObject GetPlayer(){
-        if(_player != null)
+    public GameObject GetPlayer()
+    {
+        if (_player != null)
         {
             return _player;
-        } else
+        }
+        else
         {
             _player = GameObject.FindWithTag("Player");
-            if (_player == null) {
+            if (_player == null)
+            {
                 Debug.LogError("Player not found!");
             }
             return _player;
@@ -113,7 +117,7 @@ public class PlayerManager : MonoBehaviour, IGameManager {
     }
 
     public bool AnimationIsJumping => _jumpAnimTimer > 0;
-    
+
     // "Falling" per l'animator: true se sotto i piedi c'è aria per 2 metri
     public bool AnimationIsFalling
     {
@@ -132,7 +136,7 @@ public class PlayerManager : MonoBehaviour, IGameManager {
         get
         {
             if (fpsInput == null || _player == null) return false;
-            
+
             Vector3 vel = fpsInput.GetComponent<Rigidbody>().linearVelocity;
             Vector3 horizontalVel = new Vector3(vel.x, 0, vel.z);
 

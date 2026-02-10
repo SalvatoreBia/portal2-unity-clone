@@ -53,7 +53,7 @@ public class PortalCameraRenderer : MonoBehaviour
     private void RenderPortals(Camera currentCamera)
     {
         if (portals == null || currentCamera == null) return;
-        
+
         for (int i = 0; i < portals.Count; i++)
         {
             if (portals[i] != null)

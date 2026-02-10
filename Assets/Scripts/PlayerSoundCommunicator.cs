@@ -58,11 +58,11 @@ public class PlayerSoundCommunicator : MonoBehaviour
 
     [Header("Movement Sounds")]
     [SerializeField] private SoundSource _movementSource;
-    [SerializeField] [Range(0f, 1f)] private float _walkVolume = 0.5f;
+    [SerializeField][Range(0f, 1f)] private float _walkVolume = 0.5f;
     [SerializeField] private AudioClip _jumpClip;
-    [SerializeField] [Range(0f, 1f)] private float _jumpVolume = 1.0f;
+    [SerializeField][Range(0f, 1f)] private float _jumpVolume = 1.0f;
     [SerializeField] private AudioClip _landClip;
-    [SerializeField] [Range(0f, 1f)] private float _landVolume = 1.0f;
+    [SerializeField][Range(0f, 1f)] private float _landVolume = 1.0f;
     [SerializeField] private AudioClip _walkClip;
 
     public void PlayJumpSound()
@@ -74,7 +74,7 @@ public class PlayerSoundCommunicator : MonoBehaviour
         }
         else
         {
-             Debug.LogWarning($"[PlayerSoundCommunicator] Jump sound failed. Source: {_effectsSource}, Clip: {_jumpClip}");
+            Debug.LogWarning($"[PlayerSoundCommunicator] Jump sound failed. Source: {_effectsSource}, Clip: {_jumpClip}");
         }
     }
 
@@ -100,9 +100,9 @@ public class PlayerSoundCommunicator : MonoBehaviour
             // Ensure correct clip is set for looping
             if (_movementSource.IsPlaying == false)
             {
-                 _movementSource.SetClip(_walkClip, true);
-                 _movementSource.MaxVolume = _walkVolume; // Set volume
-                 _movementSource.Play();
+                _movementSource.SetClip(_walkClip, true);
+                _movementSource.MaxVolume = _walkVolume; // Set volume
+                _movementSource.Play();
             }
 
             // Modulate pitch based on absolute speed

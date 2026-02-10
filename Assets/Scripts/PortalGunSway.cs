@@ -23,7 +23,7 @@ public class PortalGunSway : MonoBehaviour
     [Header("Bobbing Fisico (Movimento)")]
     public float walkBobSpeed = 2f;
     public float walkBobAmount = 0.05f;
-    
+
     [Header("Impatto Atterraggio")]
     public float landImpactIntensity = 0.1f;
     public float landSmooth = 5f;
@@ -90,15 +90,15 @@ public class PortalGunSway : MonoBehaviour
         {
             // Il ritmo dell'oscillazione dipende da quanto corre il player
             _bobTimer += Time.deltaTime * (horizontalSpeed * walkBobSpeed * BOB_SPEED_MULTIPLIER);
-            
+
             float offsetX = Mathf.Cos(_bobTimer) * walkBobAmount;
             float offsetY = Mathf.Sin(_bobTimer * 2f) * walkBobAmount; // Movimento a "8"
 
             Vector3 targetPos = _initialPos + finalOffset + new Vector3(offsetX, offsetY + _impactOffset, _currentRecoilZ);
-            
+
             // Quando l'arma è abbassa (holstered), riduciamo bobbing e sway per pulizia visiva?
             // Per ora lasciamo il bobbing attivo anche se bassa, ma interpoliamo la pos base.
-            
+
             transform.localPosition = Vector3.Lerp(transform.localPosition, targetPos, Time.deltaTime * BOB_LERP_SPEED);
         }
         else
@@ -135,7 +135,7 @@ public class PortalGunSway : MonoBehaviour
     [Header("Hold Animation (Imbracciare)")]
     public Vector3 holsteredOffset = new Vector3(0, -0.5f, 0); // Posizione arma abbassata
     public float holdSmooth = 5f;
-    
+
     private float _holdFactor = 1.0f; // 1 = Imbracciata, 0 = Holstered
     private bool _isHoldingGun = true;
 

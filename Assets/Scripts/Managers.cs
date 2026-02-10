@@ -10,24 +10,26 @@ using System.Collections.Generic;
 [RequireComponent(typeof(PlayerManager))]
 [RequireComponent(typeof(SoundManager))]
 [RequireComponent(typeof(GameMenuManager))]
-public class Managers : MonoBehaviour {
+public class Managers : MonoBehaviour
+{
 
     /// <summary> Singleton access to the PortalManager. </summary>
-    public static PortalManager Portal {get; private set;}
+    public static PortalManager Portal { get; private set; }
     /// <summary> Singleton access to the PlayerManager. </summary>
-    public static PlayerManager Player {get; private set;}
+    public static PlayerManager Player { get; private set; }
     /// <summary> Singleton access to the SoundManager. </summary>
-    public static SoundManager Sound {get; private set;}
+    public static SoundManager Sound { get; private set; }
     /// <summary> Singleton access to the GameMenuManager. </summary>
-    public static GameMenuManager GameMenu {get; set;}
+    public static GameMenuManager GameMenu { get; set; }
 
     /// <summary> The list of managers to be initialized in order. </summary>
     private List<IGameManager> _startSequence;
-    
+
     /// <summary>
     /// Initializes singleton references and starts the manager initialization sequence.
     /// </summary>
-    void Awake() {
+    void Awake()
+    {
         Portal = GetComponent<PortalManager>();
         Player = GetComponent<PlayerManager>();
         Sound = GetComponent<SoundManager>();
@@ -45,16 +47,19 @@ public class Managers : MonoBehaviour {
     /// Coroutine that iterates through the start sequence, calling Startup on each manager
     /// and waiting until all reports are in the Started status.
     /// </summary>
-    private IEnumerator StartupManagers() {
-        foreach (IGameManager manager in _startSequence) {
+    private IEnumerator StartupManagers()
+    {
+        foreach (IGameManager manager in _startSequence)
+        {
             manager.Startup();
         }
         yield return null;
 
         int numModules = _startSequence.Count;
         int numReady = 0;
-        
-        while (numReady < numModules) {
+
+        while (numReady < numModules)
+        {
             int lastReady = numReady;
             numReady = 0;
             foreach (IGameManager manager in _startSequence)
@@ -66,7 +71,7 @@ public class Managers : MonoBehaviour {
             }
             if (numReady > lastReady)
             {
-                Debug.Log ("Progress: " + numReady + "/" + numModules);
+                Debug.Log("Progress: " + numReady + "/" + numModules);
             }
             yield return null;
         }

@@ -68,7 +68,7 @@ public class MouseLook : MonoBehaviour
     void Update()
     {
         if (_dead) return;
-        
+
         if (axes == RotAxis.MouseX)
         {
             transform.Rotate(0, Input.GetAxis("Mouse X") * sensHor, 0);
@@ -117,7 +117,7 @@ public class MouseLook : MonoBehaviour
     {
         _dead = true;
     }
-    
+
     /// <summary>
     /// Re-enables mouse input processing.
     /// </summary>

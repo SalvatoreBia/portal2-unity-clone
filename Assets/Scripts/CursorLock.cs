@@ -14,7 +14,7 @@ public class CursorLock : MonoBehaviour
     /// </summary>
     void Start()
     {
-         _camera = GetComponent<Camera>();
+        _camera = GetComponent<Camera>();
 
         Cursor.lockState = CursorLockMode.Locked;
         Cursor.visible = false;

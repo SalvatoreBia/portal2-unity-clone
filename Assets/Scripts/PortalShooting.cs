@@ -2,18 +2,18 @@ using System;
 using UnityEngine;
 
 /// <summary>
-/// Coordinatore del sistema di sparo portali: campi, input e loop principale.
+/// Portal shooting system coordinator: fields, input, and main loop.
 ///
-/// La logica è suddivisa in file partial per responsabilità:
-///   PortalShooting.Utility.cs    → Raycast, test vettoriali, tag check
-///   PortalShooting.Placement.cs  → Piazzamento sulla superficie (fitting iterativo)
-///   PortalShooting.Overlap.cs    → Risoluzione sovrapposizione tra portali
-///   PortalShooting.Factory.cs    → Istanziazione, proiettile, dimensioni dal prefab
+/// Logic is split into partial files by responsibility:
+///   PortalShooting.Utility.cs    → Raycasts, vector tests, tag checks
+///   PortalShooting.Placement.cs  → Surface placement (iterative fitting)
+///   PortalShooting.Overlap.cs    → Portal overlap resolution
+///   PortalShooting.Factory.cs    → Instantiation, projectile, prefab dimensions
 /// </summary>
 public partial class PortalShooting : MonoBehaviour
 {
     // ══════════════════════════════════════════════
-    //  Struct risultato del placement check
+    //  Placement check result struct
     // ══════════════════════════════════════════════
 
     private readonly struct PlacementResult
@@ -44,9 +44,9 @@ public partial class PortalShooting : MonoBehaviour
     [SerializeField] private LayerMask hitMask = ~0;
     [SerializeField, Range(5, 20)] private int raysPerSide = 10;
 
-    [SerializeField] 
+    [SerializeField]
     private Material _blueMaterial;
-    [SerializeField] 
+    [SerializeField]
     private Material _orangeMaterial;
 
     [SerializeField, Range(1f, 90f)]
@@ -56,7 +56,7 @@ public partial class PortalShooting : MonoBehaviour
     [Tooltip("Mostra il raycast di piazzamento nella Scene View")]
     public bool visualizzaRaycast = true;
     [Tooltip("Durata in secondi per la linea in Scene View")]
-    private const float durataDebugScene = 0.5f;
+    private const float sceneDebugDuration = 0.5f;
 
     [Header("Portal Gun Connection")]
     [SerializeField] private PortalGunAnimation _portalGunAnimation;
@@ -125,7 +125,7 @@ public partial class PortalShooting : MonoBehaviour
             {
                 if (!CanShootPortals())
                 {
-                    return; 
+                    return;
                 }
 
                 if (Input.GetMouseButtonDown(0))

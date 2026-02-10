@@ -2,25 +2,12 @@ using System;
 using UnityEngine;
 
 /// <summary>
-/// Algoritmo di piazzamento del portale sulla superficie.
-///
-/// Il piazzamento segue questi passi:
-///   1. ProcessPortalHit: determina l'orientamento (muro, pavimento, soffitto)
-///      e avvia il fitting + risoluzione overlap.
-///   2. TryFitPortalOnSurface: loop iterativo (max 3 passate) che corregge la posizione
-///      per rientrare nella superficie, gestendo bordi, spigoli e tight-fit.
-///   3. CheckSpaceUnified: lancia N raggi in una direzione per trovare ostacoli
-///      o bordi della superficie, e calcola l'offset di correzione necessario.
-///   4. DetermineOffset: decide la correzione finale combinando i risultati
-///      delle due direzioni opposte di un asse.
-///   5. IsPortalFullySupported / CheckSupportPoint: verifica finale che tutti
-///      i bordi del portale siano appoggiati su una PortableSurface.
+/// Portal placement algorithm with iterative fitting.
 /// </summary>
 public partial class PortalShooting
 {
     /// <summary>
-    /// Entry point chiamato da PortalProjectile quando il proiettile colpisce una superficie.
-    /// Gestisce: determinazione orientamento, fitting, overlap, e infine istanziazione.
+    /// Entry point called by PortalProjectile when projectile hits a surface.
     /// </summary>
     public bool ProcessPortalHit(RaycastHit hit, Material portalMaterial, string portalColor)
     {
@@ -37,16 +24,14 @@ public partial class PortalShooting
 
         if (isWall)
         {
-            // Su un muro: Up è sempre Vector3.up, Right è il cross col muro
+            // Wall: Up is always Vector3.up, Right is cross product
             portalUp = Vector3.up;
             portalRight = Vector3.Cross(Vector3.up, hitSurfaceNormal).normalized;
         }
         else
         {
-            // Su pavimento/soffitto: l'Up del portale si calcola proiettando il forward
-            // del giocatore sulla superficie, con snap angolare per allineamento pulito.
-            // Se il giocatore guarda esattamente perpendicolare alla superficie,
-            // usiamo il forward globale come riferimento.
+            // Floor/ceiling: portal Up projects player forward onto surface with angular snapping.
+            // If player looks perpendicular, use global forward as reference.
             Vector3 playerProjectedUp = Vector3.ProjectOnPlane(this.transform.forward, hitSurfaceNormal).normalized;
             if (playerProjectedUp.sqrMagnitude < 0.001f){
                 playerProjectedUp = Vector3.ProjectOnPlane(this.transform.up, hitSurfaceNormal).normalized;
@@ -64,12 +49,12 @@ public partial class PortalShooting
             portalRight = Vector3.Cross(hitSurfaceNormal, portalUp).normalized;
         }
 
-        // Primo tentativo: piazza nel punto di impatto
+        // First attempt: place at hit point
         bool fitSuccess = TryFitPortalOnSurface(hit.point, hitSurfaceNormal, portalUp, portalRight, ref correctedHitPoint, hit.transform);
 
         if (!fitSuccess && !isWall)
         {
-            // Secondo tentativo con rotazione di 90°: scambia Up e Right
+            // Second attempt with 90° rotation: swap Up and Right
             Vector3 rotatedUp = portalRight;
             Vector3 rotatedRight = -portalUp;
             Vector3 rotatedHitPoint = hit.point;
@@ -106,17 +91,11 @@ public partial class PortalShooting
     }
 
     // ──────────────────────────────────────────────
-    //  CheckSpaceUnified: controllo spazio per asse
+    //  CheckSpaceUnified: space checking per axis
     // ──────────────────────────────────────────────
 
     /// <summary>
-    /// Lancia una serie di raggi paralleli lungo un asse (es. "alto" o "destra")
-    /// per verificare se c'è spazio sufficiente per il portale.
-    ///
-    /// I raggi partono dal centro del portale, distribuiti lungo l'asse perpendicolare.
-    /// Se un raggio colpisce un ostacolo (spigolo, muro adiacente) → calcola l'offset
-    /// per spostare il portale. Se un raggio NON colpisce la superficie di supporto
-    /// al suo estremo → il portale sporge dal bordo e va spostato.
+    /// Cast parallel rays along an axis to check portal clearance.
     /// </summary>
     private PlacementResult CheckSpaceUnified(
     Vector3 origin, Color raycastColor,
@@ -148,7 +127,7 @@ public partial class PortalShooting
             Vector3 offset = perpAxis * (t * perpHalfDim * 2f);
             Vector3 rayOrigin = originOfCheck + offset;
 
-            if (LanciaRaycastVisivo(rayOrigin, checkDirection, out RaycastHit hit, checkDistance, hitMask, QueryTriggerInteraction.Collide, raycastColor))
+            if (CastVisualRaycast(rayOrigin, checkDirection, out RaycastHit hit, checkDistance, hitMask, QueryTriggerInteraction.Collide, raycastColor))
             {
                 hasObstacle = true;
                 if (hit.distance < minObstacleDistance)
@@ -163,17 +142,17 @@ public partial class PortalShooting
             }
             else
             {
-                // Nessun ostacolo → controlla se il bordo è ancora supportato dalla superficie
+                // No obstacle → check if edge is still supported
                 Vector3 edgePoint = rayOrigin + (checkDirection * checkDistance);
 
-                bool hitSupport = LanciaRaycastVisivo(edgePoint, vectorTowardsSurface, out RaycastHit edgeHit, EDGE_CHECK_DISTANCE, hitMask, QueryTriggerInteraction.Collide, raycastColor);
+                bool hitSupport = CastVisualRaycast(edgePoint, vectorTowardsSurface, out RaycastHit edgeHit, EDGE_CHECK_DISTANCE, hitMask, QueryTriggerInteraction.Collide, raycastColor);
 
-                // Il muro manca se non colpisce nulla OPPURE colpisce una superficie diversa
+                // Wall missing if nothing hit OR different surface hit
                 if (!hitSupport || edgeHit.transform != originalSurface)
                 {
                     hasWall = false;
                     Vector3 checkDistanceFromBorder = edgePoint + (vectorTowardsSurface * EDGE_CHECK_DISTANCE);
-                    LanciaRaycastVisivo(checkDistanceFromBorder, -checkDirection, out RaycastHit borderHit, checkDistance, hitMask, QueryTriggerInteraction.Collide, raycastColor);
+                    CastVisualRaycast(checkDistanceFromBorder, -checkDirection, out RaycastHit borderHit, checkDistance, hitMask, QueryTriggerInteraction.Collide, raycastColor);
                     if (borderHit.distance > maxObstacleDistance)
                     {
                         maxObstacleDistance = borderHit.distance;
@@ -187,8 +166,7 @@ public partial class PortalShooting
             return new PlacementResult(true, 0f);
         }
 
-        // Calcolo dell'offset di correzione:
-        // directionSign +1 (UP/RIGHT) → sposta in negativo, directionSign -1 (DOWN/LEFT) → sposta in positivo
+        // Correction offset: +1 (UP/RIGHT) → shift negative, -1 (DOWN/LEFT) → shift positive
         if (hasObstacle)
         {
             requiredOffset = (checkDistance - minObstacleDistance) * -directionSign;
@@ -202,15 +180,11 @@ public partial class PortalShooting
     }
 
     // ──────────────────────────────────────────────
-    //  DetermineOffset: combinazione dei risultati
+    //  DetermineOffset: combine results
     // ──────────────────────────────────────────────
 
     /// <summary>
-    /// Dati i risultati di CheckSpaceUnified nelle due direzioni opposte di un asse
-    /// (es. alto+basso, o destra+sinistra), decide l'offset di correzione:
-    ///   - Entrambi liberi → 0 (nessuna correzione)
-    ///   - Uno bloccato → usa quell'offset
-    ///   - Entrambi bloccati → se la somma è piccola (tight fit), centra; altrimenti NaN (impossibile)
+    /// Combine checks: both clear → 0, one blocked → use offset, both → tight fit or fail.
     /// </summary>
     private float DetermineOffset(PlacementResult checkPos, PlacementResult checkNeg, string axisName = "")
     {
@@ -229,7 +203,7 @@ public partial class PortalShooting
             return checkNeg.CorrectionOffset;
         }
         
-        // Ostacoli da ENTRAMBI i lati: tight fit o impossibile
+        // Obstacles from BOTH sides: tight fit or impossible
         float totalCorrection = Mathf.Abs(checkPos.CorrectionOffset) + Mathf.Abs(checkNeg.CorrectionOffset);
         if (totalCorrection <= TIGHT_FIT_THRESHOLD)
         {
@@ -240,19 +214,12 @@ public partial class PortalShooting
     }
 
     // ──────────────────────────────────────────────
-    //  TryFitPortalOnSurface: loop iterativo
+    //  TryFitPortalOnSurface: iterative fitting
     // ──────────────────────────────────────────────
 
     /// <summary>
-    /// Cerca una posizione valida per il portale sulla superficie, partendo dal punto di impatto.
-    ///
-    /// Funziona come un risolutore a 3 iterazioni:
-    ///   - Ad ogni passo, controlla lo spazio in alto/basso e destra/sinistra.
-    ///   - Se serve una correzione, la applica e ripete.
-    ///   - CASO 1: posizione stabile → esce con successo.
-    ///   - CASO 2 (spigolo): entrambi gli assi bloccati → snappa all'angolo
-    ///     lanciando raggi dalla superficie per trovare il bordo.
-    ///   - CASO 3 (scorrimento normale): applica gli offset validi e continua.
+    /// Iteratively adjust portal position to fit on surface (max 3 passes).
+    /// Handles edges, corners, and tight-fit scenarios.
     /// </summary>
     private bool TryFitPortalOnSurface(
     Vector3 hitPoint, Vector3 surfaceNormal, 
@@ -262,7 +229,7 @@ public partial class PortalShooting
         Vector3 currentHitPoint = hitPoint;
         const int MAX_ITERATIONS = 3;
         bool foundStablePosition = false;
-        bool su, giu, sinistra, destra;
+        bool up, down, left, right;
 
         PlacementResult checkDown, checkUp, checkLeft, checkRight;
 
@@ -271,11 +238,11 @@ public partial class PortalShooting
 
         for (int i = 0; i < MAX_ITERATIONS; i++)
         {
-            // 1. Controlli dalla posizione attuale
+            // 1. Checks from current position
             checkDown = CheckSpaceUnified(currentHitPoint, Color.red, surfaceNormal, -portalUp, -1.0f, true, originalSurface, "basso");
             checkUp = CheckSpaceUnified(currentHitPoint, Color.green, surfaceNormal, portalUp, 1.0f, true, originalSurface, "alto");
-            checkLeft = CheckSpaceUnified(currentHitPoint, Color.blue, surfaceNormal, -portalRight, -1.0f, false, originalSurface, "sinistra");
-            checkRight = CheckSpaceUnified(currentHitPoint, Color.yellow, surfaceNormal, portalRight, 1.0f, false, originalSurface, "destra");
+            checkLeft = CheckSpaceUnified(currentHitPoint, Color.blue, surfaceNormal, -portalRight, -1.0f, false, originalSurface, "left");
+            checkRight = CheckSpaceUnified(currentHitPoint, Color.yellow, surfaceNormal, portalRight, 1.0f, false, originalSurface, "right");
 
             // 2. Offset necessari per asse
             offsetY = DetermineOffset(checkUp, checkDown, "Asse Verticale (Y)");
@@ -284,56 +251,54 @@ public partial class PortalShooting
             isY_Squeezed = float.IsNaN(offsetY);
             isX_Squeezed = float.IsNaN(offsetX);
             Vector3 offsetThisIteration = Vector3.zero;
-            Vector3 puntoDiPartenza;
-            Vector3 puntoDiPartenzaSu, puntoDiPartenzaGiu, puntoDiPartenzaSinistra, puntoDiPartenzaDestra;
+            Vector3 startPoint;
+            Vector3 startPointUp, startPointDown, startPointLeft, startPointRight;
 
-            // 3. Analisi dei casi
+            // 3. Case analysis
 
-            // CASO 1: posizione stabile (offset residui trascurabili)
+            // CASE 1: stable position (negligible residual offsets)
             if (!isY_Squeezed && !isX_Squeezed && Mathf.Abs(offsetX) <= TOLERANCE && Mathf.Abs(offsetY) <= TOLERANCE)
             {
                 foundStablePosition = true;
                 break;
             }
             
-            // CASO 2: SPIGOLO — entrambi gli assi sono schiacciati.
-            // Lancia raggi dalla superficie per trovare dove finisce il bordo
-            // e snappa il portale all'angolo.
+            // CASE 2: CORNER — both axes squeezed. Cast rays from surface to find edge.
             if (isY_Squeezed && isX_Squeezed)
             {                
-                puntoDiPartenzaSu = currentHitPoint + portalUp * (portalHeight / 2f);
-                puntoDiPartenzaGiu = currentHitPoint - portalUp * (portalHeight / 2f);
-                puntoDiPartenzaSinistra = currentHitPoint - portalRight * (portalWidth / 2f);
-                puntoDiPartenzaDestra = currentHitPoint + portalRight * (portalWidth / 2f);
+                startPointUp = currentHitPoint + portalUp * (portalHeight / 2f);
+                startPointDown = currentHitPoint - portalUp * (portalHeight / 2f);
+                startPointLeft = currentHitPoint - portalRight * (portalWidth / 2f);
+                startPointRight = currentHitPoint + portalRight * (portalWidth / 2f);
                 
-                su = LanciaRaycastVisivoConDurataDoppia(puntoDiPartenzaSu, -surfaceNormal, out _, 0.5f, hitMask, QueryTriggerInteraction.Collide, Color.magenta);
-                giu = LanciaRaycastVisivoConDurataDoppia(puntoDiPartenzaGiu, -surfaceNormal, out _, 0.5f, hitMask, QueryTriggerInteraction.Collide, Color.magenta);
-                sinistra = LanciaRaycastVisivoConDurataDoppia(puntoDiPartenzaSinistra, -surfaceNormal, out _, 0.5f, hitMask, QueryTriggerInteraction.Collide, Color.magenta);
-                destra = LanciaRaycastVisivoConDurataDoppia(puntoDiPartenzaDestra, -surfaceNormal, out _, 0.5f, hitMask, QueryTriggerInteraction.Collide, Color.magenta);
+                up = CastVisualRaycastDoubleDuration(startPointUp, -surfaceNormal, out _, 0.5f, hitMask, QueryTriggerInteraction.Collide, Color.magenta);
+                down = CastVisualRaycastDoubleDuration(startPointDown, -surfaceNormal, out _, 0.5f, hitMask, QueryTriggerInteraction.Collide, Color.magenta);
+                left = CastVisualRaycastDoubleDuration(startPointLeft, -surfaceNormal, out _, 0.5f, hitMask, QueryTriggerInteraction.Collide, Color.magenta);
+                right = CastVisualRaycastDoubleDuration(startPointRight, -surfaceNormal, out _, 0.5f, hitMask, QueryTriggerInteraction.Collide, Color.magenta);
 
-                if (!su)
+                if (!up)
                 {
-                    puntoDiPartenza = puntoDiPartenzaSu + (-surfaceNormal * EDGE_CHECK_DISTANCE);
-                    LanciaRaycastVisivoConDurataDoppia(puntoDiPartenza, -portalUp, out RaycastHit hitGiu, 2.0f, hitMask, QueryTriggerInteraction.Collide, Color.magenta);
-                    offsetThisIteration += -portalUp * hitGiu.distance;
+                    startPoint = startPointUp + (-surfaceNormal * EDGE_CHECK_DISTANCE);
+                    CastVisualRaycastDoubleDuration(startPoint, -portalUp, out RaycastHit hitDown, 2.0f, hitMask, QueryTriggerInteraction.Collide, Color.magenta);
+                    offsetThisIteration += -portalUp * hitDown.distance;
                 }
-                if (!giu)
+                if (!down)
                 {
-                    puntoDiPartenza = puntoDiPartenzaGiu + (-surfaceNormal * EDGE_CHECK_DISTANCE);
-                    LanciaRaycastVisivoConDurataDoppia(puntoDiPartenza, portalUp, out RaycastHit hitSu, 2.0f, hitMask, QueryTriggerInteraction.Collide, Color.magenta);
-                    offsetThisIteration += portalUp * hitSu.distance;
+                    startPoint = startPointDown + (-surfaceNormal * EDGE_CHECK_DISTANCE);
+                    CastVisualRaycastDoubleDuration(startPoint, portalUp, out RaycastHit hitUp, 2.0f, hitMask, QueryTriggerInteraction.Collide, Color.magenta);
+                    offsetThisIteration += portalUp * hitUp.distance;
                 }
-                if (!sinistra)
+                if (!left)
                 {
-                    puntoDiPartenza = puntoDiPartenzaSinistra + (-surfaceNormal * EDGE_CHECK_DISTANCE);
-                    LanciaRaycastVisivoConDurataDoppia(puntoDiPartenza, portalRight, out RaycastHit hitDestra, 2.0f, hitMask, QueryTriggerInteraction.Collide, Color.magenta);
-                    offsetThisIteration += portalRight * hitDestra.distance;
+                    startPoint = startPointLeft + (-surfaceNormal * EDGE_CHECK_DISTANCE);
+                    CastVisualRaycastDoubleDuration(startPoint, portalRight, out RaycastHit hitRight, 2.0f, hitMask, QueryTriggerInteraction.Collide, Color.magenta);
+                    offsetThisIteration += portalRight * hitRight.distance;
                 }
-                if (!destra)
+                if (!right)
                 {
-                    puntoDiPartenza = puntoDiPartenzaDestra + (-surfaceNormal * EDGE_CHECK_DISTANCE);
-                    LanciaRaycastVisivoConDurataDoppia(puntoDiPartenza, -portalRight, out RaycastHit hitSinistra, 2.0f, hitMask, QueryTriggerInteraction.Collide, Color.magenta);
-                    offsetThisIteration += -portalRight * hitSinistra.distance;
+                    startPoint = startPointRight + (-surfaceNormal * EDGE_CHECK_DISTANCE);
+                    CastVisualRaycastDoubleDuration(startPoint, -portalRight, out RaycastHit hitLeft, 2.0f, hitMask, QueryTriggerInteraction.Collide, Color.magenta);
+                    offsetThisIteration += -portalRight * hitLeft.distance;
                 }
 
                 currentHitPoint += offsetThisIteration*1.001f;
@@ -341,7 +306,7 @@ public partial class PortalShooting
                 break; 
             }
 
-            // CASO 3: scorrimento normale — applica gli offset validi e ripeti
+            // CASE 3: normal slide — apply valid offsets and repeat
             if (!isY_Squeezed)
             {
                 offsetThisIteration += portalUp * offsetY;
@@ -356,7 +321,7 @@ public partial class PortalShooting
             
         } // Fine loop
         
-        // Controllo finale di supporto completo
+        // Final full support check
         if (foundStablePosition)
         {
             correctedHitPoint = currentHitPoint;
@@ -377,10 +342,7 @@ public partial class PortalShooting
     // ──────────────────────────────────────────────
 
     /// <summary>
-    /// Verifica che tutti e 4 i lati del portale siano appoggiati sulla superficie.
-    /// Lancia raysPerSide raggi lungo ogni lato, verso la superficie (-normal).
-    /// Se anche un solo raggio non colpisce una PortableSurface, il portale non è supportato.
-    /// </summary>
+    /// Verify all portal edges are supported by PortableSurface.\n    /// Casts rays along each edge toward surface.\n    /// </summary>
     private bool IsPortalFullySupported(Vector3 center, Vector3 surfaceNormal, Vector3 portalUp, Vector3 portalRight)
     {
         float halfHeight = portalHeight / 2f;
@@ -397,7 +359,7 @@ public partial class PortalShooting
 
         Color supportCheckColor = Color.cyan;
 
-        // Lati orizzontali (superiore e inferiore)
+        // Horizontal edges (top and bottom)
         for (int i = 0; i < raysPerSide; i++)
         {
             float t = (float)i / (raysPerSide - 1);
@@ -409,7 +371,7 @@ public partial class PortalShooting
             if (!CheckSupportPoint(bottomPoint, checkDirection, checkDistance, supportCheckColor)) return false;
         }
 
-        // Lati verticali (sinistro e destro)
+        // Vertical edges (left and right)
         for (int i = 0; i < raysPerSide; i++)
         {
             float t = (float)i / (raysPerSide - 1);
@@ -426,7 +388,7 @@ public partial class PortalShooting
 
     private bool CheckSupportPoint(Vector3 origin, Vector3 direction, float distance, Color debugColor)
     {
-        if (LanciaRaycastVisivo(origin, direction, out RaycastHit hit, distance, hitMask, QueryTriggerInteraction.Collide, debugColor))
+        if (CastVisualRaycast(origin, direction, out RaycastHit hit, distance, hitMask, QueryTriggerInteraction.Collide, debugColor))
         {
             if (IsPortableSurface(hit.transform))
             {

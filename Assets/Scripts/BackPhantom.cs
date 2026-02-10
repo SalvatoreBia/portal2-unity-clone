@@ -74,7 +74,7 @@ public class BackPhantom : MonoBehaviour
         }
 
         _phantom = new("Back_Phantom");
-        
+
         _cc = _phantom.AddComponent<CapsuleCollider>();
         _cc.height = PHANTOM_CAPSULE_HEIGHT;
         _cc.radius = PHANTOM_CAPSULE_RADIUS;
@@ -122,19 +122,19 @@ public class BackPhantom : MonoBehaviour
 
         Vector3 targetPosition = PortalLogic.InverseTransformPointStabilized(srcLogic, _player.transform.position);
         targetPosition = new Vector3(
-            -targetPosition.x, 
-            targetPosition.y, 
+            -targetPosition.x,
+            targetPosition.y,
             -targetPosition.z
         );
 
         targetPosition = PortalLogic.TransformPointStabilized(destLogic, targetPosition);
-        
+
         Transform rotationSource = (_playerCamera != null) ? _playerCamera.transform : _player.transform;
         Quaternion halfTurn = Quaternion.Euler(0, 180, 0);
-        
+
         Quaternion srcRot = srcLogic.GetStabilizedRotation();
         Quaternion destRot = destLogic.GetStabilizedRotation();
-        
+
         Quaternion relativeRot = Quaternion.Inverse(srcRot) * rotationSource.rotation;
         Quaternion finalRot = destRot * halfTurn * relativeRot;
 

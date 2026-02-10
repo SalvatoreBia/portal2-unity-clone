@@ -78,7 +78,7 @@ public class PortalTeleport : MonoBehaviour
         _portalLogic = logic;
         if (_portalLogic == null)
         {
-             Debug.LogError("PortalTeleport: Initialized with null PortalLogic!");
+            Debug.LogError("PortalTeleport: Initialized with null PortalLogic!");
         }
     }
 
@@ -113,13 +113,13 @@ public class PortalTeleport : MonoBehaviour
     void OnTriggerEnter(Collider other)
     {
         if (!IsPortalValid()) return;
-        
+
         if (other == null || !other || other.gameObject == null) return;
         if (other.gameObject.GetComponent<Rigidbody>() == null) return;
 
         TeleportableObject to = other.GetComponent<TeleportableObject>();
         if (to == null) return;
-        
+
         GameObject otherPortal = _portalLogic.GetOtherPortal();
         if (!IsValidGameObject(otherPortal)) return;
 
@@ -140,20 +140,20 @@ public class PortalTeleport : MonoBehaviour
     void OnTriggerStay(Collider other)
     {
         if (!IsPortalValid()) return;
-        
+
         if (other == null || !other || other.gameObject == null) return;
         if (other.gameObject.GetComponent<Rigidbody>() == null) return;
 
         TeleportableObject to = other.GetComponent<TeleportableObject>();
         if (to == null) return;
-        
+
         GameObject otherPortal = _portalLogic.GetOtherPortal();
         if (!IsValidGameObject(otherPortal))
         {
             to.OnPortalExit();
             return;
         }
-        
+
         to.OnPortalStay(_portalLogic.gameObject, otherPortal);
     }
 

@@ -5,14 +5,15 @@ using System.Collections.Generic;
 /// Implements IGameManager to manage global audio settings and source registration.
 /// Handles volume scaling for music and sound effects across all registered SoundSource components.
 /// </summary>
-public class SoundManager : MonoBehaviour, IGameManager {
+public class SoundManager : MonoBehaviour, IGameManager
+{
     /// <summary> Gets the current initialization status of the manager. </summary>
     public ManagerStatus status { get; private set; }
 
     /// <summary> Backing field for music volume, serialized for Inspector access. </summary>
-    [Range(0, 1)] [SerializeField] private float _musicVolume = 1.0f;
+    [Range(0, 1)][SerializeField] private float _musicVolume = 1.0f;
     /// <summary> Backing field for effects volume, serialized for Inspector access. </summary>
-    [Range(0, 1)] [SerializeField] private float _effectsVolume = 1.0f;
+    [Range(0, 1)][SerializeField] private float _effectsVolume = 1.0f;
 
     /// <summary> Internal list of all registered music sources. </summary>
     private List<SoundSource> _musicSources;
@@ -22,9 +23,11 @@ public class SoundManager : MonoBehaviour, IGameManager {
     /// <summary>
     /// Gets or sets the global music volume (0-1). Updates all registered music sources and saves to PlayerPrefs.
     /// </summary>
-    public float MusicVolume {
+    public float MusicVolume
+    {
         get { return _musicVolume; }
-        set {
+        set
+        {
             _musicVolume = Mathf.Clamp01(value);
             PlayerPrefs.SetFloat("MusicVolume", _musicVolume);
             UpdateMusicVolume();
@@ -34,9 +37,11 @@ public class SoundManager : MonoBehaviour, IGameManager {
     /// <summary>
     /// Gets or sets the global effects volume (0-1). Updates all registered effect sources and saves to PlayerPrefs.
     /// </summary>
-    public float EffectsVolume {
+    public float EffectsVolume
+    {
         get { return _effectsVolume; }
-        set {
+        set
+        {
             _effectsVolume = Mathf.Clamp01(value);
             PlayerPrefs.SetFloat("EffectsVolume", _effectsVolume);
             UpdateEffectsVolume();
@@ -46,13 +51,16 @@ public class SoundManager : MonoBehaviour, IGameManager {
     /// <summary>
     /// Initializes the manager, loading volume settings from PlayerPrefs and creating source lists.
     /// </summary>
-    public void Startup() {
+    public void Startup()
+    {
         Debug.Log("SoundManager starting...");
-        
-        if (PlayerPrefs.HasKey("MusicVolume")) {
+
+        if (PlayerPrefs.HasKey("MusicVolume"))
+        {
             _musicVolume = PlayerPrefs.GetFloat("MusicVolume");
         }
-        if (PlayerPrefs.HasKey("EffectsVolume")) {
+        if (PlayerPrefs.HasKey("EffectsVolume"))
+        {
             _effectsVolume = PlayerPrefs.GetFloat("EffectsVolume");
         }
         _musicSources = new List<SoundSource>();
@@ -64,13 +72,19 @@ public class SoundManager : MonoBehaviour, IGameManager {
     /// Registers a SoundSource with the manager so its volume can be globally controlled.
     /// </summary>
     /// <param name="source">The SoundSource component to register.</param>
-    public void Register(SoundSource source) {
-        if (source.Type == SoundType.Music) {
-            if (!_musicSources.Contains(source)) {
+    public void Register(SoundSource source)
+    {
+        if (source.Type == SoundType.Music)
+        {
+            if (!_musicSources.Contains(source))
+            {
                 _musicSources.Add(source);
             }
-        } else {
-            if (!_effectSources.Contains(source)) {
+        }
+        else
+        {
+            if (!_effectSources.Contains(source))
+            {
                 _effectSources.Add(source);
             }
         }
@@ -81,15 +95,21 @@ public class SoundManager : MonoBehaviour, IGameManager {
     /// Unregisters a SoundSource, removing it from global volume updates.
     /// </summary>
     /// <param name="source">The SoundSource component to unregister.</param>
-    public void Unregister(SoundSource source) {
-         if (source == null || _musicSources == null || _effectSources == null) return;
+    public void Unregister(SoundSource source)
+    {
+        if (source == null || _musicSources == null || _effectSources == null) return;
 
-         if (source.Type == SoundType.Music) {
-            if (_musicSources.Contains(source)) {
+        if (source.Type == SoundType.Music)
+        {
+            if (_musicSources.Contains(source))
+            {
                 _musicSources.Remove(source);
             }
-        } else {
-            if (_effectSources.Contains(source)) {
+        }
+        else
+        {
+            if (_effectSources.Contains(source))
+            {
                 _effectSources.Remove(source);
             }
         }
@@ -99,7 +119,8 @@ public class SoundManager : MonoBehaviour, IGameManager {
     /// Forces an immediate volume update on a specific SoundSource based on global settings.
     /// </summary>
     /// <param name="source">The SoundSource to update.</param>
-    public void ChangeSourceVolume(SoundSource source) {
+    public void ChangeSourceVolume(SoundSource source)
+    {
         float globalVolume = (source.Type == SoundType.Music) ? _musicVolume : _effectsVolume;
         source.UpdateVolume(globalVolume);
     }
@@ -107,8 +128,10 @@ public class SoundManager : MonoBehaviour, IGameManager {
     /// <summary>
     /// Iterates through all registered music sources and updates their volume.
     /// </summary>
-    private void UpdateMusicVolume() {
-        foreach (SoundSource source in _musicSources) {
+    private void UpdateMusicVolume()
+    {
+        foreach (SoundSource source in _musicSources)
+        {
             if (source != null) source.UpdateVolume(_musicVolume);
         }
     }
@@ -116,8 +139,10 @@ public class SoundManager : MonoBehaviour, IGameManager {
     /// <summary>
     /// Iterates through all registered effect sources and updates their volume.
     /// </summary>
-    private void UpdateEffectsVolume() {
-        foreach (SoundSource source in _effectSources) {
+    private void UpdateEffectsVolume()
+    {
+        foreach (SoundSource source in _effectSources)
+        {
             if (source != null) source.UpdateVolume(_effectsVolume);
         }
     }

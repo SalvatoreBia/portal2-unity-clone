@@ -122,9 +122,9 @@ public partial class PortalLogic : MonoBehaviour
     void OnDestroy()
     {
         ResetIgnoredCollisions();
-        
+
         NotifyPlayersUsingThisAsDestination();
-        
+
         // Notifica l'altro portale che questo è stato distrutto
         if (_otherPortal != null && _otherPortal)
         {
@@ -135,20 +135,20 @@ public partial class PortalLogic : MonoBehaviour
                 otherLogic.ClearOtherPortal();
             }
         }
-        
+
         // Rimuovi dalla lista dei portali attivi e aggiorna gli shader
         if (_activePortals.Contains(this))
         {
             _activePortals.Remove(this);
         }
-        
+
         UpdateGlobalShaderProperties();
-        
+
         if (_activePortals.Count == 0)
         {
             Shader.SetGlobalInt(_ID_PortalCount, 0);
         }
-        
+
         if (_surface != null) Destroy(_surface);
         if (_frame != null) Destroy(_frame);
     }
@@ -159,12 +159,12 @@ public partial class PortalLogic : MonoBehaviour
         _camera = GetComponentInChildren<Camera>();
         screenRenderer = _surface.GetComponent<Renderer>();
         EnablePortal(false);
-        
+
         if (_surface != null)
         {
             _originalLocalPos = _surface.transform.localPosition;
             _originalScale = _surface.transform.localScale;
-            
+
             // Inietta il riferimento a PortalLogic in tutti i PortalTeleport figli
             // PRIMA di staccarli dalla gerarchia
             var teleports = GetComponentsInChildren<PortalTeleport>(true);
@@ -172,12 +172,12 @@ public partial class PortalLogic : MonoBehaviour
             {
                 pt.Initialize(this);
             }
-            
+
             // Stacca la superficie dalla gerarchia per evitare che erediti lo shear
             // dai genitori con scala non uniforme (es. un pavimento 10x1x10)
-            _surface.transform.SetParent(null, false); 
+            _surface.transform.SetParent(null, false);
             _surface.transform.localScale = _originalScale;
-            
+
             _initializedState = true;
         }
 
@@ -189,7 +189,7 @@ public partial class PortalLogic : MonoBehaviour
             {
                 frameRenderer.material.SetFloat("_IgnorePortalClipping", 1f);
             }
-            
+
             _originalFrameLocalPos = _frame.transform.localPosition;
             _originalFrameLocalRot = _frame.transform.localRotation;
 
@@ -232,14 +232,14 @@ public partial class PortalLogic : MonoBehaviour
     {
         // Usa la rotazione della radice (quaternione puro, senza shear)
         _surface.transform.rotation = transform.rotation;
-        
+
         // Posizione: offset locale originale trasformato nello spazio mondo
         Vector3 offset = _originalLocalPos;
         offset.z -= SURFACE_EPSILON_OFFSET;
         _surface.transform.position = transform.TransformPoint(offset);
-        
+
         _surface.transform.localScale = _originalScale * 1.000f;
-        
+
         if (_frame != null)
         {
             _frame.transform.rotation = transform.rotation * _originalFrameLocalRot;

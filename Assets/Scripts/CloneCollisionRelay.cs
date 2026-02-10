@@ -13,7 +13,7 @@ public class CloneCollisionRelay : MonoBehaviour
     /// This is reset at the start of each FixedUpdate.
     /// </summary>
     public bool WasPushedThisFrame { get; private set; }
-    
+
     /// <summary>
     /// The GameObject that is currently pushing or colliding with this clone.
     /// </summary>

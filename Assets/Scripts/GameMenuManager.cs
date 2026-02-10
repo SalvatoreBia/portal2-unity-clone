@@ -109,13 +109,13 @@ public class GameMenuManager : MonoBehaviour, IGameManager
         if (levelConfig != null)
         {
             nextLevel = levelConfig.GetNextLevel(currentScene);
-            
+
             if (!string.IsNullOrEmpty(nextLevel))
             {
                 // Next level exists: Unlock it and show completion panel
                 PlayerPrefs.SetInt(nextLevel, 1);
                 PlayerPrefs.Save();
-                
+
                 controller?.ShowCompletePanel(nextLevel);
             }
             else

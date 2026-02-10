@@ -2,15 +2,7 @@ using System;
 using UnityEngine;
 
 /// <summary>
-/// Creazione e distruzione dei portali, calcolo delle dimensioni dal prefab.
-///
-/// InstantiatePortal gestisce l'intero ciclo: distrugge il vecchio portale (se esiste),
-/// notifica l'altro portale del cambio, istanzia il prefab, assegna il colore e
-/// registra il portale nel PortalManager.
-///
-/// Le dimensioni (altezza, larghezza, spessore della cornice, offset dalla superficie)
-/// vengono calcolate automaticamente dal prefab a runtime, istanziandone una copia
-/// temporanea per misurare i bounds dei renderer.
+/// Portal instantiation and dimension calculation from prefab.
 /// </summary>
 public partial class PortalShooting
 {
@@ -18,7 +10,7 @@ public partial class PortalShooting
     {
         GameObject portalRef = Managers.Portal.GetPortal(portalColor);
         
-        // Notifica tutti prima di distruggere il vecchio portale per evitare race condition
+        // Notify all before destroying to avoid race conditions
         if (portalRef != null)
         {
             PortalLogic oldLogic = portalRef.GetComponent<PortalLogic>();
@@ -66,8 +58,7 @@ public partial class PortalShooting
     }
 
     /// <summary>
-    /// Crea il proiettile visivo (un cubo) che viaggerà fino alla superficie.
-    /// Il componente PortalProjectile gestisce il volo e chiama ProcessPortalHit al contatto.
+    /// Create visual projectile that calls ProcessPortalHit on contact.
     /// </summary>
     private void FireProjectile(Material portalMaterial, string portalColor)
     {
@@ -97,8 +88,8 @@ public partial class PortalShooting
     // ──────────────────────────────────────────────
 
     /// <summary>
-    /// Legge le dimensioni del portale dal prefab (BoxCollider + Renderer bounds).
-    /// Chiamato in Start().
+    /// Read portal dimensions from prefab (BoxCollider + Renderer bounds).
+    /// Called in Start().
     /// </summary>
     private void GetPortalDimensionsFromPrefab()
     {
@@ -134,11 +125,7 @@ public partial class PortalShooting
     }
 
     /// <summary>
-    /// Calcola lo spessore della cornice istanziando temporaneamente il prefab
-    /// e confrontando i bounds dei renderer con quelli del collider.
-    /// Lo "surfaceOffset" determina quanto il portale deve essere staccato dal muro
-    /// per non compenetrare la geometria.
-    /// </summary>
+    /// Calculate frame thickness and surface offset from prefab bounds.\n    /// </summary>
     private void CalculateFrameThickness(BoxCollider collider, Vector3 prefabScale)
     {
         GameObject temp = null;

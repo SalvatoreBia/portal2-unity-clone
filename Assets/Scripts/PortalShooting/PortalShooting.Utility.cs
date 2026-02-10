@@ -2,9 +2,7 @@ using System;
 using UnityEngine;
 
 /// <summary>
-/// Metodi di utilità usati da tutto il sistema di piazzamento portali.
-/// Inclusi: controllo dello stato di sparo, test di parallelismo/perpendicolarità
-/// tra vettori, raycast visualizzabili in Scene View per il debug.
+/// Utility methods for portal placement system.
 /// </summary>
 public partial class PortalShooting
 {
@@ -27,38 +25,34 @@ public partial class PortalShooting
     }
 
     /// <summary>
-    /// Raycast con debug visivo nella Scene View.
-    /// Colore pieno se colpisce, colore sbiadito se va a vuoto.
+    /// Raycast with Scene View debug visualization.
     /// </summary>
-    public bool LanciaRaycastVisivo(
-        Vector3 origine, Vector3 direzione, 
-        out RaycastHit infoColpo, float distanza, 
-        LayerMask maschera, QueryTriggerInteraction queryTriggerInteraction, 
-        Color coloreRaycast, float durataRay = durataDebugScene)
+    public bool CastVisualRaycast(
+        Vector3 origin, Vector3 direction, 
+        out RaycastHit hitInfo, float distance, 
+        LayerMask mask, QueryTriggerInteraction queryTriggerInteraction, 
+        Color rayColor, float rayDuration = sceneDebugDuration)
     {
-        bool haColpito = Physics.Raycast(origine, direzione, out infoColpo, distanza, maschera, queryTriggerInteraction);
+        bool didHit = Physics.Raycast(origin, direction, out hitInfo, distance, mask, queryTriggerInteraction);
 
         if (visualizzaRaycast)
         {
-            Color coloreDebug = haColpito ? coloreRaycast : new Color(coloreRaycast.r * 0.5f, coloreRaycast.g * 0.5f, coloreRaycast.b * 0.5f, 0.5f);
-            float distanzaDebug = haColpito ? infoColpo.distance : (float.IsInfinity(distanza) ? 1000f : distanza);
+            Color debugColor = didHit ? rayColor : new Color(rayColor.r * 0.5f, rayColor.g * 0.5f, rayColor.b * 0.5f, 0.5f);
+            float debugDistance = didHit ? hitInfo.distance : (float.IsInfinity(distance) ? 1000f : distance);
 
-            Debug.DrawRay(origine, direzione.normalized * distanzaDebug, coloreDebug, durataRay);
+            Debug.DrawRay(origin, direction.normalized * debugDistance, debugColor, rayDuration);
         }
 
-        return haColpito;
+        return didHit;
     }
 
-    /// <summary>
-    /// Wrapper: raycast con durata doppia per il debug (utile per i casi di angolo).
-    /// </summary>
-    public bool LanciaRaycastVisivoConDurataDoppia(
-        Vector3 origine, Vector3 direzione, 
-        out RaycastHit infoColpo, float distanza, 
-        LayerMask maschera, QueryTriggerInteraction queryTriggerInteraction, 
-        Color coloreRaycast, float durataRay = durataDebugScene*2f)
+    public bool CastVisualRaycastDoubleDuration(
+        Vector3 origin, Vector3 direction, 
+        out RaycastHit hitInfo, float distance, 
+        LayerMask mask, QueryTriggerInteraction queryTriggerInteraction, 
+        Color rayColor, float rayDuration = sceneDebugDuration*2f)
     {
-        return LanciaRaycastVisivo(origine, direzione, out infoColpo, distanza, maschera, queryTriggerInteraction, coloreRaycast, durataRay);
+        return CastVisualRaycast(origin, direction, out hitInfo, distance, mask, queryTriggerInteraction, rayColor, rayDuration);
     }
 
     private static bool IsPortableSurface(Transform t)
@@ -66,7 +60,7 @@ public partial class PortalShooting
         return t.CompareTag("PortableSurface");
     }
 
-    private static bool isEmancipatedSurface(Transform t)
+    private static bool IsEmancipatedSurface(Transform t)
     {
         return t.CompareTag("EmancipatedSurface");
     }

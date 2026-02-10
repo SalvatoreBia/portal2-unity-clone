@@ -9,17 +9,17 @@ public class PortalGunAnimation : MonoBehaviour
 
     [Header("Riferimenti")]
     [Tooltip("Trascina qui l'oggetto LastActionDetail")]
-    [SerializeField] private Renderer detailRenderer; 
+    [SerializeField] private Renderer detailRenderer;
     [Tooltip("Punto di generazione delle particelle")]
     [SerializeField] private Transform particlePoint;
     [Tooltip("Prefab del sistema particellare da generare")]
     [SerializeField] private ParticleSystem particlePrefab;
-    
+
     [Header("Colori Portal")]
     // Blu Portal (Atlas)
-    public Color32 colorA = new Color32(0, 180, 255, 255);  
+    public Color32 colorA = new Color32(0, 180, 255, 255);
     // Arancione Portal (P-Body)
-    public Color32 colorB = new Color32(255, 120, 0, 255); 
+    public Color32 colorB = new Color32(255, 120, 0, 255);
     // Colore Neutrale (61A6B7)
     public Color32 idleColor = new Color32(97, 166, 183, 255);
 
@@ -28,12 +28,12 @@ public class PortalGunAnimation : MonoBehaviour
     public float returnToIdleDuration = 0.4f;   // Tempo per tornare idle
 
     private Material _mat;
-    
+
     // Variabili per tracciare lo stato corrente dell'animazione
     private Color _currentBaseColor;
     private Color _currentTargetColor;
     private float _currentT; // Valore tra 0 e 1 che rappresenta il progresso VISIVO (Mathf.SmoothStep)
-    
+
     private Coroutine _animationCoroutine;
 
     void Start()
@@ -42,7 +42,7 @@ public class PortalGunAnimation : MonoBehaviour
         {
             // Crea un'istanza unica del materiale
             _mat = detailRenderer.material;
-            
+
             // Stato iniziale: tutto idle
             _currentBaseColor = idleColor;
             _currentTargetColor = idleColor;
@@ -127,20 +127,20 @@ public class PortalGunAnimation : MonoBehaviour
         _mat.SetFloat("_Progress", -softness);
 
         float elapsed = 0f;
-        
+
         while (elapsed < duration)
         {
             elapsed += Time.deltaTime;
             float rawT = Mathf.Clamp01(elapsed / duration);
-            
+
             // Usiamo SmoothStep per il "flusso" visivo
             _currentT = Mathf.SmoothStep(0, 1, rawT);
-            
+
             // Mappiamo il nostro t (0..1) al range dello shader (-softness..1)
             float shaderProgress = Mathf.Lerp(-softness, 1f, _currentT);
-            
+
             _mat.SetFloat("_Progress", shaderProgress);
-            
+
             yield return null;
         }
 

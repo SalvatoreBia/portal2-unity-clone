@@ -2,22 +2,12 @@ using System;
 using UnityEngine;
 
 /// <summary>
-/// Risoluzione della sovrapposizione tra portali.
-///
-/// Quando un nuovo portale viene piazzato sopra (o troppo vicino) a uno esistente,
-/// queste funzioni tentano di "snappare" il nuovo portale in una posizione adiacente
-/// valida, evitando che due portali si sovrappongano.
-///
-/// Il controllo di overlap usa 9 punti di controllo per portale (centro + 4 lati + 4 angoli)
-/// con un cross-check bidirezionale: verifica sia se i punti del nuovo sono dentro il vecchio,
-/// sia il viceversa.
+/// Portal overlap detection and resolution using 9-point cross-check.
 /// </summary>
 public partial class PortalShooting
 {
     /// <summary>
-    /// Tenta di snappare due portali paralleli e complanari.
-    /// Se i portali sono sullo stesso piano e si sovrappongono, calcola la direzione
-    /// di snap (orizzontale o verticale) in base alla penetrazione minima.
+    /// Snap coplanar portals based on minimum penetration.
     /// </summary>
     private (bool, Vector3) ApplyPortalSnapping(Vector3 newPosition, Quaternion newRotation, GameObject existingPortal)
     {
@@ -43,7 +33,7 @@ public partial class PortalShooting
             return (false, newPosition);
         }
 
-        // Coordinate locali 2D nel sistema di riferimento del portale esistente
+        // 2D local coordinates in existing portal reference frame
         Vector3 existingUp = existingRot * Vector3.up;
         Vector3 existingRight = existingRot * Vector3.right;
 
@@ -91,9 +81,7 @@ public partial class PortalShooting
     }
 
     /// <summary>
-    /// Prova a risolvere la sovrapposizione con uno snap orizzontale o verticale,
-    /// verificando che la posizione snappata sia valida (TryFitPortalOnSurface)
-    /// e non generi una nuova sovrapposizione.
+    /// Attempt horizontal/vertical snap and verify position is valid.
     /// </summary>
     private bool ResolveOverlap(Vector3 surfaceNormal, Vector3 portalUp, Vector3 portalRight, Quaternion newRot, GameObject existingPortal, ref Vector3 proposedPos, Transform originalSurface)
     {
@@ -119,7 +107,7 @@ public partial class PortalShooting
         float penetrationX = requiredDistX - Mathf.Abs(deltaX);
         float penetrationY = requiredDistY - Mathf.Abs(deltaY);
 
-        // Calcola le due posizioni di snap candidate (orizzontale e verticale)
+        // Calculate two snap candidates (horizontal and vertical)
         float signX = (Mathf.Abs(deltaX) < 0.001f) ? 1f : Mathf.Sign(deltaX);
         Vector3 snapPosH = existingTr.position + (existingRight * (signX * requiredDistX)) + (existingUp * deltaY) + (existingForward * deltaZ);
 
@@ -130,13 +118,13 @@ public partial class PortalShooting
 
         Vector3 bestPos = Vector3.zero;
 
-        // Funzione locale: testa una posizione snappata e verifica il fit
+        // Local function: test snapped position and verify fit
         bool TryPosition(Vector3 testRawPos, out Vector3 fittedPos)
         {
-            // Riporta il punto sulla superficie (rimuovi l'offset) prima del fit
+            // Move point back to surface (remove offset) before fit
             Vector3 testHitPoint = testRawPos - (surfaceNormal * surfaceOffset);
             
-            // Verifica che il punto non sia dentro un muro
+            // Verify point isn't inside a wall
             if (Physics.CheckSphere(testHitPoint + (surfaceNormal * 0.05f), 0.01f, hitMask, QueryTriggerInteraction.Collide))
             {
                  fittedPos = testRawPos;
@@ -155,14 +143,14 @@ public partial class PortalShooting
             return false;
         }
 
-        // Tentativo 1 (preferito: asse con penetrazione minore)
+        // Attempt 1: axis with less penetration
         if (TryPosition(tryHorizontalFirst ? snapPosH : snapPosV, out bestPos))
         {
             proposedPos = bestPos;
             return true;
         }
 
-        // Tentativo 2 (fallback: l'altro asse)
+        // Attempt 2: other axis
         if (TryPosition(tryHorizontalFirst ? snapPosV : snapPosH, out bestPos))
         {
             proposedPos = bestPos;
@@ -177,8 +165,7 @@ public partial class PortalShooting
     // ──────────────────────────────────────────────
 
     /// <summary>
-    /// Cross-check bidirezionale: verifica se almeno uno dei 9 punti del nuovo portale
-    /// cade dentro l'area del portale esistente, e viceversa.
+    /// Bidirectional check: verify if any of 9 points overlap.
     /// </summary>
     private bool CheckPortalOverlap(Vector3 newPosition, Quaternion newRotation, GameObject existingPortal)
     {
@@ -197,7 +184,7 @@ public partial class PortalShooting
         float halfHeight = portalHeight / 2.0f;
         float halfWidth = portalWidth / 2.0f;
 
-        // Punti del nuovo → dentro il vecchio?
+        // New portal points → inside old portal?
         foreach (Vector3 newPoint in newPortalPoints)
         {
             if (IsPointInPortalArea(newPoint, existingPos, existingUp, existingRight, existingForward, halfHeight, halfWidth))
@@ -206,7 +193,7 @@ public partial class PortalShooting
             }
         }
 
-        // Punti del vecchio → dentro il nuovo? (caso inverso)
+        // Old portal points → inside new portal? (reverse case)
         Vector3[] existingPortalPoints = GetPortal9Points(existingPos, existingRot);
         Vector3 newForward = newRotation * Vector3.forward;
         Vector3 newUp = newRotation * Vector3.up;
@@ -224,8 +211,7 @@ public partial class PortalShooting
     }
 
     /// <summary>
-    /// Calcola 9 punti di controllo per un portale:
-    /// centro + 4 punti medi dei lati + 4 angoli.
+    /// Calculate 9 control points: center + 4 edge midpoints + 4 corners.
     /// </summary>
     private Vector3[] GetPortal9Points(Vector3 center, Quaternion rotation)
     {
@@ -251,8 +237,7 @@ public partial class PortalShooting
     }
 
     /// <summary>
-    /// Verifica se un punto è dentro il rettangolo di un portale, con tolleranza
-    /// sulla distanza dal piano (per gestire portali su piani leggermente diversi).
+    /// Check if point is inside portal rectangle with plane distance tolerance.
     /// </summary>
     private bool IsPointInPortalArea(Vector3 pointToCheck, Vector3 portalCenter, Vector3 portalUp, Vector3 portalRight,
                                       Vector3 portalForward, float halfHeight, float halfWidth)

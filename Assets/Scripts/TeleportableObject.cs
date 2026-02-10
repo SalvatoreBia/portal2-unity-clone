@@ -54,7 +54,7 @@ public class TeleportableObject : MonoBehaviour
             _strategy = new PropTeleportStrategy(this);
         }
     }
-    
+
     public float GetNextTeleportTime()
     {
         return _nextTeleportTime;
