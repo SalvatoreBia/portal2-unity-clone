@@ -6,8 +6,6 @@ using UnityEngine;
 /// </summary>
 public partial class FPSInput
 {
-    // ===================== DEAD/RESUME =====================
-
     public void Stop()
     {
         Debug.LogError($"[FPS_INPUT_STOP] Player Stop() called! This disables player input. Stack trace: {System.Environment.StackTrace}");

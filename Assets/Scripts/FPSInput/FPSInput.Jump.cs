@@ -6,8 +6,6 @@ using UnityEngine;
 /// </summary>
 public partial class FPSInput
 {
-    // ===================== INPUT =====================
-
     void HandleJumpInput()
     {
         _jumpHeld = Input.GetButton("Jump");
@@ -17,8 +15,6 @@ public partial class FPSInput
             _lastJumpPressTime = Time.time;
         }
     }
-
-    // ===================== GROUND CHECK =====================
 
     void GroundCheck()
     {   
@@ -79,8 +75,6 @@ public partial class FPSInput
         _isGrounded = false;
     }
 
-    // ===================== JUMP FORCES =====================
-
     void ApplyJumpForces()
     {
         // Blocca salto se lanciato dalla FaithPlate
@@ -128,8 +122,6 @@ public partial class FPSInput
         }
     }
 
-    // ===================== PORTAL FALL-SPEED CAP =====================
-
     public void SetPortalFallSpeedCap(float speed)
     {
         _portalFallSpeedCapActive = true;
@@ -147,8 +139,6 @@ public partial class FPSInput
         _portalFallSpeedCapActive = false;
         _portalFallSpeedCap = 0f;
     }
-
-    // ===================== FAITHPLATE =====================
 
     /// <summary>
     /// Chiamato dalla FaithPlate per bloccare l'input WASD durante il volo.

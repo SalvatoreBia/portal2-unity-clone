@@ -7,44 +7,21 @@ using UnityEngine.Events;
 /// </summary>
 public class LaserCatcher : MonoBehaviour
 {
-    /// <summary>
-    /// The radius within which the catcher can detect a laser hit.
-    /// </summary>
     [Header("Settings")]
     [Tooltip("Distance at which the laser catcher can detect a laser.")]
     [SerializeField] private float catchRadius = 0.3f;
 
-    /// <summary>
-    /// Event invoked when the laser catcher becomes active.
-    /// </summary>
     [Header("Events")]
     [Tooltip("Event invoked when the laser catcher becomes active.")]
     public UnityEvent OnActivated;
 
-    /// <summary>
-    /// Event invoked when the laser catcher stops receiving a laser signal.
-    /// </summary>
     [Tooltip("Event invoked when the laser catcher stops receiving a laser signal.")]
     public UnityEvent OnDeactivated;
 
-    /// <summary>
-    /// Gets the radius within which the catcher can detect a laser.
-    /// </summary>
     public float CatchRadius => catchRadius;
 
-    /// <summary>
-    /// Flag indicating if the catcher is currently active.
-    /// </summary>
     private bool _isActive = false;
-
-    /// <summary>
-    /// Flag indicating if a signal was received in the current frame.
-    /// </summary>
     private bool _receivedSignalThisFrame = false;
-
-    /// <summary>
-    /// The SoundSource component used for activation audio.
-    /// </summary>
     private SoundSource _soundSource;
 
     /// <summary>

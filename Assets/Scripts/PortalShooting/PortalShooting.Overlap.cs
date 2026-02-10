@@ -160,10 +160,6 @@ public partial class PortalShooting
         return false;
     }
 
-    // ──────────────────────────────────────────────
-    //  Overlap detection con 9 punti
-    // ──────────────────────────────────────────────
-
     /// <summary>
     /// Bidirectional check: verify if any of 9 points overlap.
     /// </summary>

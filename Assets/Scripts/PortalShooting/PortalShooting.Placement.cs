@@ -90,10 +90,6 @@ public partial class PortalShooting
         return true;
     }
 
-    // ──────────────────────────────────────────────
-    //  CheckSpaceUnified: space checking per axis
-    // ──────────────────────────────────────────────
-
     /// <summary>
     /// Cast parallel rays along an axis to check portal clearance.
     /// </summary>
@@ -179,10 +175,6 @@ public partial class PortalShooting
         return new PlacementResult(false, requiredOffset);
     }
 
-    // ──────────────────────────────────────────────
-    //  DetermineOffset: combine results
-    // ──────────────────────────────────────────────
-
     /// <summary>
     /// Combine checks: both clear → 0, one blocked → use offset, both → tight fit or fail.
     /// </summary>
@@ -212,10 +204,6 @@ public partial class PortalShooting
 
         return float.NaN;
     }
-
-    // ──────────────────────────────────────────────
-    //  TryFitPortalOnSurface: iterative fitting
-    // ──────────────────────────────────────────────
 
     /// <summary>
     /// Iteratively adjust portal position to fit on surface (max 3 passes).

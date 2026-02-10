@@ -6,8 +6,6 @@ using UnityEngine;
 /// </summary>
 public partial class FPSInput
 {
-    // ===================== PICKUP INPUT =====================
-
     void HandlePickupInput()
     {
         // Premi una volta E: pickup o drop
@@ -61,8 +59,6 @@ public partial class FPSInput
             else DropObject();
         }
     }
-
-    // ===================== PORTAL RAYCAST =====================
 
     /// <summary>
     /// Esegue un raycast che può attraversare i portali.
@@ -160,8 +156,6 @@ public partial class FPSInput
 
         return false;
     }
-
-    // ===================== PICKUP / DROP =====================
 
     public void PickupObject(GameObject pickObj)
     {
@@ -294,8 +288,6 @@ public partial class FPSInput
 
         Managers.Player.SoundCommunicator?.StopHoldSound();
     }
-
-    // ===================== ACCESSORS =====================
 
     public GameObject GetHeldObject()
     {

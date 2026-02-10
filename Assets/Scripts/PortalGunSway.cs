@@ -131,7 +131,7 @@ public class PortalGunSway : MonoBehaviour
         _currentRecoilZ = Mathf.Lerp(_currentRecoilZ, 0, Time.deltaTime * recoilSpeed);
     }
 
-    // ================== HOLD ANIMATION ==================
+    // ── Hold Animation ──
     [Header("Hold Animation (Imbracciare)")]
     public Vector3 holsteredOffset = new Vector3(0, -0.5f, 0); // Posizione arma abbassata
     public float holdSmooth = 5f;
@@ -149,7 +149,6 @@ public class PortalGunSway : MonoBehaviour
         float target = _isHoldingGun ? 1.0f : 0.0f;
         _holdFactor = Mathf.Lerp(_holdFactor, target, Time.deltaTime * holdSmooth);
     }
-    // ====================================================
 
     public void Shot()
     {

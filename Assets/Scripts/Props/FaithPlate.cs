@@ -9,36 +9,15 @@ using System.Collections;
 [RequireComponent(typeof(SoundSource))]
 public class FaithPlate : MonoBehaviour
 {
-    /// <summary>
-    /// The collider trigger that detects when an object or player enters the faith plate's area.
-    /// </summary>
     [Header("Configuration")]
     [SerializeField] private Collider triggerCollider;
     
-    /// <summary>
-    /// The upward force applied during launch.
-    /// </summary>
     [Header("Launch Settings")]
     public float verticalForce = 15f;
-
-    /// <summary>
-    /// The forward force applied during launch.
-    /// </summary>
     public float forwardForce = 20f;
 
-    /// <summary>
-    /// The Animator component for the faith plate's movement.
-    /// </summary>
     private Animator _animator;
-
-    /// <summary>
-    /// The SoundSource component used to play the launch sound.
-    /// </summary>
     private SoundSource _soundSource;
-
-    /// <summary>
-    /// Flag indicating if the faith plate is currently in cooldown mode to prevent rapid re-triggering.
-    /// </summary>
     private bool _isCoolingDown = false;
 
     /// <summary>
@@ -167,9 +146,6 @@ public class FaithPlate : MonoBehaviour
 /// </summary>
 public class FaithPlateTrigger : MonoBehaviour
 {
-    /// <summary>
-    /// The parent FaithPlate to relay events to.
-    /// </summary>
     private FaithPlate _parentPlate;
 
     /// <summary>

@@ -7,38 +7,17 @@ using System.Collections;
 /// </summary>
 public class CubeDropper : MonoBehaviour
 {
-    /// <summary>
-    /// The Companion Cube prefab to instantiate.
-    /// </summary>
     [Header("Configuration")]
     [Tooltip("The Companion Cube prefab to instantiate.")]
     [SerializeField] private GameObject companionCubePrefab;
 
-    /// <summary>
-    /// The SoundSource component used to play sounds.
-    /// </summary>
     [Header("Audio")]
     [Tooltip("The SoundSource component used to play sounds.")]
     [SerializeField] private SoundSource soundSource;
 
-    /// <summary>
-    /// The currently active CompanionCube instance in the world.
-    /// </summary>
     private CompanionCube currentCube;
-
-    /// <summary>
-    /// The next CompanionCube instance being prepared inside the dropper.
-    /// </summary>
     private CompanionCube nextCube;
-
-    /// <summary>
-    /// The Animator component for the dropper mechanism.
-    /// </summary>
     private Animator animator;
-
-    /// <summary>
-    /// Flag indicating if the dropper is currently in the process of generating a cube.
-    /// </summary>
     private bool isGenerating = false;
 
     /// <summary>

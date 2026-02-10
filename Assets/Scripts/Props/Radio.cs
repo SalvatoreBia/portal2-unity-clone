@@ -8,20 +8,11 @@ using UnityEngine.Events;
 public class Radio : MonoBehaviour
 {
 
-    /// <summary>
-    /// The SoundSource component used for the button sound effects.
-    /// </summary>
     [Header("Audio")]
     [SerializeField] private SoundSource _soundSource;
 
-    /// <summary>
-    /// The state of the radio
-    /// </summary>
     private bool _isPlaying;
 
-    /// <summary>
-    /// Start function, to set the initial state of the radio
-    /// </summary>
     private void Start()
     {
         _isPlaying = true;

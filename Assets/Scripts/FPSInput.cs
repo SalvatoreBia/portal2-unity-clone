@@ -18,8 +18,6 @@ using UnityEngine;
 [RequireComponent(typeof(Rigidbody))]
 public partial class FPSInput : MonoBehaviour
 {
-    // ===================== CONSTANTS =====================
-
     private const float DROPPED_OBJECT_IGNORE_TIME = 2.0f;
     private const float VELOCITY_NEAR_ZERO_THRESHOLD = 0.5f;
     private const float INPUT_DEADZONE = 0.01f;
@@ -35,8 +33,6 @@ public partial class FPSInput : MonoBehaviour
     private const float CAMERA_ALIVE_Y = 0.6f;
     private const float PUSH_FORCE_MULTIPLIER = 3f;
     private const float FAITHPLATE_LANDING_VELOCITY_THRESHOLD = 0.1f;
-
-    // ===================== SERIALIZED FIELDS =====================
 
     [Header("Pickup Settings")]
     [SerializeField] Transform holdArea;
@@ -93,11 +89,9 @@ public partial class FPSInput : MonoBehaviour
     [SerializeField] private float stepOffset = 0.3f;
     [SerializeField] private float stepClimbSpeed = 2f;
 
-    // ---------- NUOVO: Parametri interazione pulsante ----------
     [Header("Button Interaction")]
     [SerializeField] private float buttonMaxDistance = 2.5f;
     [SerializeField] private LayerMask buttonMask; // opzionale: layer dei soli "Button"
-                                                   // Rimosso: _currentButton, _buttonHeld (gestione demandata al bottone stesso)
 
     private bool _eDownBuffered;
     private bool _eHeldBuffered;
@@ -105,7 +99,6 @@ public partial class FPSInput : MonoBehaviour
 
     private bool _is_showing_tooltip;
 
-    // ---------- Interni movimento ----------
     private Rigidbody _rb;
     private Collider _playerCollider;
     private float _inputX;
@@ -115,36 +108,29 @@ public partial class FPSInput : MonoBehaviour
     private bool _isGrounded;
     private bool _dead;
 
-    // Track previous object state for Jump/GroundCheck logic
     private GameObject _lastHeldObj;
     private float _lastDropTime;
 
-    // ---------- NUOVO: Logica Remote Hold (Attraverso portale) ----------
     private GameObject _remoteHoldAnchorObj;
     private Transform _remoteHoldAnchor;
     private Transform _currentSourcePortal; // Il portale vicino al player
     private Transform _currentDestPortal;   // Il portale dove sta l'oggetto
 
-    // ---------- VALVE-STYLE: Portal Hold State Tracking ----------
-    // Ispirato al sistema di Portal di Valve (m_bHeldObjectOnOppositeSideOfPortal)
-    private bool _heldObjectOnOppositeSide;   // L'oggetto è dall'altra parte del portale?
-    private GameObject _heldObjectPortal;      // Il portale che "connette" player e oggetto
+    private bool _heldObjectOnOppositeSide;
+    private GameObject _heldObjectPortal;
     private float _lastGroundedTime;
 
-    private bool _hasJumped; // Tracks if a jump was initiated by input
+    private bool _hasJumped;
 
-    // ---------- Coyote Time & Jump Buffer ----------
     private float _lastGroundedMoment;
     private float _lastJumpPressTime;
 
-    // ---------- Portal fall-speed cap (prevents extra downward boost in loops) ----------
     private bool _portalFallSpeedCapActive;
     private float _portalFallSpeedCap;
     private float _portalFallSpeedCapSetTime;
-    private const float PORTAL_CAP_MIN_DURATION = 2.0f; // Minimum time before cap can be cleared
+    private const float PORTAL_CAP_MIN_DURATION = 2.0f;
 
-    // ---------- FaithPlate Launch State ----------
-    private bool _launchedByFaithPlate; // Blocca input WASD quando lanciato dalla FaithPlate
+    private bool _launchedByFaithPlate;
 
     void Start()
     {
@@ -157,13 +143,12 @@ public partial class FPSInput : MonoBehaviour
         _activeRotationSource = transform;
         _portalHoldActive = false;
 
-        // Se non è impostata la camera dall’Inspector, prova a recuperarla
+
         if (!playerCamera) playerCamera = Camera.main;
 
-        // Creiamo un oggetto vuoto che useremo come ancora per le prese attraverso i portali
         _remoteHoldAnchorObj = new GameObject("RemoteHoldAnchor");
         _remoteHoldAnchor = _remoteHoldAnchorObj.transform;
-        _remoteHoldAnchorObj.SetActive(false); // Disattivo di base
+        _remoteHoldAnchorObj.SetActive(false);
         _lastGroundedTime = Time.time;
         _lastGroundedMoment = -10f;
         _lastJumpPressTime = -10f;
@@ -182,48 +167,32 @@ public partial class FPSInput : MonoBehaviour
             return;
         }
 
-        // Movimento/jump (input continui)
         HandleMovementInput();
         HandleJumpInput();
 
-        // Bufferizziamo l'input del tasto E qui — non eseguiamo ancora
-        // la raycast/interazione: la eseguiamo in LateUpdate, così
-        // la camera ha già aggiornato la rotazione (evita miss mentre si
-        // muove il mouse nello stesso frame del click).
+        // Input E bufferizzato qui, interazione in LateUpdate (sync con camera)
         _eDownBuffered = Input.GetKeyDown(KeyCode.E);
         _eHeldBuffered = Input.GetKey(KeyCode.E);
         _eUpBuffered = Input.GetKeyUp(KeyCode.E);
 
-        // 0) Check for destroyed held object (e.g. by Emancipation Grill)
-        // Check if heldObj is not real null, but Unity null (destroyed)
+        // Oggetto distrutto esternamente (es. Emancipation Grill)
         if (!System.Object.ReferenceEquals(heldObj, null) && heldObj == null)
         {
             ForceClearHoldState();
         }
 
         if (Time.timeScale == 0 || _dead) return;
-
-        // NOTE: Interaction logic is handled in LateUpdate to sync with camera
-
-        // Reset events handled in LateUpdate
-        // _eDownBuffered = false; // Moved to LateUpdate
-        // _eUpBuffered = false;   // Moved to LateUpdate
     }
 
     void LateUpdate()
     {
         if (_dead) return;
 
-        // 1) Interazione con bottone (prioritaria rispetto al pickup):
         HandleButtonInteraction();
-
-        // 2) Pickup/Drop oggetti (bloccato se sto premendo un bottone):
         HandlePickupInput();
 
-        // Reset degli eventi one-shot (down/up) dopo l'elaborazione
         _eDownBuffered = false;
         _eUpBuffered = false;
-        // _eHeldBuffered rimane aggiornato ogni Update
     }
 
     /// <summary>
@@ -260,8 +229,6 @@ public partial class FPSInput : MonoBehaviour
         if (heldObj != null) MoveDraggedObject();
         _jumpPressed = false;
     }
-
-    // ===================== ANIMATION PROPERTIES =====================
 
     public bool IsJumping => _hasJumped;
     public bool IsGrounded => _isGrounded;

@@ -19,20 +19,13 @@ public class MouseLook : MonoBehaviour
         MouseY = 2
     }
 
-    /// <summary> The active rotation axes for this component. </summary>
     public RotAxis axes = RotAxis.MouseXandY;
-    /// <summary> Horizontal sensitivity. </summary>
     public float sensHor = 9.0f;
-    /// <summary> Vertical sensitivity. </summary>
     public float sensVer = 9.0f;
-    /// <summary> Minimum vertical angle (look down limit). </summary>
     public float minVert = -90;
-    /// <summary> Maximum vertical angle (look up limit). </summary>
     public float maxVert = 90;
 
-    /// <summary> Current vertical rotation state. </summary>
     private float _rotX = 0;
-    /// <summary> Tracks whether input is currently disabled. </summary>
     private bool _dead;
 
     /// <summary>

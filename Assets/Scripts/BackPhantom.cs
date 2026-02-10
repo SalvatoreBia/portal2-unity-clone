@@ -14,44 +14,20 @@ public class BackPhantom : MonoBehaviour
     private const float PHANTOM_CAPSULE_HEIGHT = 2f;
     private const float PHANTOM_CAPSULE_RADIUS = 0.5f;
 
-    /// <summary>
-    /// The GameObject representing the phantom player.
-    /// </summary>
     private static GameObject _phantom;
 
-    /// <summary>
-    /// The CapsuleCollider attached to the phantom to simulate the player's physical presence.
-    /// </summary>
     private static CapsuleCollider _cc;
 
-    /// <summary>
-    /// The Rigidbody attached to the phantom for physics interactions (set to kinematic).
-    /// </summary>
     private static Rigidbody _rb;
 
-    /// <summary>
-    /// The transform representing the point where the phantom "holds" objects.
-    /// </summary>
     private static Transform _holdPoint;
 
-    /// <summary>
-    /// The object currently held by the phantom.
-    /// </summary>
     private static GameObject _heldObject;
 
-    /// <summary>
-    /// Reference to the actual player GameObject.
-    /// </summary>
     private static GameObject _player;
 
-    /// <summary>
-    /// Reference to the player's main camera.
-    /// </summary>
     private static Camera _playerCamera;
 
-    /// <summary>
-    /// Reference to the FPSInput component on the player for input handling and state.
-    /// </summary>
     private static FPSInput _playerInput;
 
     /// <summary>

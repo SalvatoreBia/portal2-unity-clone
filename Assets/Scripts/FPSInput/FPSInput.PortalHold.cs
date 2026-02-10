@@ -6,8 +6,6 @@ using UnityEngine;
 /// </summary>
 public partial class FPSInput
 {
-    // ===================== PORTAL HOLD (BEGIN / END) =====================
-
     public void BeginPortalHold(GameObject newHeldObj, Transform portalHoldArea, Transform portalRotationSource)
     {
         if (newHeldObj == null) return;
@@ -66,8 +64,6 @@ public partial class FPSInput
         return _portalHoldActive && _remoteHoldAnchorObj != null && _remoteHoldAnchorObj.activeSelf;
     }
 
-    // ===================== TRANSFER REMOTE HOLD =====================
-
     /// <summary>
     /// Chiamato quando un oggetto tenuto attraverso il portale (remote hold) completa
     /// l'attraversamento del portale e arriva dalla nostra parte.
@@ -116,10 +112,6 @@ public partial class FPSInput
         _heldObjectOnOppositeSide = false;
         _heldObjectPortal = null;
     }
-
-    // ===================== VALVE-STYLE PORTAL HOLD API =====================
-    // Queste funzioni implementano il sistema di Portal di Valve per il tracking
-    // degli oggetti che attraversano i portali mentre sono tenuti in mano.
 
     /// <summary>
     /// Chiamato quando un oggetto tenuto in mano attraversa un portale.

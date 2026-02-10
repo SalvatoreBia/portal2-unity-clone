@@ -83,10 +83,6 @@ public partial class PortalShooting
         pp.HitMask = hitMask;
     }
 
-    // ──────────────────────────────────────────────
-    //  Calcolo dimensioni dal prefab
-    // ──────────────────────────────────────────────
-
     /// <summary>
     /// Read portal dimensions from prefab (BoxCollider + Renderer bounds).
     /// Called in Start().

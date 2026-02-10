@@ -8,54 +8,16 @@ using UnityEngine.UI;
 [RequireComponent(typeof(Slider))]
 public class LoadingDuck : MonoBehaviour
 {
-    /// <summary>
-    /// Reference to the Slider component used for the loading bar.
-    /// </summary>
     private Slider loadingSlider;
-
-    /// <summary>
-    /// The Image component that displays the walking duck sprite on the slider handle.
-    /// </summary>
     public Image duckHandleImage;
-
-    /// <summary>
-    /// Array of sprites used for the duck's walking animation.
-    /// </summary>
     public Sprite[] duckSprites;
-
-    /// <summary>
-    /// Multiplier to control the speed of the duck's walk animation relative to progress.
-    /// </summary>
     public float animationSpeedMultiplier = 10.0f;
-
-    /// <summary>
-    /// Total duration of the loading animation in seconds.
-    /// </summary>
     private float duration = 4.0f;
-
-    /// <summary>
-    /// Accumulates the time passed since the animation started.
-    /// </summary>
     private float _elapsedTime;
-
-    /// <summary>
-    /// Tracks the virtual distance walked by the duck to determine which sprite to show.
-    /// </summary>
     private float _distanceWalked;
-
-    /// <summary>
-    /// Flag indicating if the loading animation has completed.
-    /// </summary>
     private bool _hasFinished = false;
-
-    /// <summary>
-    /// Whether the loading duck animation is currently active.
-    /// </summary>
     private bool _isPlaying = false;
 
-    /// <summary>
-    /// Caches the Slider component on initialization.
-    /// </summary>
     void Awake()
     {
         loadingSlider = GetComponent<Slider>();
@@ -74,10 +36,6 @@ public class LoadingDuck : MonoBehaviour
         _hasFinished = false;
     }
 
-    /// <summary>
-    /// Updates the loading progress and duck animation every frame.
-    /// Uses unscaled delta time to ensure smooth operation during transitions or pauses.
-    /// </summary>
     void Update()
     {
         if (!_isPlaying) return;

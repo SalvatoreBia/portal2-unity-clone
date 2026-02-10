@@ -6,7 +6,6 @@ using UnityEngine;
 [RequireComponent(typeof(Camera))]
 public class CursorLock : MonoBehaviour
 {
-    /// <summary> Reference to the Camera component attached to this object. </summary>
     private Camera _camera;
 
     /// <summary>

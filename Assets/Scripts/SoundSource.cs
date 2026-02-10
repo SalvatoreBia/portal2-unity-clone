@@ -6,17 +6,12 @@ using UnityEngine;
 /// </summary>
 public class SoundSource : MonoBehaviour
 {
-    /// <summary> The category of this sound source (Music or Effect). </summary>
     [SerializeField] private SoundType _type = SoundType.Effect;
-    /// <summary> The local maximum volume for this specific source (0-1). scaled by global volume. </summary>
     [SerializeField][Range(0, 1)] private float _maxVolume = 1.0f;
-    /// <summary> If false, the source will not play any sounds. </summary>
     [SerializeField] private bool _isActive = true;
 
-    /// <summary> The underlying Unity AudioSource component. </summary>
     [SerializeField] private AudioSource _audioSource;
 
-    /// <summary> Gets the SoundType category of this source. </summary>
     public SoundType Type
     {
         get { return _type; }

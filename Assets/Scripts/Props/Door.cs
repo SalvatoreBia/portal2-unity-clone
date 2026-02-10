@@ -6,45 +6,17 @@ using UnityEngine;
 /// </summary>
 public class Door : MonoBehaviour
 {
-    /// <summary>
-    /// The transform of the left door panel.
-    /// </summary>
     public Transform leftDoor;
-
-    /// <summary>
-    /// The transform of the right door panel.
-    /// </summary>
     public Transform rightDoor;
     
-    /// <summary>
-    /// The distance the doors slide open along their local X-axis.
-    /// </summary>
     [Tooltip("Distance the doors slide open along the local X axis")]
     public float openDistance = 1.0f;
-
-    /// <summary>
-    /// The speed at which the doors open and close.
-    /// </summary>
     public float speed = 5.0f;
 
-    /// <summary>
-    /// The initial local position of the left door panel.
-    /// </summary>
     private Vector3 _initialLeftPos;
-
-    /// <summary>
-    /// The initial local position of the right door panel.
-    /// </summary>
     private Vector3 _initialRightPos;
-
-    /// <summary>
-    /// Flag indicating whether the door is currently open.
-    /// </summary>
     private bool _isOpen;
 
-    /// <summary>
-    /// The SoundSource component used to play door sound effects.
-    /// </summary>
     [Header("Audio")]
     [SerializeField] private SoundSource _soundSource;
 

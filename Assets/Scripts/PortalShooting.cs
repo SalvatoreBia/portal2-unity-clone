@@ -12,10 +12,6 @@ using UnityEngine;
 /// </summary>
 public partial class PortalShooting : MonoBehaviour
 {
-    // ══════════════════════════════════════════════
-    //  Placement check result struct
-    // ══════════════════════════════════════════════
-
     private readonly struct PlacementResult
     {
         public readonly bool Success;
@@ -33,10 +29,6 @@ public partial class PortalShooting : MonoBehaviour
             correctionOffset = CorrectionOffset;
         }
     }
-
-    // ══════════════════════════════════════════════
-    //  Campi serializzati (visibili nell'Inspector)
-    // ══════════════════════════════════════════════
 
     [SerializeField] private GameObject _portalPrefab;
 
@@ -84,10 +76,6 @@ public partial class PortalShooting : MonoBehaviour
     // Stato del crosshair
     private bool _canPlacePortal = false;
 
-    // ══════════════════════════════════════════════
-    //  Costanti
-    // ══════════════════════════════════════════════
-
     private const float TOLERANCE = 0.001f;
     private const float SURFACE_OFFSET_BUFFER = 0.02f;
     private const float PLANE_THRESHOLD = 0.5f;
@@ -96,10 +84,6 @@ public partial class PortalShooting : MonoBehaviour
     private const float EDGE_CHECK_DISTANCE = 0.3f;
     private const float MIN_PORTAL_SPACING = 0.3f;
     private const float TIGHT_FIT_THRESHOLD = 0.05f;
-
-    // ══════════════════════════════════════════════
-    //  Ciclo di vita del MonoBehaviour
-    // ══════════════════════════════════════════════
 
     void Start()
     {
@@ -147,10 +131,6 @@ public partial class PortalShooting : MonoBehaviour
 
         UpdatePortalLinks();
     }
-
-    // ══════════════════════════════════════════════
-    //  Link e crosshair
-    // ══════════════════════════════════════════════
 
     /// <summary>
     /// Collega blue ↔ orange ogni frame (se entrambi esistono).

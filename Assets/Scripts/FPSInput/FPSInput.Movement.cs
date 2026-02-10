@@ -5,8 +5,6 @@ using UnityEngine;
 /// </summary>
 public partial class FPSInput
 {
-    // ===================== INPUT =====================
-
     void HandleMovementInput()
     {
         _inputX = Input.GetAxisRaw("Horizontal");
@@ -30,8 +28,6 @@ public partial class FPSInput
         // (puoi cambiare questo comportamento se vuoi)
         return false;
     }
-
-    // ===================== MOVEMENT =====================
 
     void ApplyMovement()
     {
@@ -116,8 +112,6 @@ public partial class FPSInput
             }
         }
     }
-
-    // ===================== STEP CLIMB =====================
 
     void HandleStepClimb()
     {

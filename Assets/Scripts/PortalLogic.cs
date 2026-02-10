@@ -17,10 +17,6 @@ using System.Collections.Generic;
 /// </summary>
 public partial class PortalLogic : MonoBehaviour
 {
-    // ══════════════════════════════════════════════
-    //  Costanti
-    // ══════════════════════════════════════════════
-
     private const float PORTAL_CAMERA_NEAR_CLIP = 0.002f;
     private const float SURFACE_EPSILON_OFFSET = 0.001f;
     private const float NEAR_PORTAL_DISTANCE_THRESHOLD = 1.0f;
@@ -36,10 +32,6 @@ public partial class PortalLogic : MonoBehaviour
     private const float INTERSECTION_VOLUME_THRESHOLD = 0.5f;
     private const float INITIAL_MIN_DISTANCE = 100.0f;
     private const float CACHED_NEAR_UNSET = -1.0f;
-
-    // ══════════════════════════════════════════════
-    //  Campi serializzati (visibili nell'Inspector)
-    // ══════════════════════════════════════════════
 
     private Camera _camera;
     [SerializeField] private GameObject _frame;
@@ -78,10 +70,6 @@ public partial class PortalLogic : MonoBehaviour
     // Offset originali del frame (per la sync dopo il detach)
     private Vector3 _originalFrameLocalPos;
     private Quaternion _originalFrameLocalRot;
-
-    // ══════════════════════════════════════════════
-    //  Ciclo di vita del MonoBehaviour
-    // ══════════════════════════════════════════════
 
     void Awake()
     {
@@ -218,10 +206,6 @@ public partial class PortalLogic : MonoBehaviour
             UpdateGlobalShaderProperties();
         }
     }
-
-    // ══════════════════════════════════════════════
-    //  Sincronizzazione Surface / Frame
-    // ══════════════════════════════════════════════
 
     /// <summary>
     /// Sincronizza posizione e rotazione della Surface e del Frame con la radice del portale.

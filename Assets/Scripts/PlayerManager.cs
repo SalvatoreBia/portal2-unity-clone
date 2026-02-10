@@ -16,7 +16,6 @@ public class PlayerManager : MonoBehaviour, IGameManager
     private PortalGunSway portalGunSway;
     private PlayerSoundCommunicator soundCommunicator;
 
-    // Public property to access the sound communicator
     public PlayerSoundCommunicator SoundCommunicator => soundCommunicator;
 
     public ManagerStatus status { get; private set; }
@@ -25,7 +24,6 @@ public class PlayerManager : MonoBehaviour, IGameManager
     {
         status = ManagerStatus.Started;
 
-        // Auto-detect se non assegnati
         if (_player == null) _player = GameObject.FindWithTag("Player");
         if (_player != null)
         {
@@ -61,9 +59,6 @@ public class PlayerManager : MonoBehaviour, IGameManager
         }
     }
 
-    // ================= STATE MANAGEMENT =================
-
-    // Chiamato da FPSInput quando raccoglie/lascia un oggetto
     public void SetHoldingObject(bool isHolding)
     {
         // Se stiamo tenendo un oggetto, l'arma va abbassata (Hold = false)
@@ -79,8 +74,6 @@ public class PlayerManager : MonoBehaviour, IGameManager
         return fpsInput != null && fpsInput.GetHeldObject() != null;
     }
 
-    // ================= ANIMATION STATE PROXY =================
-    // ================= ANIMATION STATE LOGIC =================
     private float _jumpAnimTimer;
     private bool _wasJumping;
 
@@ -152,7 +145,6 @@ public class PlayerManager : MonoBehaviour, IGameManager
         }
     }
 
-    // ================= KILL LOGIC =================
     public void Kill()
     {
         if (Managers.GameMenu != null)

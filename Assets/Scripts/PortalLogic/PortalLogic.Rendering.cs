@@ -131,18 +131,8 @@ public partial class PortalLogic
         screenRenderer.shadowCastingMode = initialShadowMode;
     }
 
-    // ──────────────────────────────────────────────
-    //  Oblique Near-Clip Plane
-    // ──────────────────────────────────────────────
-    //
     // Il near-plane della camera viene "piegato" per coincidere col piano del portale:
     // tutto ciò che sta fra la camera e il portale (es. il muro) viene clippato.
-    // Questo è l'approccio standard usato anche da Valve in Portal (2007).
-    //
-    // Se la camera è troppo vicina al piano, Unity riesce a calcolare il piano obliquo
-    // autonomamente con CalculateObliqueMatrix(); altrimenti applichiamo la formula
-    // manuale (metodo statico CalculateObliqueMatrix).
-
     void SetupObliqueClipPlane(Camera cam, Matrix4x4 baseProjection)
     {
         cam.projectionMatrix = baseProjection;

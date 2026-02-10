@@ -9,10 +9,6 @@ using System.Collections.Generic;
 /// </summary>
 public partial class PortalLogic
 {
-    // ──────────────────────────────────────────────
-    //  Setter / Getter del portale collegato
-    // ──────────────────────────────────────────────
-
     public void SetOtherPortal(GameObject p, Material m)
     {
         // Se stiamo sostituendo il portale collegato, forza l'uscita di tutti gli oggetti nel trigger
@@ -67,10 +63,6 @@ public partial class PortalLogic
         
         return _otherPortal;
     }
-
-    // ──────────────────────────────────────────────
-    //  Notifiche e pulizia al cambio/distruzione link
-    // ──────────────────────────────────────────────
 
     /// <summary>
     /// Cerca tra tutti i TeleportableObject della scena quelli il cui PlayerTeleportStrategy

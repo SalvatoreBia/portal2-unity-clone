@@ -6,21 +6,11 @@ using UnityEngine;
 [RequireComponent(typeof(Collider))]
 public class EmancipationGrill : MonoBehaviour
 {
-    /// <summary>
-    /// Whether the grill is active when the scene starts.
-    /// </summary>
     [Header("Initial Settings")]
     [SerializeField] private bool enabledAtStart = true;
 
-    /// <summary>
-    /// The sound effect to play when the player passes through the grill.
-    /// </summary>
     [Header("Audio & Effects")]
     [SerializeField] private AudioClip playerPassSound;
-
-    /// <summary>
-    /// The sound effect to play when an object is vaporized by the grill.
-    /// </summary>
     [SerializeField] private AudioClip objectVaporizeSound;
 
     /// <summary>

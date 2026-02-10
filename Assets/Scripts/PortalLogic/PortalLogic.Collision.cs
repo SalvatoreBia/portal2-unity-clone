@@ -18,14 +18,7 @@ using System.Collections.Generic;
 /// </summary>
 public partial class PortalLogic
 {
-    // Reference counting per la collision ignore:
-    // Key: (collider dell'oggetto, collider del muro), Value: numero di portali che stanno ignorando questa coppia.
-    // La collisione viene ripristinata solo quando il conteggio scende a 0.
     private static readonly Dictionary<(Collider, Collider), int> _collisionIgnoreCount = new();
-
-    // ──────────────────────────────────────────────
-    //  Ellipse check
-    // ──────────────────────────────────────────────
 
     /// <summary>
     /// Verifica se una posizione world è dentro l'apertura ellittica del portale.
@@ -55,10 +48,6 @@ public partial class PortalLogic
         float ny = localPos.y / radY;
         return (nx * nx + ny * ny) <= 1.0f;
     }
-
-    // ──────────────────────────────────────────────
-    //  Trigger callbacks
-    // ──────────────────────────────────────────────
 
     /// <summary>
     /// Registra un clone (es. da PropTeleportStrategy) nel trigger di questo portale,
@@ -222,10 +211,6 @@ public partial class PortalLogic
         }
     }
 
-    // ──────────────────────────────────────────────
-    //  Collision ignore con reference counting
-    // ──────────────────────────────────────────────
-
     public void OnPlayerTeleported(GameObject player)
     {
         Collider playerCollider = player.GetComponent<Collider>();
@@ -370,10 +355,6 @@ public partial class PortalLogic
             Debug.Log($"[PORTAL_LOGIC] ResetIgnoredCollisions restored {restored} collider pair(s) for portal {name}");
         }
     }
-
-    // ──────────────────────────────────────────────
-    //  Utilità
-    // ──────────────────────────────────────────────
 
     /// <summary>
     /// Helper statico per verificare se un GameObject è valido e attivo.

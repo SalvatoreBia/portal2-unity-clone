@@ -14,9 +14,6 @@ using System.Collections.Generic;
 /// </summary>
 public partial class PortalLogic
 {
-    // ── Dati statici condivisi da tutti i portali ──
-    // Supportiamo al massimo 2 portali contemporanei (blue + orange)
-
     private static float _cachedMainNear = CACHED_NEAR_UNSET;
     private static List<PortalLogic> _activePortals = new();
     private static Vector4[] _portalPositions = new Vector4[2];
@@ -45,9 +42,7 @@ public partial class PortalLogic
 
         int count = _activePortals.Count;
         
-        // ── Near Clip Plane dinamico ──
-        // Se il giocatore è a meno di 1m da un portale, riduci il near-clip a 0.005
-        // per evitare il flickering (la camera "taglia" il muro troppo presto).
+        // Se il giocatore è a meno di 1m da un portale, riduci il near-clip per evitare flickering
         float minDistanceToCam = INITIAL_MIN_DISTANCE;
         Vector3 camPos = Camera.main.transform.position;
 
@@ -65,7 +60,6 @@ public partial class PortalLogic
         else
             Camera.main.nearClipPlane = _cachedMainNear;
 
-        // ── Calcolo degli array per gli shader ──
         int shaderCount = Mathf.Min(count, 2);
         Shader.SetGlobalInt(_ID_PortalCount, shaderCount);
         

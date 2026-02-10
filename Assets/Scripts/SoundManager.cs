@@ -7,17 +7,12 @@ using System.Collections.Generic;
 /// </summary>
 public class SoundManager : MonoBehaviour, IGameManager
 {
-    /// <summary> Gets the current initialization status of the manager. </summary>
     public ManagerStatus status { get; private set; }
 
-    /// <summary> Backing field for music volume, serialized for Inspector access. </summary>
     [Range(0, 1)][SerializeField] private float _musicVolume = 1.0f;
-    /// <summary> Backing field for effects volume, serialized for Inspector access. </summary>
     [Range(0, 1)][SerializeField] private float _effectsVolume = 1.0f;
 
-    /// <summary> Internal list of all registered music sources. </summary>
     private List<SoundSource> _musicSources;
-    /// <summary> Internal list of all registered sound effect sources. </summary>
     private List<SoundSource> _effectSources;
 
     /// <summary>

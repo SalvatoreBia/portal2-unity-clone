@@ -6,8 +6,6 @@ using UnityEngine;
 /// </summary>
 public partial class FPSInput
 {
-    // ===================== INTERAZIONE BOTTONE =====================
-
     void HandleButtonInteraction()
     {
         // Se sto trasportando un oggetto, NON posso premere il bottone
@@ -58,9 +56,6 @@ public partial class FPSInput
         } else {
             Managers.GameMenu.HideTooltip();
         }
-        // PRESS (Momentary)
-
-        // Il resto della logica hold/release non serve più per il PedestalButton
     }
 
     /// <summary>

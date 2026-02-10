@@ -6,8 +6,6 @@ using UnityEngine;
 /// </summary>
 public partial class FPSInput
 {
-    // ===================== COLLISION EVENTS =====================
-
     void OnCollisionEnter(Collision collision)
     {
         // Se lanciato dalla FaithPlate e tocchiamo qualcosa (muro), sblocca l'input
@@ -65,8 +63,6 @@ public partial class FPSInput
             }
         }
     }
-
-    // ===================== EMANCIPATION GRILL =====================
 
     public bool IsOnEmancipationGrill()
     {

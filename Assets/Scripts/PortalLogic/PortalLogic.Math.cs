@@ -18,10 +18,6 @@ using UnityEngine;
 /// </summary>
 public partial class PortalLogic
 {
-    // ──────────────────────────────────────────────
-    //  Stato del portale
-    // ──────────────────────────────────────────────
-
     public void EnablePortal(bool b)
     {
         _isActive = b;
@@ -44,10 +40,6 @@ public partial class PortalLogic
     {
         return Vector3.Dot(transform.forward, Vector3.up);
     }
-
-    // ──────────────────────────────────────────────
-    //  Matrici stabilizzate (senza shear dalla gerarchia)
-    // ──────────────────────────────────────────────
 
     /// <summary>
     /// Matrice TRS con posizione del portale, rotazione stabilizzata e scala unitaria.
@@ -102,15 +94,6 @@ public partial class PortalLogic
         return t.rotation;
     }
 
-    // ──────────────────────────────────────────────
-    //  Trasformazioni punto/direzione (stabilizzate)
-    // ──────────────────────────────────────────────
-    //
-    // Queste funzioni equivalgono a Transform.InverseTransformPoint / TransformPoint
-    // ma usano la rotazione stabilizzata invece di quella della gerarchia.
-    // Formula:  P_local = Rot⁻¹ * (P_world − P_origin)
-    //           P_world = P_origin + Rot * P_local
-
     public static Vector3 InverseTransformPointStabilized(PortalLogic portal, Vector3 worldPos)
     {
         Vector3 localPos = worldPos - portal.transform.position;
@@ -131,17 +114,6 @@ public partial class PortalLogic
     {
         return portal.GetStabilizedRotation() * localDir;
     }
-
-    // ──────────────────────────────────────────────
-    //  Trasformazioni unscaled (senza scala dalla gerarchia)
-    // ──────────────────────────────────────────────
-    //
-    // Versione semplificata che usa direttamente transform.rotation (non stabilizzata)
-    // ma ignora la scala. Utile per oggetti non-portale che hanno genitori scalati.
-    //
-    // Equivalenti a:
-    //   Matrix4x4.TRS(t.position, t.rotation, Vector3.one).MultiplyPoint3x4(pos)
-    //   Matrix4x4.TRS(t.position, t.rotation, Vector3.one).inverse.MultiplyPoint3x4(pos)
 
     public static Vector3 InverseTransformPointUnscaled(Transform t, Vector3 worldPos)
     {
