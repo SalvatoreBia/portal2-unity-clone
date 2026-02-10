@@ -121,4 +121,34 @@ public class SoundManager : MonoBehaviour, IGameManager {
             if (source != null) source.UpdateVolume(_effectsVolume);
         }
     }
+
+    /// <summary>
+    /// Pauses all registered sound sources (music and effects).
+    /// </summary>
+    public void PauseAllSounds()
+    {
+        foreach (SoundSource source in _musicSources)
+        {
+            if (source != null) source.Pause();
+        }
+        foreach (SoundSource source in _effectSources)
+        {
+            if (source != null) source.Pause();
+        }
+    }
+
+    /// <summary>
+    /// Unpauses all registered sound sources (music and effects).
+    /// </summary>
+    public void UnpauseAllSounds()
+    {
+        foreach (SoundSource source in _musicSources)
+        {
+            if (source != null) source.UnPause();
+        }
+        foreach (SoundSource source in _effectSources)
+        {
+            if (source != null) source.UnPause();
+        }
+    }
 }

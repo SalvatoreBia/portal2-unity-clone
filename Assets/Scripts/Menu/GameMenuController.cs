@@ -83,6 +83,8 @@ public class GameMenuController : MonoBehaviour
     [SerializeField] private GameObject completePanel;
     [Tooltip("Panel displayed for in-game settings.")]
     [SerializeField] private GameObject settingsPanel;
+    [Tooltip("Panel containing the tooltip.")]
+    [SerializeField] private GameObject tooltipPanel;
 
     [Header("Settings UI")]
     [Tooltip("Slider for adjusting mouse sensitivity in-game.")]
@@ -110,6 +112,8 @@ public class GameMenuController : MonoBehaviour
     /// <summary> Image component for the portal status indicator. </summary>
     [Tooltip("Image component for the portal indicator.")]
     [SerializeField] private Image portalPointerImage;
+
+
 
     /// <summary> Text component displaying the tooltip. </summary>
     [Tooltip("Text component for the tooltip.")]
@@ -139,7 +143,7 @@ public class GameMenuController : MonoBehaviour
         SetPausePanel(false);
         SetHUDPanel(false);
         SetDeathPanel(false);
-        HideTooltip();
+        SetTooltipPanel(false);
 
         if (loadingDuck != null)
         {
@@ -194,6 +198,15 @@ public class GameMenuController : MonoBehaviour
     private void SetHUDPanel(bool active)
     {
         if (hudPanel != null) hudPanel.SetActive(active);
+        if (!active) SetTooltipPanel(false);
+    }
+
+    ///<summary>
+    /// Activate or deactivate the Tooltip panel
+    ///</summary>
+    private void SetTooltipPanel(bool active)
+    {
+        if (tooltipPanel != null) tooltipPanel.SetActive(active);
     }
 
     /// <summary>
@@ -465,6 +478,8 @@ public class GameMenuController : MonoBehaviour
     {
         isPaused = true;
         
+        if (Managers.Sound != null) Managers.Sound.PauseAllSounds();
+
         SetPausePanel(true);
         if (principalPausePanel != null) principalPausePanel.SetActive(true);
         if (settingsPanel != null) settingsPanel.SetActive(false);
@@ -486,6 +501,8 @@ public class GameMenuController : MonoBehaviour
     {
         isPaused = false;
 
+        if (Managers.Sound != null) Managers.Sound.UnpauseAllSounds();
+
         SetPausePanel(false); // Should hide container
         SetHUDPanel(true);
 
@@ -504,6 +521,8 @@ public class GameMenuController : MonoBehaviour
     {
         SetDeathPanel(true);
         SetHUDPanel(false);
+
+        if (Managers.Sound != null) Managers.Sound.PauseAllSounds();
 
         Time.timeScale = 0f;
 
@@ -531,6 +550,8 @@ public class GameMenuController : MonoBehaviour
         _nextLevelName = nextLevelName;
         SetCompletePanel(true);
         SetHUDPanel(false);
+
+        if (Managers.Sound != null) Managers.Sound.PauseAllSounds();
 
         Time.timeScale = 0f;
 
@@ -713,8 +734,11 @@ public class GameMenuController : MonoBehaviour
     /// <param name="text">The text to show in the tooltip.</param>
     public void ShowTooltip(string text)
     {
-        tooltipText.text = text;
-        tooltipText.gameObject.SetActive(true);
+        // Don't show tooltip if HUD is inactive
+        if (hudPanel != null && !hudPanel.activeSelf) return;
+
+        if (tooltipText != null) tooltipText.text = text;
+        if (tooltipPanel != null) tooltipPanel.SetActive(true);
     }
 
     /// <summary>
@@ -722,6 +746,6 @@ public class GameMenuController : MonoBehaviour
     /// </summary>
     public void HideTooltip()
     {
-        tooltipText.gameObject.SetActive(false);
+        if (tooltipPanel != null) tooltipPanel.SetActive(false);
     }
 }
