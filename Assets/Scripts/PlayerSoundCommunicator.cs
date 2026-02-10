@@ -121,5 +121,16 @@ public class PlayerSoundCommunicator : MonoBehaviour
             }
         }
     }
+
+    /// <summary>
+    /// Stops all movement-related sounds (walking, jumping, landing).
+    /// </summary>
+    public void StopMovementSounds()
+    {
+        if (_movementSource != null && _movementSource.IsPlaying)
+        {
+            _movementSource.Stop();
+        }
+    }
 }
 

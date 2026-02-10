@@ -203,6 +203,18 @@ public class FPSInput : MonoBehaviour
         // _eHeldBuffered rimane aggiornato ogni Update
     }
 
+    /// <summary>
+    /// Stop sounds when the script is disabled (e.g. death, pause, level switching).
+    /// </summary>
+    void OnDisable()
+    {
+        if (Managers.Player != null && Managers.Player.SoundCommunicator != null)
+        {
+             Managers.Player.SoundCommunicator.StopMovementSounds();
+             Managers.Player.SoundCommunicator.StopHoldSound();
+        }
+    }
+
     void FixedUpdate()
     {
         if (_dead) return;
