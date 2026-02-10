@@ -9984,7 +9984,7 @@ PrefabInstance:
       objectReference: {fileID: 312794254}
     - target: {fileID: 2801438351084544752, guid: a860425e717df4da583f25302c3dc33d, type: 3}
       propertyPath: m_VersionIndex
-      value: 7426
+      value: 7429
       objectReference: {fileID: 0}
     - target: {fileID: 2801438351084544752, guid: a860425e717df4da583f25302c3dc33d, type: 3}
       propertyPath: m_SelectedEdges.Array.size
@@ -10275,7 +10275,7 @@ PrefabInstance:
       objectReference: {fileID: 91084571}
     - target: {fileID: 2801438351084544752, guid: a860425e717df4da583f25302c3dc33d, type: 3}
       propertyPath: m_VersionIndex
-      value: 7222
+      value: 7225
       objectReference: {fileID: 0}
     - target: {fileID: 2801438351084544752, guid: a860425e717df4da583f25302c3dc33d, type: 3}
       propertyPath: m_SelectedEdges.Array.size

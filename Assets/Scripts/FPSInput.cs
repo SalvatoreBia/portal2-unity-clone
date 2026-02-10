@@ -312,7 +312,9 @@ public class FPSInput : MonoBehaviour
 
             Radio radio = lookedButton.GetComponentInParent<Radio>();
             if (radio != null){
-                if (Input.GetKeyDown(KeyCode.M)) radio.TogglePlay();
+                if (_eDownBuffered) {
+                    radio.TogglePlay();
+                }
                 _is_showing_tooltip = true;
                 is_radio = radio.IsPlaying() ? 2 : 1;
             }
@@ -321,8 +323,8 @@ public class FPSInput : MonoBehaviour
         }
         if (_is_showing_tooltip) {
             if (heldObj != null) Managers.GameMenu.ShowTooltip("Press E to release"); 
-            else if (is_radio == 2) Managers.GameMenu.ShowTooltip("Press M to mute | Press E to pick up");
-            else if (is_radio == 1) Managers.GameMenu.ShowTooltip("Press M to unmute | Press E to pick up");
+            else if (is_radio == 2) Managers.GameMenu.ShowTooltip("Press E to mute");
+            else if (is_radio == 1) Managers.GameMenu.ShowTooltip("Press E to unmute");
             else if (is_draggable) Managers.GameMenu.ShowTooltip("Press E to pick up");
             else Managers.GameMenu.ShowTooltip("Press E to press button");
         } else {
