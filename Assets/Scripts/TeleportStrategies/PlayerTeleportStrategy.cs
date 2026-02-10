@@ -429,9 +429,13 @@ public class PlayerTeleportStrategy : ITeleportStrategy
         Quaternion dstRot = dstLogic.GetStabilizedRotation();
         Quaternion portalDelta = dstRot * Quaternion.Euler(0, 180, 0) * Quaternion.Inverse(srcRot);
 
-        // Rileva caduta infinita (per exit offset maggiore, non per rotazione)
+        // Rileva caduta infinita floor<->ceiling (per exit offset maggiore)
         bool isInfiniteFall = (IsFloorPortal(fromPortal.transform) && IsCeilingPortal(toPortal.transform)) ||
                                (IsCeilingPortal(fromPortal.transform) && IsFloorPortal(toPortal.transform));
+        
+        // Rileva transizioni muro<->orizzontale che richiedono camera lerp
+        bool isWallToHorizontal = (IsWallPortal(fromPortal.transform) && (IsFloorPortal(toPortal.transform) || IsCeilingPortal(toPortal.transform))) ||
+                                   ((IsFloorPortal(fromPortal.transform) || IsCeilingPortal(fromPortal.transform)) && IsWallPortal(toPortal.transform));
 
         // === POSIZIONE ===
         Vector3 localPos = PortalLogic.InverseTransformPointStabilized(srcLogic, _context.transform.position);
@@ -511,13 +515,26 @@ public class PlayerTeleportStrategy : ITeleportStrategy
 
             // 5) Controlla se la camera finirebbe "sottosopra" (up della camera punta verso il basso)
             Vector3 desiredUp = desiredCameraWorldRot * Vector3.up;
-            bool isUpsideDown = Vector3.Dot(desiredUp, Vector3.up) < 0f;
+            bool isUpsideDown = Vector3.Dot(desiredUp, Vector3.up) < -0.1f; // Threshold più robusto
 
-            Debug.Log($"[TELEPORT_ROT] desiredForward={desiredForward}, desiredUp={desiredUp}, pitch={pitch:F1}, isUpsideDown={isUpsideDown}, isInfiniteFall={isInfiniteFall}");
+            Debug.Log($"[TELEPORT_ROT] desiredForward={desiredForward}, desiredUp={desiredUp}, pitch={pitch:F1}, isUpsideDown={isUpsideDown}, isInfiniteFall={isInfiniteFall}, isWallToHorizontal={isWallToHorizontal}");
 
-            if (isUpsideDown && !isInfiniteFall)
+            // Logica lerp corretta:
+            // - Su CEILING portal è NORMALE guardare verso il basso (camera sottosopra), NON fare lerp
+            // - Su FLOOR portal è STRANO essere sottosopra, SÌ fare lerp
+            // - Su transizione floor->floor con camera sottosopra, fare lerp
+            bool isCeilingExit = IsCeilingPortal(toPortal.transform);
+            bool isFloorExit = IsFloorPortal(toPortal.transform);
+            
+            // Applica lerp SOLO se:
+            // - Camera sottosopra E esci da un FLOOR portal (strano essere sottosopra su pavimento)
+            // - OPPURE floor->floor con camera sottosopra (simmetria che richiede raddrizzamento)
+            bool isFloorToFloor = IsFloorPortal(fromPortal.transform) && IsFloorPortal(toPortal.transform);
+            bool shouldLerp = isUpsideDown && (isFloorExit || isFloorToFloor) && !isInfiniteFall;
+            
+            if (shouldLerp)
             {
-                // Camera sottosopra (es. muro->soffitto, pavimento->pavimento):
+                // Camera sottosopra su floor portal (innaturale):
                 // 1) Applica il pitch RAW immediatamente → il player vede la direzione di uscita corretta
                 ApplyCameraPitch(cameraTransform, cameraMouseLook, pitch);
 
@@ -530,7 +547,8 @@ public class PlayerTeleportStrategy : ITeleportStrategy
             }
             else
             {
-                // Caso normale o caduta infinita: applica istantaneamente
+                // Caso normale (wall->ceiling, ceiling->wall, etc): applica istantaneamente
+                // La camera mantiene la direzione di sguardo relativa corretta
                 ApplyCameraPitch(cameraTransform, cameraMouseLook, pitch);
             }
         }
