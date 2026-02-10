@@ -284,21 +284,29 @@ public class FPSInput : MonoBehaviour
         if (heldObj != null) return;
 
         // Determina se stiamo guardando un PedestalButton entro distanza massima
-        PedestalButton lookedButton = RaycastButton();
+        GameObject lookedButton = RaycastButton();
 
         // Evidenziazione o UI hint potrebbe andare qui (opzionale)
 
         // PRESS (Momentary)
         if (_eDownBuffered && lookedButton != null)
         {
-            lookedButton.Press();
+            if (lookedButton.GetComponentInParent<PedestalButton>() != null){
+                lookedButton.GetComponentInParent<PedestalButton>().Press();
+            }
+            if (lookedButton.GetComponentInParent<Radio>() != null){
+                lookedButton.GetComponentInParent<Radio>().TogglePlay();
+            }
             // Non settiamo _buttonHeld perché il bottone gestisce la sua animazione
         }
 
         // Il resto della logica hold/release non serve più per il PedestalButton
     }
 
-    PedestalButton RaycastButton()
+    /// <summary>
+    /// Raycasts to find an object that can be pressed
+    /// </summary>
+    GameObject RaycastButton()
     {
         if (!playerCamera) return null;
 
@@ -310,8 +318,9 @@ public class FPSInput : MonoBehaviour
         if (!hitSomething) return null;
 
         // Cerchiamo un PedestalButton direttamente o nei genitori
-        var button = hit.collider.GetComponentInParent<PedestalButton>();
-        return button;
+        //var button = hit.collider.GetComponentInParent<PedestalButton>();
+        var gameObject = hit.collider.gameObject;
+        return gameObject;
     }
 
     // ReleaseButton non serve più
