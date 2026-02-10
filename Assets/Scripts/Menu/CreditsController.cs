@@ -171,6 +171,8 @@ public class CreditsController : MonoBehaviour
     /// </summary>
     private void LoadMainMenu()
     {
+        Cursor.lockState = CursorLockMode.None;
+        Cursor.visible = true;
         SceneManager.LoadScene("MainMenu");
     }
 }
