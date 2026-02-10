@@ -5,7 +5,6 @@ using UnityEngine.Events;
 /// <summary>
 /// Manages a radio
 /// </summary>
-[RequireComponent(typeof(Animator))]
 public class Radio : MonoBehaviour
 {
 
@@ -38,6 +37,10 @@ public class Radio : MonoBehaviour
         else
             _soundSource.Play();
         _isPlaying = !_isPlaying;
+    }
+
+    public bool IsPlaying(){
+        return _isPlaying;
     }
 
 }

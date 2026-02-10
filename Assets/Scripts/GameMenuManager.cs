@@ -91,6 +91,13 @@ public class GameMenuManager : MonoBehaviour, IGameManager
     /// <param name="canPlace">Whether a portal can be placed at the current aim point.</param>
     public void SetCrosshairState(bool canPlace) => controller?.SetCrosshairIcon(canPlace);
 
+    /// <summary> Show the tooltip with the given text. </summary>
+    /// <param name="text">Text to display in the tooltip.</param>
+    public void ShowTooltip(string text) => controller?.ShowTooltip(text);
+
+    /// <summary> Hide the tooltip. </summary>
+    public void HideTooltip() => controller?.HideTooltip();
+
     /// <summary>
     /// Handles the level complete sequence, including unlocking the next level and showing the completion panel.
     /// </summary>

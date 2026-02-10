@@ -84,6 +84,8 @@ public class FPSInput : MonoBehaviour
     private bool _eHeldBuffered;
     private bool _eUpBuffered;
 
+    private bool _is_showing_tooltip;
+
     // ---------- Interni movimento ----------
     private Rigidbody _rb;
     private Collider _playerCollider;
@@ -146,6 +148,8 @@ public class FPSInput : MonoBehaviour
         _lastGroundedTime = Time.time;
         _lastGroundedMoment = -10f;
         _lastJumpPressTime = -10f;
+
+        _is_showing_tooltip = false;
     }
 
     void Update()
@@ -276,8 +280,6 @@ public class FPSInput : MonoBehaviour
 
     // ===================== INTERAZIONE BOTTONE =====================
 
-    // ===================== INTERAZIONE BOTTONE =====================
-
     void HandleButtonInteraction()
     {
         // Se sto trasportando un oggetto, NON posso premere il bottone
@@ -286,19 +288,47 @@ public class FPSInput : MonoBehaviour
         // Determina se stiamo guardando un PedestalButton entro distanza massima
         GameObject lookedButton = RaycastButton();
 
+        int is_radio = 0;
+        bool is_draggable = false;
         // Evidenziazione o UI hint potrebbe andare qui (opzionale)
-
-        // PRESS (Momentary)
-        if (_eDownBuffered && lookedButton != null)
+        if (lookedButton != null)
         {
-            if (lookedButton.GetComponentInParent<PedestalButton>() != null){
-                lookedButton.GetComponentInParent<PedestalButton>().Press();
+            PedestalButton pb = lookedButton.GetComponentInParent<PedestalButton>(); 
+
+            if (pb != null)
+            {
+                _is_showing_tooltip = true;
+                if (_eDownBuffered)
+                {
+                    pb.Press();
+                    // Non settiamo _buttonHeld perché il bottone gestisce la sua animazione
+                }
+            } else if (lookedButton.CompareTag("Draggable")){
+                _is_showing_tooltip = true;
+                is_draggable = true;
+            } else {
+                _is_showing_tooltip = false;
             }
-            if (lookedButton.GetComponentInParent<Radio>() != null){
-                lookedButton.GetComponentInParent<Radio>().TogglePlay();
+
+            Radio radio = lookedButton.GetComponentInParent<Radio>();
+            if (radio != null){
+                if (Input.GetKeyDown(KeyCode.M)) radio.TogglePlay();
+                _is_showing_tooltip = true;
+                is_radio = radio.IsPlaying() ? 2 : 1;
             }
-            // Non settiamo _buttonHeld perché il bottone gestisce la sua animazione
+        } else {
+            _is_showing_tooltip = false;
         }
+        if (_is_showing_tooltip) {
+            if (heldObj != null) Managers.GameMenu.ShowTooltip("Press E to release"); 
+            else if (is_radio == 2) Managers.GameMenu.ShowTooltip("Press M to mute | Press E to pick up");
+            else if (is_radio == 1) Managers.GameMenu.ShowTooltip("Press M to unmute | Press E to pick up");
+            else if (is_draggable) Managers.GameMenu.ShowTooltip("Press E to pick up");
+            else Managers.GameMenu.ShowTooltip("Press E to press button");
+        } else {
+            Managers.GameMenu.HideTooltip();
+        }
+        // PRESS (Momentary)
 
         // Il resto della logica hold/release non serve più per il PedestalButton
     }
@@ -739,7 +769,7 @@ public class FPSInput : MonoBehaviour
             {
                 pm.SetHoldingObject(true);
             }
-
+            Managers.GameMenu.ShowTooltip("Press E to release"); 
             Managers.Player.SoundCommunicator?.PlayHoldSound();
 
             // NON resettare lo stato qui - HandlePickupInput lo setta DOPO questa chiamata

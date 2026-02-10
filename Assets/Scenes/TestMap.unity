@@ -232,6 +232,17 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 60e9cd7b0237f04468aff59eb0167242, type: 3}
+--- !u!114 &81697114 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 1001034588134737690, guid: 7e78579724e202c40a56653b1f6ed0e7, type: 3}
+  m_PrefabInstance: {fileID: 6407818266369266548}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f4688fdb7df04437aeb418b961361dc5, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.TextMeshPro::TMPro.TextMeshProUGUI
 --- !u!1001 &85582082
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -12595,6 +12606,10 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 0}
     m_Modifications:
+    - target: {fileID: 422472311294483139, guid: 7e78579724e202c40a56653b1f6ed0e7, type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 3151614198252619482, guid: 7e78579724e202c40a56653b1f6ed0e7, type: 3}
       propertyPath: m_Pivot.x
       value: 0
@@ -12675,6 +12690,10 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 6296316254978531772, guid: 7e78579724e202c40a56653b1f6ed0e7, type: 3}
+      propertyPath: tooltipText
+      value: 
+      objectReference: {fileID: 81697114}
     - target: {fileID: 8745298269808508109, guid: 7e78579724e202c40a56653b1f6ed0e7, type: 3}
       propertyPath: m_Name
       value: GameUID

@@ -111,6 +111,10 @@ public class GameMenuController : MonoBehaviour
     [Tooltip("Image component for the portal indicator.")]
     [SerializeField] private Image portalPointerImage;
 
+    /// <summary> Text component displaying the tooltip. </summary>
+    [Tooltip("Text component for the tooltip.")]
+    [SerializeField] private TMPro.TMP_Text tooltipText;
+
     [Header("Loading Components")]
     /// <summary> Component responsible for the animated loading duck. </summary>
     [Tooltip("Component for the loading duck animation.")]
@@ -135,6 +139,7 @@ public class GameMenuController : MonoBehaviour
         SetPausePanel(false);
         SetHUDPanel(false);
         SetDeathPanel(false);
+        HideTooltip();
 
         if (loadingDuck != null)
         {
@@ -700,5 +705,23 @@ public class GameMenuController : MonoBehaviour
         };
 
         portalPointerImage.sprite = portalPointerSprites[index];
+    }
+
+    /// <summary> 
+    /// show tooltip with some text
+    /// </summary>
+    /// <param name="text">The text to show in the tooltip.</param>
+    public void ShowTooltip(string text)
+    {
+        tooltipText.text = text;
+        tooltipText.gameObject.SetActive(true);
+    }
+
+    /// <summary>
+    /// Hides the tooltip.
+    /// </summary>
+    public void HideTooltip()
+    {
+        tooltipText.gameObject.SetActive(false);
     }
 }
