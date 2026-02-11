@@ -172009,8 +172009,12 @@ PrefabInstance:
       value: Comandi
       objectReference: {fileID: 0}
     - target: {fileID: 6028610323647235562, guid: 3ea6a87ce59ecc7499c3670a75b532cd, type: 3}
+      propertyPath: m_LocalScale.x
+      value: 6
+      objectReference: {fileID: 0}
+    - target: {fileID: 6028610323647235562, guid: 3ea6a87ce59ecc7499c3670a75b532cd, type: 3}
       propertyPath: m_LocalPosition.x
-      value: -11.77989
+      value: -10.77989
       objectReference: {fileID: 0}
     - target: {fileID: 6028610323647235562, guid: 3ea6a87ce59ecc7499c3670a75b532cd, type: 3}
       propertyPath: m_LocalPosition.y
