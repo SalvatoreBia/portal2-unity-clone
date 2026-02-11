@@ -10,7 +10,7 @@ The editor version is the following
 The project depends on the TMP Essentials plugin
 
 
-Pirrò Davide - 263649 </br>
-Spadafora Pierpaolo - 263722 </br>
-Salvatore Biamonte - 264177 </br>
+Pirrò Davide - 263649
+Spadafora Pierpaolo - 263722
+Salvatore Biamonte - 264177
 Galardo Emanuele - 263622
