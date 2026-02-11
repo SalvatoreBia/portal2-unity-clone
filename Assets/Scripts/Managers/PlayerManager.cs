@@ -14,7 +14,7 @@ public class PlayerManager : MonoBehaviour, IGameManager
 
     private FPSInput fpsInput;
     private PortalGunSway portalGunSway;
-    private MouseLook mouseLook;
+    private MouseLook[] mouseLooks;
     private PlayerSoundCommunicator soundCommunicator;
 
     public PlayerSoundCommunicator SoundCommunicator => soundCommunicator;
@@ -30,7 +30,7 @@ public class PlayerManager : MonoBehaviour, IGameManager
         {
             fpsInput = _player.GetComponent<FPSInput>();
             portalGunSway = _player.GetComponentInChildren<PortalGunSway>();
-            mouseLook = _player.GetComponent<MouseLook>();
+            mouseLooks = _player.GetComponentsInChildren<MouseLook>(true);
             soundCommunicator = _player.GetComponent<PlayerSoundCommunicator>();
 
             if (portalGunSway != null)
@@ -160,9 +160,12 @@ public class PlayerManager : MonoBehaviour, IGameManager
         PlayerPrefs.SetFloat("MouseSensitivity", value);
         PlayerPrefs.Save();
 
-        if (mouseLook != null)
+        if (mouseLooks != null)
         {
-            mouseLook.UpdateSensitivity(value);
+            foreach (var ml in mouseLooks)
+            {
+                ml.UpdateSensitivity(value);
+            }
         }
     }
 
