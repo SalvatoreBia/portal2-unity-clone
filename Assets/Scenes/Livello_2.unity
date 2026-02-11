@@ -36045,7 +36045,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 8273283262846255199, guid: 756cc81ec0bef684696cc6b9026aaec2, type: 3}
       propertyPath: m_LocalPosition.x
-      value: 8.400001
+      value: 13
       objectReference: {fileID: 0}
     - target: {fileID: 8273283262846255199, guid: 756cc81ec0bef684696cc6b9026aaec2, type: 3}
       propertyPath: m_LocalPosition.y
@@ -36065,7 +36065,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 8273283262846255199, guid: 756cc81ec0bef684696cc6b9026aaec2, type: 3}
       propertyPath: m_LocalRotation.y
-      value: 0.7071068
+      value: -0.7071068
       objectReference: {fileID: 0}
     - target: {fileID: 8273283262846255199, guid: 756cc81ec0bef684696cc6b9026aaec2, type: 3}
       propertyPath: m_LocalRotation.z
@@ -36077,7 +36077,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 8273283262846255199, guid: 756cc81ec0bef684696cc6b9026aaec2, type: 3}
       propertyPath: m_LocalEulerAnglesHint.y
-      value: 90
+      value: -90
       objectReference: {fileID: 0}
     - target: {fileID: 8273283262846255199, guid: 756cc81ec0bef684696cc6b9026aaec2, type: 3}
       propertyPath: m_LocalEulerAnglesHint.z
@@ -37016,7 +37016,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: cd97d38a895ea5a429fd2bb15a6b0702, type: 2}
+  - {fileID: 2100000, guid: 561d6663b5767be44959c908159858a4, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -40842,7 +40842,7 @@ PrefabInstance:
     - target: {fileID: 306797105119841356, guid: 5d4bc1fd1d93593f3b1aae9bbec43c1d, type: 3}
       propertyPath: 'm_Materials.Array.data[0]'
       value: 
-      objectReference: {fileID: 2100000, guid: cd97d38a895ea5a429fd2bb15a6b0702, type: 2}
+      objectReference: {fileID: 2100000, guid: 561d6663b5767be44959c908159858a4, type: 2}
     - target: {fileID: 306797105119841356, guid: 5d4bc1fd1d93593f3b1aae9bbec43c1d, type: 3}
       propertyPath: 'm_Materials.Array.data[1]'
       value: 
