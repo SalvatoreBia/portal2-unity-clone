@@ -1647,7 +1647,7 @@ MonoBehaviour:
   _origin: {fileID: 3743273241552079503}
   _hitMask:
     serializedVersion: 2
-    m_Bits: 1719
+    m_Bits: 1783
   _laserFallbackDistance: 150
   _maxReplica: 10
   laserColor: {r: 1, g: 0, b: 0, a: 0}
