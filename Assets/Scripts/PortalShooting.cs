@@ -1,8 +1,9 @@
 using System;
 using UnityEngine;
 
-// Sistema di sparo portali — campi, input e loop principale.
-// La logica è nei file partial sotto Assets/Scripts/PortalShooting/.
+/// <summary>
+/// classe splittata in più parti (vedi Assets/Scripts/PortalShooting/)
+/// </summary>
 public partial class PortalShooting : MonoBehaviour
 {
     private readonly struct PlacementResult

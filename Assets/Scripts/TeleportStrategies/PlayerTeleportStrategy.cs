@@ -39,7 +39,7 @@ public class PlayerTeleportStrategy : ITeleportStrategy
     private const float MOVEMENT_THROUGH_PORTAL_THRESHOLD = -0.001f;
     private const float CLEAR_CROSSING_THRESHOLD = -0.02f;
     private const float RAPID_TELEPORT_TIME_THRESHOLD = 0.05f;
-    private const float DEFAULT_EXIT_OFFSET = 0.30f;
+    private const float DEFAULT_EXIT_OFFSET = 0.05f;
     private const float INFINITE_FALL_EXIT_OFFSET = 0.40f;
     private const float RAPID_TELEPORT_EXIT_OFFSET = 0.35f;
     private const int RAPID_TELEPORT_COUNT_THRESHOLD = 2;
@@ -601,13 +601,6 @@ public class PlayerTeleportStrategy : ITeleportStrategy
                 // Usa la logica Valve-style: toggle lo stato "opposite side"
                 // toPortal = portale di USCITA del player
                 input.OnPlayerTeleportedWithHeldObject(toPortal);
-            }
-            
-            // Cleanup del vecchio sistema BackPhantom (compatibilità)
-            if (BackPhantom.HasHeldObject())
-            {
-                input.EndPortalHold();
-                BackPhantom.ClearHeldObject();
             }
         }
     }

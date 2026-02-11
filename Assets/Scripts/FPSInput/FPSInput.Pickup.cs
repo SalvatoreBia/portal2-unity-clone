@@ -313,17 +313,31 @@ public partial class FPSInput
                 if (otherPortal != null)
                 {
                     // Calcola la posizione target attraverso la trasformazione del portale
-                    // Il player è vicino a _heldObjectPortal, l'oggetto è vicino a otherPortal
+                    // Il player è vicino a _heldObjectPortal (src), l'oggetto è vicino a otherPortal (dst)
                     Transform srcPortal = _heldObjectPortal.transform;
                     Transform dstPortal = otherPortal.transform;
                     
-                    // Posizione del holdArea relativa al portale del player
-                    Vector3 localHoldPos = srcPortal.InverseTransformPoint(holdArea.position);
-                    // Mirror X e Z
-                    Vector3 mirroredPos = new Vector3(-localHoldPos.x, localHoldPos.y, -localHoldPos.z);
-                    // Trasforma nello spazio del portale di destinazione (dove sta l'oggetto)
-                    Vector3 targetPos = dstPortal.TransformPoint(mirroredPos);
+                    Vector3 localPlayerPos = srcPortal.InverseTransformPoint(holdArea.position);
+                    Vector3 localObjPos = dstPortal.InverseTransformPoint(heldObj.transform.position);
                     
+                    // se sto tenendo in mano un oggetto che è dall'altra parte del portale,
+                    // e mi allontano all'indietro anziché entrare anch'io per teletrasportarmi,
+                    // l'oggetto potrebbe rimanere bloccato nell'altra area rimanendo comunque in mano
+                    // al player tramite la presa "remota". questo controllo serve a evitare proprio
+                    // questo, forzando il drop dell'oggetto nel caso sia rimasto "incastrato" dall'altra parte
+                    if (localObjPos.z + localPlayerPos.z >= MAX_REMOTE_HOLD_DISTANCE)
+                    {
+                        ForceDropObject();
+                        return;
+                    }
+
+                    // Applica il mirroring standard dei portali: mirror X e Z
+                    Vector3 mirroredPlayerPos = new Vector3(-localPlayerPos.x, localPlayerPos.y, -localPlayerPos.z);
+                    
+                    // Trasforma la posizione "mirrorata" del player nello spazio world del portale dst
+                    // Questo è dove dovrebbe essere l'oggetto per "seguire" il player attraverso il portale
+                    Vector3 targetPos = dstPortal.TransformPoint(mirroredPlayerPos);
+      
                     // Calcola rotazione target
                     Quaternion srcRot = Quaternion.LookRotation(-srcPortal.forward, srcPortal.up);
                     Quaternion dstRot = Quaternion.LookRotation(dstPortal.forward, dstPortal.up);
@@ -342,13 +356,12 @@ public partial class FPSInput
                 }
             }
             
-            // Se arriviamo qui, il portale non è più valido - drop the object
+            // Se arriviamo qui, il portale non è più valido : droppa l'oggetto
             Debug.Log("[FPSInput] Portal no longer valid while holding object on opposite side. Dropping.");
             DropObject();
             return;
         }
 
-        // --- NUOVO: Aggiorna posizione Ancora Remota se necessario ---
         if (_portalHoldActive && _remoteHoldAnchorObj.activeSelf && _currentSourcePortal != null && _currentDestPortal != null)
         {
             // Calcoliamo dove deve essere l'ancora fantasma dall'altra parte
@@ -365,7 +378,6 @@ public partial class FPSInput
             Quaternion rotDelta = dstRot * Quaternion.Inverse(srcRot);
             _remoteHoldAnchor.rotation = rotDelta * holdArea.rotation;
         }
-        // -------------------------------------------------------------
 
         if (Vector3.Distance(heldObj.transform.position, _activeHoldArea.position) > HOLD_POSITION_THRESHOLD)
         {

@@ -285,10 +285,9 @@ public class PropTeleportStrategy : ITeleportStrategy
         // NOTE: Wall collision is now managed by PortalLogic's OnTriggerEnter/Exit
         // with reference counting - no need to manually disable here
 
-        // Check if held by player - improved detection
-        _isHeld = _context.isHeld;  // Primary check: TeleportableObject flag
+        // Check if held by player
+        _isHeld = _context.isHeld;
         
-        // Secondary check: FPSInput reference
         if (!_isHeld)
         {
             GameObject player = GameObject.Find("Player");
@@ -302,7 +301,6 @@ public class PropTeleportStrategy : ITeleportStrategy
             }
         }
         
-        // Fallback: parent check (legacy)
         if (!_isHeld)
         {
             GameObject root = GetRootParent(_context.gameObject.transform);

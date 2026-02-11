@@ -1,19 +1,7 @@
 using UnityEngine;
 
 /// <summary>
-/// FPSInput — Player controller (partial class coordinator).
-/// 
-/// This file contains all fields, serialized properties, constants, and Unity
-/// lifecycle methods (Start, Update, LateUpdate, FixedUpdate, OnDisable).
-/// 
-/// All logic is split into partial-class files under Assets/Scripts/FPSInput/:
-///   • FPSInput.Movement.cs      — horizontal movement, sprint, step climbing
-///   • FPSInput.Jump.cs           — jump, ground check, coyote time, fall-speed cap, faith plate
-///   • FPSInput.Pickup.cs         — object pickup/drop, portal raycast, dragging
-///   • FPSInput.PortalHold.cs     — Valve-style portal hold, remote hold, hold transfer
-///   • FPSInput.Interaction.cs    — button/radio interaction, tooltip display
-///   • FPSInput.Collision.cs      — collision events, emancipation grill, capsule helpers
-///   • FPSInput.DeathResume.cs    — death/stop and resume
+/// classe splittata in più parti (vedi Assets/Scripts/FPSInput/)
 /// </summary>
 [RequireComponent(typeof(Rigidbody))]
 public partial class FPSInput : MonoBehaviour
@@ -33,6 +21,7 @@ public partial class FPSInput : MonoBehaviour
     private const float CAMERA_ALIVE_Y = 0.6f;
     private const float PUSH_FORCE_MULTIPLIER = 3f;
     private const float FAITHPLATE_LANDING_VELOCITY_THRESHOLD = 0.1f;
+    private const float MAX_REMOTE_HOLD_DISTANCE = 4f;
 
     [Header("Pickup Settings")]
     [SerializeField] Transform holdArea;

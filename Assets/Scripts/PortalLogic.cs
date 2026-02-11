@@ -5,15 +5,7 @@ using UnityEngine.UIElements;
 using System.Collections.Generic;
 
 /// <summary>
-/// Coordinatore del portale: campi, costanti e ciclo di vita del MonoBehaviour.
-///
-/// La logica è suddivisa in file partial per responsabilità:
-///   PortalLogic.Linking.cs      → Collegamento blue ↔ orange
-///   PortalLogic.Visual.cs       → Materiali, cornice, colore
-///   PortalLogic.Rendering.cs    → Camera ricorsiva e oblique clip plane
-///   PortalLogic.ShaderGlobals.cs → Proprietà globali degli shader (clipping)
-///   PortalLogic.Collision.cs    → Trigger, ellipse check, reference counting
-///   PortalLogic.Math.cs         → Matrici stabilizzate e trasformazioni
+/// classe splittata in più parti (vedi Assets/Scripts/PortalLogic/)
 /// </summary>
 public partial class PortalLogic : MonoBehaviour
 {
@@ -29,9 +21,9 @@ public partial class PortalLogic : MonoBehaviour
     private const float FALLBACK_PORTAL_RAD_X = 0.75f;
     private const float FALLBACK_PORTAL_RAD_Y = 1.35f;
     private const float WALL_DISTANCE_RESTORE_THRESHOLD = 0.15f;
-    private const float INTERSECTION_VOLUME_THRESHOLD = 0.5f;
     private const float INITIAL_MIN_DISTANCE = 100.0f;
     private const float CACHED_NEAR_UNSET = -1.0f;
+    // private const float INTERSECTION_VOLUME_THRESHOLD = 0.5f;
 
     private Camera _camera;
     [SerializeField] private GameObject _frame;

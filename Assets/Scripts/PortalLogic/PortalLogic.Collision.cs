@@ -87,11 +87,6 @@ public partial class PortalLogic
                 }
             }
         }
-        
-        if (other.gameObject.name.ToLower() == "player")
-        {
-            BackPhantom.Init();
-        }
     }
 
     void OnTriggerStay(Collider other)
@@ -134,16 +129,6 @@ public partial class PortalLogic
                             Debug.Log($"[PORTAL_LOGIC] OnTriggerStay: Re-enabled collision for {other.name} - moved outside portal opening on {name}");
                         }
                     }
-                }
-            }
-            
-            // Sincronizza il BackPhantom (il "doppio" del giocatore visibile dall'altro lato)
-            if (other.gameObject.name.ToLower() == "player")
-            {
-                GameObject otherPortal = GetOtherPortal();
-                if (IsValidGameObject(otherPortal))
-                {
-                    BackPhantom.Sync(gameObject, otherPortal);
                 }
             }
         }
@@ -198,11 +183,6 @@ public partial class PortalLogic
                 {
                     SetWallCollisionIgnored(other, false);
                 }
-            }
-            
-            if (other.gameObject.name.ToLower() == "player")
-            {
-                BackPhantom.Destroy();
             }
         }
         catch (System.Exception)
