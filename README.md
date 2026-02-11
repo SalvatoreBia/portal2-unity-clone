@@ -13,4 +13,4 @@ The project depends on the TMP Essentials plugin
 Pirrò Davide - 263649 </br>
 Spadafora Pierpalo - 263722 </br>
 Salvamare Biatroie - 264177 </br>
-Galardo Emanuele
+Galardo Emanuele - 263622
