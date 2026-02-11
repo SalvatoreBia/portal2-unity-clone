@@ -14,6 +14,7 @@ public class PlayerManager : MonoBehaviour, IGameManager
 
     private FPSInput fpsInput;
     private PortalGunSway portalGunSway;
+    private MouseLook mouseLook;
     private PlayerSoundCommunicator soundCommunicator;
 
     public PlayerSoundCommunicator SoundCommunicator => soundCommunicator;
@@ -29,6 +30,7 @@ public class PlayerManager : MonoBehaviour, IGameManager
         {
             fpsInput = _player.GetComponent<FPSInput>();
             portalGunSway = _player.GetComponentInChildren<PortalGunSway>();
+            mouseLook = _player.GetComponent<MouseLook>();
             soundCommunicator = _player.GetComponent<PlayerSoundCommunicator>();
 
             if (portalGunSway != null)
@@ -150,6 +152,30 @@ public class PlayerManager : MonoBehaviour, IGameManager
         if (Managers.GameMenu != null)
         {
             Managers.GameMenu.ShowGameOver();
+        }
+    }
+
+    public void SetMouseSensitivity(float value)
+    {
+        PlayerPrefs.SetFloat("MouseSensitivity", value);
+        PlayerPrefs.Save();
+
+        if (mouseLook != null)
+        {
+            mouseLook.UpdateSensitivity(value);
+        }
+    }
+
+    public void SetWeaponEffects(bool value)
+    {
+        PlayerPrefs.SetInt("WeaponEffects", value ? 1 : 0);
+        PlayerPrefs.Save();
+
+        if (portalGunSway != null)
+        {
+            portalGunSway.enableSway = value;
+            portalGunSway.enableBobbing = value;
+            portalGunSway.enableRecoil = value;
         }
     }
 }

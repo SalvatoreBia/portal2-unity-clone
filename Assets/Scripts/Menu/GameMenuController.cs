@@ -306,21 +306,19 @@ public class GameMenuController : MonoBehaviour
 
     private void UpdateSensitivity(float value)
     {
-        PlayerPrefs.SetFloat("MouseSensitivity", value);
-        PlayerPrefs.Save();
-
-        MouseLook[] mouseLooks = FindObjectsByType<MouseLook>(FindObjectsInactive.Include, FindObjectsSortMode.None);
-        foreach (var ml in mouseLooks)
+        if (Managers.Player != null)
         {
-            ml.UpdateSensitivity(value);
+            Managers.Player.SetMouseSensitivity(value);
         }
     }
 
     private void UpdateMusicVolume(float value)
     {
-        PlayerPrefs.SetFloat("MusicVolume", value);
-        PlayerPrefs.Save();
-        
+        if (Managers.Sound != null)
+        {
+            Managers.Sound.MusicVolume = value;
+        }
+
         // Update current music if playing (victory music is handled by _uiAudioSource)
         if (_uiAudioSource != null && _uiAudioSource.clip == victoryMusic && _uiAudioSource.isPlaying)
         {
@@ -330,14 +328,18 @@ public class GameMenuController : MonoBehaviour
 
     private void UpdateEffectsVolume(float value)
     {
-        PlayerPrefs.SetFloat("EffectsVolume", value);
-        PlayerPrefs.Save();
+        if (Managers.Sound != null)
+        {
+            Managers.Sound.EffectsVolume = value;
+        }
     }
 
     private void UpdateWeaponEffects(bool value)
     {
-        PlayerPrefs.SetInt("WeaponEffects", value ? 1 : 0);
-        PlayerPrefs.Save();
+        if (Managers.Player != null)
+        {
+            Managers.Player.SetWeaponEffects(value);
+        }
     }
 
     public void StartupSequence(string levelDisplayName = null)

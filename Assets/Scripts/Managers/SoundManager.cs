@@ -28,6 +28,7 @@ public class SoundManager : MonoBehaviour, IGameManager
         {
             _musicVolume = Mathf.Clamp01(value);
             PlayerPrefs.SetFloat("MusicVolume", _musicVolume);
+            PlayerPrefs.Save();
             UpdateMusicVolume();
         }
     }
@@ -42,6 +43,7 @@ public class SoundManager : MonoBehaviour, IGameManager
         {
             _effectsVolume = Mathf.Clamp01(value);
             PlayerPrefs.SetFloat("EffectsVolume", _effectsVolume);
+            PlayerPrefs.Save();
             UpdateEffectsVolume();
         }
     }
