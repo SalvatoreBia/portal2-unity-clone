@@ -71,6 +71,14 @@ public class LaserEmitter : MonoBehaviour
         _isActive = b;
     }
 
+    /// <summary>
+    /// questa funzione serve a sparare il laser direttamente
+    /// a partire dal punto di emissione del prop "LaserEmitterLP".
+    /// <br/><br/>
+    /// come estetica utilizziamo un LineRenderer generato a partire dal
+    /// emettitore, e il punto finale viene calcolato con un raycast (con un
+    /// limite massimo alla distanza).
+    /// </summary>
     private void ShootLaser()
     {
         _hitCatcherThisFrame = null;
@@ -102,6 +110,13 @@ public class LaserEmitter : MonoBehaviour
         }
     }
 
+    /// <summary>
+    /// qui viene calcolata la posizione numero due del LineRenderer con un raycast.
+    /// in base al tipo di oggetto che il raycast colpisce, si comporterà adeguatamente.
+    /// <br/><br/>
+    /// se non colpisce niente, setta il secondo punto nella direzione del raycast 
+    /// a una distanza massima come fallback.
+    /// </summary>
     private void ProcessLaserRaycast(LineRenderer laser, Vector3 origin, Vector3 direction)
     {
         if (Physics.Raycast(origin, direction, out RaycastHit hit, Mathf.Infinity, _hitMask, QueryTriggerInteraction.Collide))
@@ -129,6 +144,10 @@ public class LaserEmitter : MonoBehaviour
         }
     }
 
+    /// <summary>
+    /// gestisce il caso in cui il Laser colpisce una superficie di un portale:
+    /// a questo punto dovrà venire riflesso dall'altro portale.
+    /// </summary>
     private void HandlePortalHit(GameObject hitObject, RaycastHit hit, Vector3 direction)
     {
         PortalLogic hitPortalLogic = hitObject.GetComponentInParent<PortalLogic>();
@@ -165,6 +184,11 @@ public class LaserEmitter : MonoBehaviour
         ShootReplicasRecursively(hit, src, dest, direction);
     }
 
+    /// <summary>
+    /// gestice il caso in cui il Laser colpisce un cubo laser, che avrà
+    /// anch'esso questo script attaccato ma disattivato di default. In questo
+    /// caso lo si riattiva.
+    /// </summary>
     private void HandleLaserCubeHit(LaserEmitter emitter)
     {
         _hitCubeThisFrame = emitter;
@@ -184,6 +208,9 @@ public class LaserEmitter : MonoBehaviour
         }
     }
 
+    /// <summary>
+    /// gestisce il caso in cui il Laser colpisce un prop "LaserCatcher".
+    /// </summary>
     private void HandleCatcherHit(GameObject hitObject, LaserCatcher catcher, RaycastHit hit)
     {
         Collider col = hitObject.GetComponent<BoxCollider>();
@@ -201,10 +228,17 @@ public class LaserEmitter : MonoBehaviour
         }
         else
         {
-             _hitCatcherThisFrame = catcher;
+            _hitCatcherThisFrame = catcher;
         }
     }
 
+    /// <summary>
+    /// siccome uno stesso laser può rientrare multiple volte nei portali
+    /// questa funzione gestisce questa casistica, per un massimo di _maxReplica volte.
+    /// <br/><br/>
+    /// il reindirizzamento del laser avviene in maniera classica : trasformazione della direzione
+    /// di arrivo dalle coordinate di un portale all'altro.
+    /// </summary>
     private void ShootReplicasRecursively(RaycastHit rayHit, GameObject srcPortal, GameObject destPortal, Vector3 incomingLaserDirection)
     {
         if (_replicaIdx >= _maxReplica) return;
@@ -230,6 +264,9 @@ public class LaserEmitter : MonoBehaviour
         ProcessLaserRaycast(curr, safeExitPoint, finalDirection);
     }
 
+    /// <summary>
+    /// definisce lo stile di ogni LineRenderer.
+    /// </summary>
     private void LaserStyleInitialization(LineRenderer laser)
     {
         Shader shader = Shader.Find("Universal Render Pipeline/Unlit");
@@ -248,6 +285,11 @@ public class LaserEmitter : MonoBehaviour
         laser.endWidth   = laserWidth;
     }
 
+    /// <summary>
+    /// teniamo in memoria un pool di Laser, che verranno utilizzati
+    /// nel caso un Laser entrasse più volte nei portali e li inizializziamo
+    /// una volta sola.
+    /// </summary>
     private void InitializeLaserReplicas(List<LineRenderer> lasers)
     {
         _replicaIdx = 0;
